@@ -590,12 +590,14 @@ function otcPanel(group, link) {
   const runs = runsFor(group);
   const count = runs.reduce((n, x) => n + x.count, 0);
   const run = runs[selectedRun];
+  const outcome = globalThis.EquitAI.closeReview.outcomes[settlementIssue];
   const spirit =
     settlementIssue === "SAVEQ"
       ? `<p>Spirit Airlines · ${link("https://www.sec.gov/Archives/edgar/data/1498710/000095010324016405/dp220813_8k.htm", "Plan terms")} provide no distribution to old common. ${link("https://www.sec.gov/Archives/edgar/data/1498710/000149871025000030/save-20250331.htm", "March 12, 2025 emergence")} cancelled that equity. Successor shares are excluded.</p>`
       : "";
   return `${heading("OTC reference sessions", tag(count + " of " + expected + " priced"))}
 ${spirit}
+${outcome ? `<p id="planOutcome">${esc(outcome.name)} · ${link(outcome.source, "FINRA plan notice")} · ${outcome.effective} · ${esc(outcome.note)}</p>` : ""}
 <p>${spans[0].first} to ${spans.at(-1).last} · ${expected - count} gaps or withheld sessions. Runs use a US exchange calendar proxy. They cannot establish trades or execution prices.</p>
 <form class="fields" id="runForm"><label>Uninterrupted observations<select name="run">${choose(
     runs.map((x, i) => [String(i), x.first + " – " + x.last + " · " + x.count + " sessions"]),
@@ -617,21 +619,25 @@ ${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-
 }
 function auditPanel(link) {
   const cases = Object.entries(globalThis.EquitAI.comparison);
+  const facts = globalThis.EquitAI.closeReview.facts;
+  const data = globalThis.EquitAI.settlements;
   return `<details id="auditCloses"><summary>Listed price comparison · 76 differences above one cent</summary>
 <p>${link("https://getmarkethistory.com/docs/auction-close", "Market History daily bars")} end at the last regular minute. ${link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC records")} reference the prior close. Neither establishes a matching auction print here. No automatic replacements.</p>
 ${table(
   ["Listed issue", "Matched", "Exact", "Up to ½¢", "Over ½¢ to 1¢", "Over 1¢"],
   cases.map(([s, x]) => [s, x.overlap, x.equal, x.withinHalfCent, x.withinCent, x.overOneCent]),
 )}
-<p>Nonzero differences up to half a cent are compatible with cent rounding. Each larger discrepancy requires a separately verified benchmark.</p>
+<p>ChartExchange close review · Dec 26, 2026 · 72 exact matches and 4 matches after cent rounding against the SEC. Source feeds may overlap. Official auction prices remain unverified.</p>
 ${table(
-  ["Issue", "Reference date", "Settlement", "SEC file · over 1¢"],
+  ["Issue", "Reference date", "Settlement", "SEC file · over 1¢", "SEC prior close", "ChartExchange check"],
   cases.flatMap(([s, x]) =>
     x.exceptions.map(([d, b, p]) => [
       s,
       d,
       b,
       link("https://www.sec.gov/files/data/fails-deliver-data/cnsfails" + p + ".zip", p),
+      "$" + (data[s].rows.find((r) => r[0] === d)[2] / 100).toFixed(2),
+      link(facts[s].source, facts[s].review[d]),
     ]),
   ),
 )}</details>`;

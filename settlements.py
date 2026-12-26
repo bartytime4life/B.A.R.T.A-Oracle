@@ -21,6 +21,12 @@ FILE = Path(__file__).resolve().parent / "evidence" / "settlements.json"
 # Reviewed issue fingerprint, inclusive reference session window, OTC memo if applicable.
 # Exclude suspension gaps, new BBBY, pre-split NKLA and post-cancellation balances.
 ISSUES = {
+    "CORZQ": ("c45561b04475101df5a344e3", "2023-01-03", "2024-01-22", 51705),
+    "REVRQ": ("77e9cc2af6aed920350a65c6", "2022-10-21", "2023-05-01", 51222),
+    "PRTYQ": ("de9844a58ba43c71f563a773", "2023-02-14", "2023-10-11", 51793),
+    "PTRAQ": ("0c5b7e0ec53f76d0bbc63fdd", "2023-08-17", "2024-03-12", 53049),
+    "WEWKQ": ("a05090bddcf765385f67ee67", "2023-11-08", "2024-06-10", 53516),
+    "RADCQ": ("b7a036933fc321eebe076a07", "2023-10-17", "2024-08-29", 53383),
     "SAVEQ": ("60efa88d01bea7136eac0b8f", "2024-11-19", "2025-03-11", 55567),
     "IRBT": ("b3d139ba258e8ee625344844", "2022-09-01", "2025-12-19", None),
     "IRBTQ": ("b3d139ba258e8ee625344844", "2025-12-22", "2026-01-22", 57986),
@@ -199,12 +205,69 @@ def comparison():
 
 
 
-PIN = "a67d04a0542dd5e52e31caa487a139ee19b921e28e90a7f8c9e848379f4c7fe2"
+def reference_targets():
+    """Map every original >1 cent exception to the pinned SEC fact."""
+    rows = dashboard()
+    targets = {}
+    for symbol, case in comparison().items():
+        cents = {(d, b, p): c for d, b, c, _, p in rows[symbol]["rows"]}
+        for day, settlement, part in case["exceptions"]:
+            price = cents[day, settlement, part]
+            if price is None or (symbol, day) in targets:
+                raise ValueError("Missing or duplicate exception")
+            targets[symbol, day] = price
+    return targets
+
+
+def close_review():
+    raw = FILE.with_name("close-review.json").read_bytes()
+    if sha256(raw).hexdigest() != "6b4d6a3fc9df5b99d7e4e2e4bc3592e30cba0faa852fa05567d8556737252691":
+        raise ValueError("Changed closing evidence")
+    review = json.loads(raw)
+    labels = {(s, d): status for s, item in review["facts"].items()
+              for d, status in item["review"].items()}
+    if (labels.keys() != reference_targets().keys() or
+            not set(labels.values()) <= {"exact", "cent-rounded"}):
+        raise ValueError("Review no longer covers the exception set")
+    for s, outcome in review["outcomes"].items():
+        if ISSUES[s][2] >= outcome["effective"]:
+            raise ValueError("Window includes an exit or successor")
+    return review
+
+
+def recheck(path):
+    """User-supplied unadjusted closes. No network, no price export, no promotion."""
+    import csv
+    targets = reference_targets()
+    results = {}
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.reader(f, strict=True)
+        if next(reader, None) != ["symbol", "session", "close_usd"]:
+            raise ValueError("Expected symbol,session,close_usd")
+        for symbol, day, price in reader:
+            key = symbol, day
+            if key not in targets or key in results:
+                raise ValueError("Unknown or duplicate case")
+            if not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,8})?", price) or Decimal(price) <= 0:
+                raise ValueError("Invalid close")
+            delta = abs(Decimal(price)*100 - targets[key])
+            results[key] = ("exact" if delta == 0 else "cent-rounded" if delta < Decimal("0.5")
+                            else "review")
+    if results.keys() != targets.keys():
+        raise ValueError("Incomplete reference review")
+    labels = close_review()["facts"]
+    changed = sorted([s,d] for (s,d),result in results.items() if labels[s]["review"][d] != result)
+    return dict(checked=len(results), changed=changed)
+
+
+
+PIN = "d87c3c2d46d6079c5bb9b9eaf71c28dea296360cbf3ab739963a68ad0cbabfbe"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--download", metavar="CONTACT", help="SEC identification including email")
     parser.add_argument("--compare", type=Path, help="Original private terminal archive directory")
+    parser.add_argument("--references", type=Path, help="Optional licensed 76-row close check CSV")
     args = parser.parse_args()
     if args.download:
         if not re.fullmatch(r"[ -~]+@[^\s@]+", args.download):
@@ -213,6 +276,11 @@ if __name__ == "__main__":
     expected = release()
     if compile_sample(args.folder, args.download, expected["archives"]) != expected:
         raise ValueError("Cannot reproduce published evidence")
+    if args.references:
+        check = recheck(args.references)
+        print(json.dumps(check))
+        if check["changed"]:
+            raise ValueError("Independent closing figures require review")
     if args.compare:
         report = reconcile(args.compare)
         if report != comparison():

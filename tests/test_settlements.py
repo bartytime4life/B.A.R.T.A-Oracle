@@ -30,7 +30,7 @@ class SettlementEvidence(unittest.TestCase):
                     prices += 1
                     otc += bool(memo)
                     earlier += ref < "2024-12-26"
-        self.assertEqual((prices, otc, missing, earlier), (2172, 574, 199, 1709))
+        self.assertEqual((prices, otc, missing, earlier), (2738, 1140, 217, 2275))
 
     def sample(self, price="1.02", id_="test", day="20260121"):
         stream = BytesIO()
@@ -77,7 +77,8 @@ class SettlementEvidence(unittest.TestCase):
                                  [d for d in s.DAYS if span["first"] <= d <= span["last"]])
                 lengths.append(len(rows))
             longest[symbol] = max(lengths)
-        self.assertEqual(longest, dict(FRCB=67, BBBYQ=85, IRBTQ=11, SAVEQ=33, NKLAQ=13, CLVSQ=14))
+        self.assertEqual(longest, dict(FRCB=67, BBBYQ=85, IRBTQ=11, SAVEQ=33, NKLAQ=13, CLVSQ=14,
+                                       REVRQ=19, PRTYQ=15, PTRAQ=35, WEWKQ=14, RADCQ=14, CORZQ=14))
 
     def test_bad_reference_sequence(self):
         rows = s.dashboard()["IRBTQ"]["rows"]
@@ -102,3 +103,40 @@ class SettlementEvidence(unittest.TestCase):
     def test_spirit_old_common_only(self):
         rows = s.dashboard()["SAVEQ"]["rows"]
         self.assertEqual((rows[0][0], rows[-1][0], len(rows)), ("2024-11-19", "2025-03-11", 72))
+
+    def test_review_and_legacy_distributions(self):
+        doc = s.close_review()
+        outcomes = doc["outcomes"]
+        self.assertEqual(sum(x["planCents"] == 0 for x in outcomes.values()), 4)
+        self.assertIsNone(outcomes["WEWKQ"]["planCents"])
+        self.assertIsNone(outcomes["CORZQ"]["planCents"])
+        self.assertEqual(outcomes["CORZQ"]["units"]["CORZZ"], "0.211037")
+        for symbol, outcome in outcomes.items():
+            self.assertLess(s.dashboard()[symbol]["rows"][-1][0], outcome["effective"])
+        self.assertEqual(len(s.reference_targets()), 76)
+
+    def test_reference_replay_is_strict(self):
+        import tempfile
+        from pathlib import Path
+        from decimal import Decimal
+        facts = s.close_review()["facts"]
+        lines = ["symbol,session,close_usd"]
+        for (symbol, day), cents in s.reference_targets().items():
+            # Synthetic within-band tests only. No copied market series.
+            offset = Decimal("0.001") if facts[symbol]["review"][day] == "cent-rounded" else 0
+            lines.append(f"{symbol},{day},{Decimal(cents)/100+offset}")
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "test.csv"
+
+            def audit(rows):
+                p.write_text("\n".join(rows), encoding="ascii")
+                return s.recheck(p)
+
+            self.assertEqual(audit(lines), dict(checked=76, changed=[]))
+            for rows in [lines[:-1], lines + lines[1:2], lines[:-1]+["X,2025-02-14,NaN"]]:
+                with self.assertRaises(ValueError):
+                    audit(rows)
+            symbol, day, price = lines[-1].split(",")
+            for delta in ("0.005", "0.01"):
+                modified = lines[:-1]+[f"{symbol},{day},{Decimal(price)+Decimal(delta)}"]
+                self.assertEqual(audit(modified)["changed"], [[symbol,day]])
