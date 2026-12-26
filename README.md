@@ -1,6 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
-A local investment research workbench. **Research only.** Historical data covers Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
+A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
 
 ## Start here
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
+from fx_history import read as read_ecb
 from core import Core
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -25,6 +26,8 @@ STATIC = {
     "/index.html": "index.html",
     "/app.js": "app.js",
     "/science.js": "science.js",
+    "/ecb.js": "ecb.js",
+    "/regimes.js": "regimes.js",
     "/quant.js": "quant.js",
     "/treasury.js": "treasury.js",
     "/styles.css": "styles.css",
@@ -181,6 +184,7 @@ class OracleServer(ThreadingHTTPServer):
     def __init__(self, home: Path, port: int = 0):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
+        read_ecb()
         super().__init__((HOST, port), Handler)
         try:
             self.authority = f"{HOST}:{self.server_port}"

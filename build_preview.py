@@ -4,11 +4,13 @@ from pathlib import Path
 import argparse
 from datetime import datetime, timezone
 from feeds import read_snapshot, APP
+from fx_history import read as read_ecb
 
 WEB = APP.parent
 
 
 def build() -> str:
+    read_ecb()
     read_snapshot(APP, datetime.now(timezone.utc).date())
     page = (WEB / 'index.html').read_text('utf-8')
     style = (WEB / 'styles.css').read_text('utf-8')
@@ -18,7 +20,7 @@ def build() -> str:
     policy = "default-src 'none'; font-src data:; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
     page = page.replace('<head>', f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     page = page.replace('<link rel="stylesheet" href="styles.css">','<style>'+style+'</style>')
-    for name in ('treasury','quant','science','app'):
+    for name in ('treasury','quant','science','ecb','regimes','app'):
         src = (WEB / (name+'.js')).read_text('utf-8')
         if '</script' in src.lower():
             raise ValueError('Unexpected script closing tag')

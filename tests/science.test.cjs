@@ -152,3 +152,55 @@ test("NVIDIA post-split dividend uses the new share count", () => {
   a.equal(path[4].value, 123550);
   a.equal(equity(nvidia, 3).at(-1).cash, 0);
 });
+
+require("../web/ecb.js");
+const fx = require("../web/regimes.js");
+const sample = { ...globalThis.EcbHistory, rows: globalThis.EcbHistory.rows.slice(0, 7165) };
+test("ECB regimes account for every interval and charge both conversions", () => {
+  for (const code of sample.codes) {
+    const data = fx.observations(sample, code);
+    const all = fx.compare(data, 5);
+    const col = sample.codes.indexOf(code) + 1;
+    const expected = (+sample.rows.at(-1)[col] / sample.rows[200][col]) * (1 - 0.0005) ** 2;
+    a.ok(Math.abs(all[0].total + 1 - expected) < 1e-11);
+    a.equal(all[0].sides, 2);
+    a.equal(all[4].total, 0);
+    a.equal(data.length, 6964);
+    for (const r of all) {
+      const groups = Object.values(r.groups);
+      a.ok(groups.every((g) => g.n > 0));
+      a.equal(
+        groups.reduce((s, g) => s + g.n, 0),
+        data.length,
+      );
+      a.ok(Math.abs(groups.reduce((s, g) => s * g.growth, 1) - 1 - r.total) < 1e-10);
+    }
+    const windows = ["Early", "Middle", "Recent"].flatMap((p) => fx.observations(sample, code, p));
+    a.deepEqual(windows, data);
+  }
+});
+test("FX decision and regime precede proxy conversion and return", () => {
+  const prefix = sample.rows.slice(0, 203);
+  const altered = prefix.map((r, i) => (i < 200 ? r : [r[0], "99", ...r.slice(2)]));
+  const first = (rows) => fx.observations({ ...sample, rows }, "USD")[0];
+  const before = first(prefix),
+    after = first(altered);
+  a.deepEqual(before.flags, after.flags);
+  a.equal(before.state, after.state);
+  a.notEqual(before.move, after.move);
+  a.ok(before.decision < before.entry && before.entry < before.date);
+  a.throws(() => fx.observations(sample, "AUD"));
+});
+test("Trading friction and quiet cash intervals reconcile", () => {
+  const events = [true, false, true].map((v, i) => ({
+    flags: [v],
+    move: 0.1,
+    state: "Range",
+    entry: "2000-01-01",
+    date: "2000-01-0" + (2 + i),
+  }));
+  const trial = fx.simulate(events, 0, 20);
+  a.equal(trial.sides, 4);
+  a.ok(Math.abs(trial.total + 1 - 1.1 ** 2 * 0.998 ** 4) < 1e-12);
+  a.throws(() => fx.simulate(events, 0, -5));
+});

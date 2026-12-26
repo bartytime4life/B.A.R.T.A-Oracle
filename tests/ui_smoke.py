@@ -174,9 +174,19 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#test select').select_option('hold')
     p.locator('#test button').click()
     expect(p.locator('main')).to_contain_text('Corporate actions · strategy')
+    go('regimes')
+    expect(p.locator('#fxPath')).to_be_visible()
+    p.locator('#regimeForm select[name=code]').select_option('JPY')
+    p.locator('#regimeForm select[name=period]').select_option('Recent')
+    p.locator('#regimeForm select[name=bps]').select_option('20')
+    p.locator('#regimeForm button').click()
+    expect(p.locator('main')).to_contain_text('Growth of 100 JPY')
+    p.locator('#fxPath').focus()
+    p.keyboard.press('ArrowLeft')
+    expect(p.locator('#fxPath .tip')).to_be_visible()
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','stocks','wealth','lab','forecast','graph','replay','council','data','journal','desk']:
+        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()
