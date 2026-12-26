@@ -59,3 +59,26 @@ Each price row links to the EDGAR source. The filing date limits visibility in t
 SVB Financial Group's common interests received no distribution under the confirmed plan. The [filing index](https://www.sec.gov/Archives/edgar/data/719739/000119312524254186/0001193125-24-254186-index.htm) establishes November 8 availability. Use `python vintages.py --issue 0000719739-common --as-of 2024-11-07` and compare November 8. Neither the bank closure nor the suspension determines this amount.
 
 [FDIC receivership distributions](https://closedbanks.fdic.gov/dividends/) require claimant-specific evidence. First Republic (10543) and Signature Bank (10540) remain unresolved. No creditor amount or absence of a payment record is treated as shareholder recovery. Complete daily histories, all cash flows and contemporaneous membership remain missing. The price table is excluded from return simulations.
+
+## Daily close windows
+
+Open Data discovery → Daily closes. The separate retrospective panel does not follow the score or security history date picker. It uses original issues and source-specific publication dates. All fields are for research only. Exports include the full selected window.
+
+| Original issue | Sessions | Direct close source | Reported terms per eligible original share |
+|---|---:|---|---|
+| 0001279363-WCG | 10 | [WellCare Table 1](https://www.sec.gov/divisions/enforce/claims/docs/wellcare-distribution-plan-072721.pdf#page=32), October 25 to November 7, 2007 | [$120 and 3.38 Centene shares](https://www.sec.gov/Archives/edgar/data/1071739/000114036120004084/ex99_1.htm) |
+| 0000872821-WL | 62 | [Wilmington Trust lookback](https://www.sec.gov/divisions/enforce/claims/docs/34-89758-plan-of-distribution.pdf#page=18), November 1, 2010 to January 28, 2011 | [0.051372 M&T shares subject to allocation](https://www.sec.gov/Archives/edgar/data/36270/000120919111031016/doc3.xml) |
+| 0000023082-CSC | 61 | [Computer Sciences proposed plan](https://www.sec.gov/files/litigation/admin/2017/34-80233-dp.pdf#page=27), December 27, 2011 to March 23, 2012 | [One DXC share](https://www.sec.gov/Archives/edgar/data/1688568/000119312517223154/d379244ds4a.htm) |
+
+These tables are numeric observations extracted from Commission distribution plans under the [SEC public reuse policy](https://www.sec.gov/about/webmaster-frequently-asked-questions). No external vendor database is included. The plans postdate every observation. No execution, daily total returns, successor valuation, fractions, tax assumption or account credit is modeled. The windows are selected around enforcement events and end before the mergers. Do not use this sample for investment inference.
+
+The [manifest](../evidence/daily-windows.json) stores date, closing cents and cumulative average cents per row. Every expected weekday except the six stated market closures must appear exactly once. Recalculated running means must match to half a cent. This tests extraction consistency, not independent market accuracy. Prices and merger information become visible separately in the CLI using the selected source dates.
+
+```sh
+python daily_windows.py --issue 0000872821-WL --as-of 2020-09-03
+python daily_windows.py --verify /path/to/originals
+```
+
+For optional offline reproduction, save the three unmodified SEC PDFs as well.pdf, wlt.pdf and dp1.pdf respectively. Verification checks the pinned hashes before using Poppler pdftotext with layout preservation. No Poppler dependency for the dashboard or normal CLI.
+
+[Clovis Oncology Table A](https://www.sec.gov/divisions/enforce/claims/docs/clovis-approved-distribution-plan-051921.pdf#page=30) supplies 61 cumulative averages. The separate audit models whole-cent closes and rounding to the nearest cent. On session n, the deviation of the difference between rounded cumulative sums from the actual close can be at most (n − 0.5) cents. Integer bounds therefore allow n minus one cents on either side. No average or inferred close enters a daily price window. The [July 2023 filing](https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm) states no distribution at that time. No final payout inferred. First Republic and Signature Bank also remain unresolved.
