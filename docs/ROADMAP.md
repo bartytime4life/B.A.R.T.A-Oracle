@@ -1,0 +1,63 @@
+# Oracle architecture and living roadmap
+
+Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
+
+The next authorized use is hands-on research and accounting rehearsal. Access to current feeds, real account information or execution would require separate evidence and owner decisions. No automatic research promotion exists.
+
+## Discovery record
+
+There was no Oracle source tree in the provided workspace. The linked GitHub inventory exposed 19 repositories and no dedicated Oracle repository. The [B.A.R.T.A README](https://github.com/bartytime4life/B.A.R.T.A) describes the business suite. Its public distribution is a different boundary from private financial research. The new development branch is local. The bundle has no upstream or credentials.
+
+The [Shake & Bake overview](https://github.com/bartytime4life/Shake-Bake-LLM) informs explicit, operator-reviewed evidence handoff. Oracle applies the idea through paired comparisons, preserved attempts and a local evidence journal. No prompt transfer or automatic training occurs. The [Kansas Frontier Matrix overview](https://github.com/bartytime4life/Kansas-Frontier-Matrix) points to reviewed published material. Oracle does not read its local databases or change its release state. A future KFM adapter must pin publication and license evidence for each field. The Kansas example uses public USDA material directly.
+
+## How the components fit
+
+| Component | Responsibility | Boundary |
+|---|---|---|
+| web/app.js and styles.css | Ten responsive views, SVG charts, display, accessible controls, JSON and print exports | No external script, chart library or CDN. HTML preview uses memory. |
+| web/quant.js | Daily-bar simulation, costs, execution limits, chronological strategy evaluation, online logistic learning, trial-family and sensitivity tests | Pure JavaScript. Integer-cent accounting with exact intermediate products. No access to accounts or language models. |
+| web/science.js | Scenario engine, disclosure timing, replay scores, Treasury transition model | Floating-point research estimates with fixed seeds. No authoritative ledger writes. |
+| feeds.py and filings.py | Optional bounded ingestion, validation, source archives and dated metadata | Operator invoked only. No account data or background services. |
+| oracle.py | Static allowlist, random loopback port, per-launch session, JSON-only API | One operator on a trusted local computer. Unsuitable as a public service. |
+| core.py | SQLite raw versions, event receipts, accounting, atomic approvals, independent replay and offline recovery | The paper book is isolated from the historical simulation and all imports. |
+| adapters.py | Read-only snapshot protocol, explicit modes and second accounting check | Local paper is the sole enabled adapter. A failed reconciliation latches a stop. |
+| council.py | Optional choice of a prewritten challenge using public evidence | A model cannot produce an operation, change a rule or set a balance. |
+
+The adapter defines historical, observation, paper, account-read, live and automated modes. The separate historical engine runs only on research bars. Local paper accepts a manual preview and an exact approval. A second calculation checks that cash plus fixed mark value equals equity, that equity plus costs equals original cash, and that realized plus unrealized P&L equals negative fees. A mismatched response can follow a committed fill. Inspect the receipts before any subsequent action. A locked adapter requests an emergency stop and requires independent verification before restart.
+
+## Selection and deployment
+
+This workload has 3,444 published yield values, a 900-row synthetic fixture and bounded 25,000-bar imports. Start with the standard Python runtime, SQLite, native JavaScript and SVG. This supports local operation without a package installer and one command per computer. Reserve Node for tests. Treat the current web server as a local development component. Do not port-forward or expose it to a shared network. A hosted build needs separate authenticated infrastructure and review.
+
+| Machine | Work allocation | Acceptance evidence still needed |
+|---|---|---|
+| Windows, Ryzen 9 9950X, RTX 5080 16 GB, about 128 GB RAM | Primary interactive workspace. Use CPU calculations and optionally a single local Qwen request at a time. | Test Windows launcher, private file ACLs, browser, emergency-stop restart and restores. Confirm model identity, peak memory, driver and cloud-off settings before using Qwen. |
+| Ubuntu, RTX 2080 Ti, about 32 GB RAM, DATA14TB | Source archives, larger historical stores, repeatability checks and batch experiments. Use a distinct encrypted backup device. | Verify mount identity and free space before large writes. Repeat the restore on separate media and confirm matching head. Keep live SQLite off sync services. |
+| macOS | Independent local reading and second-device replay using the same code and versioned fixtures | Verify launch permissions and results on actual hardware. No microphone access. |
+
+[Ollama's NVIDIA support matrix](https://docs.ollama.com/gpu) lists the RTX 5080 and 2080 Ti families. Confirm installed drivers, available VRAM and local fallback on each workstation. [NVIDIA compute capability](https://developer.nvidia.com/cuda/gpus) and [PyTorch release guidance](https://dev-discuss.pytorch.org/t/introducing-cuda-13-2-and-deprecating-cuda-12-8-release-2-12/3337) are preflight references. A future PyTorch benchmark must pin compatible builds separately and check the compiled architectures and actual device allocation for each GPU. No CUDA wheel, extra runtime or paid inference is required today.
+
+Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgrow the ledger. Benchmark the same data and joins on both machines before adoption. Keep immutable raw data separate from derived columns. Use scikit-learn before GPU training to challenge the current simple baselines. Consider FastAPI, PostgreSQL or TimescaleDB only after concurrent writers or measured ingestion needs emerge. React, TypeScript, WebGL and a graph database should earn their costs against bundle size, interaction latency, keyboard support and realistic graph sizes. Streaming feeds, Redis, containers and remote agents would add operational dependencies. No polling is required here.
+
+## Stage register and release gates
+
+| Stage | State | Evidence and next gate |
+|---|---|---|
+| 0 · Discovery | Completed for this scope | Local repository, data and broker review, research notes and workload decisions. Hardware qualification remains open. |
+| 1 · Foundation | Verified subset | 246 historical curves, manual validated CSV import, versioned evidence, exact-cent LAB ledger, dashboard, backup and restore. Next validate licensed equity coverage and future revisions. |
+| 2 · Research | Verified mechanics, experimental results | Six rules, three forward folds, reserved final window, paired uncertainty, five-rule Holm correction, costs, replay, forecasting and scenarios. Add a point-in-time universe, exchange calendar, distributions, delistings, taxes and suitable total-return benchmarks. |
+| 3 · Intelligence | In progress | Ten rule-based reviews, evidence lookup, a three-link hypothesis graph, SEC metadata and optional Qwen selector. Need actual local model testing, issuer fact reconciliation, source retrieval review and independent replication. |
+| 4 · Prospective paper | Blocked | Fixed LAB accounting only. Require authorized current data, a clock and session model, liquidity and quote checks, delayed fills, daily and weekly loss limits, portfolio correlations and prospective scorekeeping. |
+| 5 · Broker readiness | Awaiting approval and validation | Provider documents reviewed. No credential, integration, entitlement, subscription or live synchronization. Require a separate process, store, endpoint restrictions, OS credential vault, encrypted storage, broker reconciliation, recovery test and independent assessment. |
+| 6 · Real money | Disabled | No live route. Ask about financial circumstances, goals, cash needs, taxes, constraints and tolerance first. Only the owner can define allocation and limits. Account access, each transaction and any automation require distinct decisions. |
+| 7 · Scientific improvement | Experimental | Track attempts now. Add pre-registered future trials, genuine monitoring, drift checks, champion versus challenger reviews and human-approved promotion later. |
+| Rejected | Design decision | Mirroring a filing at an unknown original fill, treating the simulated book as an investable record, interpreting votes as independent confirmation, and promoting a backtest winner automatically. |
+| Future research | Unscheduled | Survivorship-aware equity screening, broad-market and bill ladders, risk-matched passive and periodic deposits, regime calibration, issuer cash-flow and dilution checks, edge decay, stress libraries for past crises, interactive globe and offline voice after privacy review. |
+
+## Prioritized acceptance checklist
+
+1. **Data integrity.** Match every imported byte digest and preserve revisions. Verify corporate-action fixtures against independent calculations. Block unknown currency, event timing, source permissions or identifier continuity from any promotion. Ensure cash distributions, splits and a delisting all reconcile to the cent. A revised economic observation must not change any prior replay.
+2. **Performance and reliability.** Proposed targets for the current small workload are first chart under two seconds on a warm local launch, no idle feed requests, no horizontal page overflow from 390 to 1360 CSS pixels, and recovery to a fresh location with identical account balances, head and counts. Measure p50/p95 on each intended workstation before claiming those targets.
+3. **Research validity.** Freeze the protocol, benchmark, after-cost return, risk budget, test family, minimum detectable effect and final horizon before collecting new data. Preserve failed and excluded attempts with reasons. Require independent code and data replication, a sensitivity report, calibration and uncertainty. An inconclusive comparison leaves the simpler benchmark in place. Do not infer alpha from this fixture.
+4. **Operational rehearsal.** Require zero duplicate fills under retries, zero trades after stop and zero unresolved accounting differences. Test partial fills, disconnections, stale and conflicting quotes, broker outages, shutdown and reconciliation before paper connectivity. Stop on the first unexplained difference. Preserve evidence and restore a verified previous build to a separate directory.
+5. **Human acceptance.** Confirm the owner can identify source, timestamp, downside, costs, assumptions and reasons to abstain without reading source code. Record time to complete a first comparison and inspect a rejection. Validate keyboard-only access, screen-reader output, tablet and actual phone browsers. No connected finance measurements or financial recommendations are included in this evaluation.

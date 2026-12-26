@@ -1,0 +1,108 @@
+const { test } = require("node:test"),
+  a = require("node:assert/strict");
+const { scenario, grade, latency } = require("../web/science.js");
+const cfg = {
+  initial: 1000,
+  reserve: 100,
+  monthly: 100,
+  withdraw: 0,
+  years: 2,
+  mean: 0,
+  vol: 0,
+  fee: 0,
+  drag: 0,
+  inflation: 0,
+  goal: 3400,
+};
+test("No returns preserves cash flows and exposes sequence risk", () => {
+  const s = scenario(cfg);
+  a.equal(s.mid, 3400);
+  a.equal(s.lo, 3400);
+  a.equal(s.hit, 1);
+  a.equal(s.loss, 0);
+  a.equal(s.drawdown, 0);
+  a.ok(s.early > s.late);
+  a.equal(s.feeImpact, 0);
+});
+test("Geometric return, fee, cash reserve, tax drag, inflation", () => {
+  const s = scenario({ ...cfg, monthly: 0, mean: 0.1, fee: 0.01, drag: 0.02, inflation: 0.03 });
+  a.ok(Math.abs(s.mid - (100 + 900 * (1.1 * 0.99 * 0.98) ** 2) / 1.03 ** 2) < 1e-7);
+  a.ok(s.feeImpact > 0);
+});
+test("Reproducibility, dispersion, correct denominator", () => {
+  const p = { ...cfg, mean: 0.07, vol: 0.22 },
+    s = scenario(p);
+  a.deepEqual(s, scenario(p));
+  a.ok(s.lo < s.mid && s.mid < s.hi);
+  a.equal(s.N, 3000);
+  a.ok(s.loss > 0 && s.loss < 1);
+});
+test("Exhaustion accounts only for fulfilled withdrawals", () => {
+  const s = scenario({ ...cfg, years: 1, monthly: 0, withdraw: 125, mean: -0.1, reserve: 0 });
+  a.equal(s.loss, 1);
+  a.equal(s.shortfall, 1);
+  a.equal(s.mid, 0);
+});
+test("Bad inputs rejected", () => {
+  for (const x of [
+    { years: 1.5 },
+    { mean: NaN },
+    { reserve: 1001 },
+    { inflation: Infinity },
+    { monthly: -1 },
+  ])
+    a.throws(() => scenario({ ...cfg, ...x }));
+});
+test("Timing uses the next open and the same exit date", () => {
+  const d = [
+    { date: 1, close: 50 },
+    { date: 2, open: 100, close: 150 },
+    { date: 3, open: 200, close: 300 },
+  ];
+  const r = latency(d, 0, 1, 1, 0);
+  a.equal(r.entry, 3);
+  a.equal(r.hindsight, 5);
+  a.equal(r.copy, 0.5);
+  a.ok(latency(d, 0, 1, 1, 10).copy < 0.5);
+  a.throws(() => latency(d, 0, 1, 2, 0));
+});
+test("Brier endpoints and validation", () => {
+  a.equal(grade(0.5, false), 0.25);
+  a.equal(grade(1, false), 1);
+  a.equal(grade(0, false), 0);
+  a.throws(() => grade(-0.01, true));
+  a.throws(() => grade(0.1, 0));
+});
+
+const { rateAudit } = require("../web/science.js");
+require("../web/treasury.js");
+test("Rate estimates are immutable under future extensions", () => {
+  const hist = Treasury.rows.slice(0, 246),
+    all = rateAudit(hist);
+  for (let cut = 13; cut <= 246; cut++) {
+    const before = rateAudit(hist.slice(0, cut - 1)),
+      point = all.predictions[cut - 13];
+    a.equal(point.probability, before.probability);
+    a.equal(point.asOf, hist[cut - 2].date);
+    a.equal(point.observed, hist[cut - 1].values[11] > hist[cut - 2].values[11]);
+    a.equal(
+      point.base,
+      (1 + hist.slice(1, cut - 1).filter((r, j) => r.values[11] > hist[j].values[11]).length) / cut,
+    );
+  }
+});
+test("Initial audit matches the 58-date checkpoint", () => {
+  const x = rateAudit(Treasury.rows.slice(188, 246));
+  a.equal(x.n, 46);
+  a.ok(Math.abs(x.brier - 0.25940376573648144) < 1e-10);
+  a.ok(Math.abs(x.baseline - 0.25103678611714647) < 1e-10);
+  a.ok(x.brier > x.baseline);
+  a.throws(() => rateAudit(Treasury.rows.slice().reverse()));
+});
+
+test("Annual audit agrees with independent frequency counts", () => {
+  const x = rateAudit(Treasury.rows.slice(0, 246));
+  a.equal(x.n, 234);
+  a.ok(Math.abs(x.brier - 0.2569873928869162) < 1e-10);
+  a.ok(Math.abs(x.baseline - 0.2532249353218769) < 1e-10);
+});

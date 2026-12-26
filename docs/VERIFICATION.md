@@ -1,0 +1,40 @@
+# Verification record · 0.1.0
+
+Evaluated 26 December 2026. Approved scope in this report means the checks support local research use. No trading authority, financial endorsement or production acceptance is implied.
+
+## Results
+
+| Check | Observation | Interpretation |
+|---|---|---|
+| Python automated suite | 52 passed, zero failed under each of CPython 3.12.16 and 3.13.5 on Debian Linux | Same 52 cases rerun on a second interpreter. Includes ledger, adapters, HTTP lifecycle, SEC, Treasury, Qwen boundaries and recovery. |
+| JavaScript automated suite | 31 passed, zero failed under Node 24.24.0 | Quantitative engine, time order, execution, return calculations, uncertainty, forecasts, scenarios and timing checks. |
+| Data lineage | 12 monthly Treasury XML responses retrieved through the official feed, January through December 24. The original 812 overlapping observations agreed. | 246 distinct dates, 14 tenors, 3,444 values. All raw response hashes and normalized values validated. No release-time guarantee. |
+| UI test | Local and single-file tests passed with Chromium 143.0.7499.0 and Playwright 1.62.0 | 10 views at 390, 820 and 1360 CSS pixels wide. No page overflow in those runs. Inspected desktop and mobile renderings. These are browser viewport emulations. |
+| Interactive workflows | Local run retained 18 events. Preview retained 10 in memory for that run. | Covered date changes, chart keyboard inspection, themes, assistant response and denial, strategy, statistical stress, final reveal, export, predictions, scenario changes, comparison, evidence links and decisions. |
+| Paper controls | A 20-share buy was rejected. One approved share resulted in $9,999.86 equity. Stop persisted through reload. | The ledger handles synthetic accounting only. Tests cover duplicate, replaced, stale and concurrent confirmations, overexposure, turnover, cash and sale limits. |
+| Integrity and recovery | Verified imported raw text and version identity, forced a false verification response in the browser and observed a refusal, created a backup, restored to a new file and matched history. | Preserve a separate receipt and backup. The on-disk history is tamper-evident within the stated trust assumptions. |
+| Optional model | Local call defaulted to unavailable. Mock response checks passed. | No workstation model or GPU run. |
+| Loading time | One desktop measurement to first visible rate chart was 612 ms on loopback and 329 ms on the single-file build. | Single observations on the development machine. No service-level or mobile performance claim. |
+
+An additional development cross-check used separate decimal calculations for 10,000 attempted LAB orders at ten fixed marks. There were 7,427 denials, 1,079 buys and 1,494 sales, including 1,318 partial sales. No discrepancy was observed in that exercise. It was a one-off development check, excluded from the count of 83 repeatable unit and integration tests. The persistent tests include shorter randomized round trips.
+
+## Scientific observations
+
+| Experiment | Baseline | Challenger | Assessment |
+|---|---:|---:|---|
+| 10Y direction, 234 targets | 0.253225 | 0.256987 | Lower Brier is better. Baseline wins descriptively. |
+| 10Y direction, last 58 dates, 46 targets | 0.251037 | 0.259404 | Same ordering. Overlapping evidence. |
+| Synthetic development, price return net of modeled charges | +1.0941% | +2.9525% | Trend ahead by 1.8584 percentage points. |
+| Synthetic final fifth, price return net of modeled charges | +25.23% | +23.10% | Trend behind by 2.12 percentage points on unrounded values. Paired interval crosses zero. |
+
+The Treasury tests measure forecast calibration for a historical yield direction. They contain no portfolio profit. LAB tests are diagnostics on invented data. No current holding, investment recommendation or actual after-tax financial performance was evaluated.
+
+## Remaining evidence gates
+
+- Windows, macOS, phone hardware, Python 3.14 and GPU execution were not exercised. The CI matrix has not run on GitHub.
+- SEC metadata tests used fixtures and simulated responses. No SEC contact identity was supplied. The optional Qwen provider was mocked. Neither integration should be treated as live-verified.
+- No consolidated market-data permission, historical equity universe, corporate-action ledger, actual cash benchmark or prospective paper record was available.
+- No external broker, OS credential service, application-level encryption, production deployment, unattended data service or live account was used. There is no automated path from a test to an order.
+- Inspect the field definitions and limitations in the research, source and storage guides before using results. Any new provider or model version requires renewed validation.
+
+The release includes source, an offline Git history, input captures, dependency information, unit tests, an optional browser test and a SHA-256 file manifest. For a full recovery, keep this release in addition to any later private ledger backup. Reproducing the test outcomes does not reproduce an investment edge.

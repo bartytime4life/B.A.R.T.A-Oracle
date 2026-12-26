@@ -1,0 +1,1493 @@
+"use strict";
+const $ = (q) => document.querySelector(q),
+  main = $("main"),
+  modal = $("#dialog"),
+  Q = globalThis.Quant,
+  T = globalThis.Treasury,
+  demo = Q.demo();
+const paths = {
+  overview: "M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z",
+  lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
+  replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
+  wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
+  council: "M7 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8ZM2 20q0-5 5-5t5 5M15 5q6 1 2 7M16 15q5 1 5 5",
+  graph: "M6 13a3 3 0 1 0 0 .1M20 5a3 3 0 1 0 0 .1M21 19a3 3 0 1 0 0 .1M6 11l8-5M6 14l9 4M17 8l1 8",
+  desk: "M3 7h18v13H3zM8 6V4h8v2M3 12q9 4 18 0M12 13v3",
+  journal: "M5 3h14v18H5zM9 3v18M12 8h4M12 12h4",
+  data: "M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0",
+  menu: "M3 5h18M3 12h18M3 19h18",
+  sun: "M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M19 5l-1 1M6 18l-1 1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+  moon: "M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  star: "M11 3Q10 11 3 12q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v5m-2-2h4",
+  right: "M9 5l7 7-7 7",
+  left: "M15 5l-7 7 7 7",
+  x: "M5 5l14 14M5 19 19 5",
+  arrow: "M3 12h17M14 6l6 6-6 6",
+  shield: "M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 11l3 3 5-6",
+  pulse: "M2 12h5l3-9 5 18 3-9h4",
+  calendar: "M3 5h18v16H3zM3 10h18M7 3v4M17 3v4",
+};
+const ico = (k) =>
+  `<svg viewBox="0 0 24 24" class="sym" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
+paths.forecast = paths.pulse;
+const pages = {
+  overview: "Overview",
+  lab: "Strategy lab",
+  replay: "Market replay",
+  wealth: "Wealth simulator",
+  council: "Research council",
+  graph: "Exposure map",
+  forecast: "Forecast audit",
+  desk: "Paper desk",
+  journal: "Decision journal",
+  data: "Data & integrity",
+};
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+const num = (x, n = 2) =>
+  Number.isFinite(x)
+    ? x.toLocaleString("en-US", { maximumFractionDigits: n, minimumFractionDigits: n })
+    : "—";
+const usd = (x, n = 2) => (Number.isFinite(x) ? (x < 0 ? "−$" : "$") + num(Math.abs(x), n) : "—"),
+  pct = (x, n = 2) => (Number.isFinite(x) ? num(x * 100, n) + "%" : "—"),
+  yieldText = (x) => num(x) + "%";
+const sign = (x) => (x > 0 ? "+" : ""),
+  bp = (x) => (Number.isFinite(x) ? `${sign(Math.round(x))}${Math.round(x)} bp` : "—"),
+  tone = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "grey");
+const formatters = [false, true].map(
+  (long) =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(long ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    }),
+);
+const date = (v, long = false) => formatters[long ? 1 : 0].format(new Date(v + "T12:00:00Z"));
+const button = (a, label, cl = "", attrs = "") =>
+  `<button type="button" data-action="${a}" class="${cl}" ${attrs}>${label}</button>`;
+const icon = (a, k, label, attrs = "") =>
+  button(a, ico(k), "icon", `title="${label}" aria-label="${label}" ${attrs}`);
+const tag = (label, c = "") => `<span class="tag ${c}">${label}</span>`;
+const choose = (arr, k) =>
+  arr
+    .map(
+      ([v, t]) =>
+        `<option value="${esc(v)}" ${String(k) === String(v) ? "selected" : ""}>${esc(t)}</option>`,
+    )
+    .join("");
+const input = (label, k, v, min, max, step = 1) =>
+  `<label>${label}<input type="number" name="${k}" value="${v}" min="${min}" max="${max}" step="${step}" required></label>`;
+const tabs = (a, opts, v) =>
+  `<div class="segment">${opts.map(([k, t]) => button(a + ":" + k, t, k === v ? "active" : "", `aria-pressed="${k === v}"`)).join("")}</div>`;
+const title = (name, caption, actions = "") =>
+  `<div class="split title"><div><h1>${name}</h1><p>${caption}</p></div><div class="row">${actions}</div></div>`;
+const heading = (t, extra = "") => `<div class="split"><h2>${t}</h2>${extra}</div>`;
+const metric = (k, v, s = "", cl = "") =>
+  `<div class="metric"><div class="small">${k}</div><div class="value ${cl}">${v}</div><div class="small">${s}</div></div>`;
+const lines = (rows) =>
+  rows.map(([key, v]) => `<div class="statline"><span>${key}</span><b>${v}</b></div>`).join("");
+const table = (heads, rows) =>
+  `<div class="scroll"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const chart = (id, label) =>
+  `<figure class="chart" tabindex="0" id="${id}" aria-label="${label}. Use left and right arrows to inspect observations."></figure>`;
+const legend = (arr) =>
+  `<div class="legend">${arr.map(([t, c]) => `<span><i style="background:var(--${c})"></i>${t}</span>`).join("")}</div>`;
+const source = (txt, url) =>
+  `<div class="source">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">U.S. Treasury ↗</a>` : ""}<span>${txt}</span></div>`;
+const safeToday = () => new Date().toISOString().slice(0, 10);
+let token = location.hash.slice(1),
+  connected =
+    !document.body.dataset.preview && location.protocol === "http:" && location.hostname === "127.0.0.1";
+if (connected) {
+  try {
+    if (/^[a-f0-9]{64}$/.test(token)) {
+      sessionStorage.setItem("session", token);
+      history.replaceState(null, "", location.pathname);
+    } else token = sessionStorage.getItem("session") || "";
+  } catch {}
+}
+let page = "overview",
+  index = T.rows.length - 1,
+  tenor = 11,
+  range = 0,
+  layer = "curve",
+  state = null,
+  events = [],
+  memory = [],
+  warn,
+  redraw = () => {},
+  exportData = {},
+  preview = null,
+  edge = 0,
+  version = 0;
+let bars = demo,
+  dataset = { id: "LAB-42", name: "LAB · synthetic", source: "Seed 42", asOf: demo.at(-1).date },
+  replay = 150;
+let config = { strategy: "trend", fast: 20, slow: 90, bps: 10, initial: 10000, exposure: 0.9 },
+  result = null,
+  tests = null,
+  stress = null;
+let plan = {
+    initial: 5000,
+    monthly: 200,
+    withdraw: 0,
+    reserve: 500,
+    years: 20,
+    mean: 0.06,
+    vol: 0.16,
+    fee: 0.002,
+    inflation: 0.025,
+    drag: 0,
+    goal: 75000,
+  },
+  wealth = null,
+  forecast = null;
+const official = () => T.rows[index],
+  spread = (r) => Math.round((r.values[11] - r.values[7]) * 100);
+function toast(msg) {
+  clearTimeout(warn);
+  let el = $("#notice");
+  el.textContent = msg;
+  el.className = "show";
+  warn = setTimeout(() => (el.className = ""), 5200);
+}
+function dialog(t, body) {
+  modal.innerHTML = `<div class="split"><h2 id="dialogtitle">${t}</h2>${icon("close", "x", "Close")}</div><hr>${body}<p class="red" id="err" role="alert"></p>`;
+  if (!modal.open) modal.showModal();
+}
+async function api(action, payload = {}) {
+  if (!connected) throw Error("This action requires the local Python app.");
+  const res = await fetch("/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Oracle-Session": token },
+    body: JSON.stringify({ action, payload }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw Error(body.error || "Local request failed.");
+  return body;
+}
+async function log(kind, data) {
+  if (connected) return api("record", { kind, data });
+  memory.unshift({
+    kind,
+    data,
+    seq: memory.length + 1,
+    time: new Date().toISOString(),
+    hash: "Session only",
+  });
+  return {};
+}
+function download(data, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([typeof data === "string" ? data : JSON.stringify(data, null, 2)], {
+      type: typeof data === "string" ? "text/csv" : "application/json",
+    }),
+  );
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function frame() {
+  $("nav").innerHTML = Object.entries(pages)
+    .map(
+      ([k, v], i) =>
+        ([0, 4, 7].includes(i)
+          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 4 ? "Intelligence" : "Controls"}</div>`
+          : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
+    )
+    .join("");
+  $(".foot").innerHTML =
+    `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Live off</small></div>`;
+  $("#top").innerHTML =
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>Workspace</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${icon("export", "download", "Export report")}</div>`;
+}
+function spark(data, c, id) {
+  const min = Math.min(...data),
+    max = Math.max(...data);
+  const line = data
+    .map(
+      (v, j) =>
+        `${(j * 100) / Math.max(1, data.length - 1)},${max === min ? 18 : 33 - (29 * (v - min)) / (max - min)}`,
+    )
+    .join(" ");
+  return `<svg class="spark" viewBox="0 0 100 37" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--${c})" stop-opacity=".28"/><stop offset="1" stop-color="var(--${c})" stop-opacity="0"/></linearGradient></defs><polygon points="0,37 ${line} 100,37" fill="url(#s${id})"/><polyline points="${line}" fill="none" stroke="var(--${c})" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+// Draw from original observations. No smoothing or inferred market points.
+function plot(
+  id,
+  labels,
+  series,
+  fmt,
+  h = 238,
+  { bars = null, points = false, band = false, xlabels = 6 } = {},
+) {
+  let el = $("#" + id);
+  if (!el) return;
+  const w = el.clientWidth || 400,
+    n = labels.length,
+    all = bars ? bars.flatMap((b) => [b.low, b.high]) : series.flatMap((s) => s.data);
+  let lo = Math.min(...all),
+    hi = Math.max(...all),
+    pad = (hi - lo) * 0.12 || Math.max(0.01, hi * 0.01);
+  lo -= pad;
+  hi += pad;
+  const l = Math.max(42, Math.max(fmt(hi).length, fmt(lo).length) * 7.1 + 7),
+    r = w - 13,
+    b = h - 29,
+    t = 12;
+  const x = (j) => (n === 1 ? (r + l) / 2 : l + ((r - l) * j) / (n - 1)),
+    y = (v) => t + ((b - t) * (hi - v)) / (hi - lo);
+  let svg = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="${id}fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".24"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".008"/></linearGradient></defs>`;
+  let count = h > 200 ? 5 : 3;
+  for (let j = 0; j <= count; j++) {
+    let v = lo + ((hi - lo) * j) / count;
+    svg += `<line class="grid" x1="${l}" y1="${y(v)}" x2="${r}" y2="${y(v)}"/><text x="${l - 10}" y="${y(v) + 4}" text-anchor="end">${esc(fmt(v))}</text>`;
+  }
+  const nx = Math.min(n, xlabels, Math.max(2, Math.floor((w - l) / 60)));
+  for (let i = 0; i < nx; i++) {
+    const j = Math.round((i * (n - 1)) / Math.max(1, nx - 1));
+    svg += `<text x="${x(j)}" y="${h - 5}" text-anchor="${i === 0 ? "start" : i === nx - 1 ? "end" : "middle"}">${esc(labels[j])}</text>`;
+  }
+  if (bars) {
+    const width = Math.max(1, ((r - l) / n) * 0.65);
+    bars.forEach((d, j) => {
+      const c = d.close >= d.open ? "var(--accent)" : "var(--red)";
+      svg += `<path d="M${x(j)},${y(d.low)}V${y(d.high)}" stroke="${c}"/><rect x="${x(j) - width / 2}" y="${y(Math.max(d.open, d.close))}" width="${width}" height="${Math.max(1, Math.abs(y(d.open) - y(d.close)))}" fill="${c}"/>`;
+    });
+  } else {
+    const line = (s) => s.data.map((v, j) => `${x(j).toFixed(1)},${y(v).toFixed(1)}`);
+    if (band)
+      svg += `<polygon points="${line(series[1]).join(" ")} ${line(series[2]).reverse().join(" ")}" fill="var(--accent)" opacity=".12"/>`;
+    else
+      svg += `<polygon points="${x(0)},${b} ${line(series[0]).join(" ")} ${x(n - 1)},${b}" fill="url(#${id}fill)"/>`;
+    series.forEach((s, i) => {
+      const color = "var(--" + (s.c || "accent") + ")";
+      svg += `<polyline points="${line(s).join(" ")}" fill="none" stroke="${color}" stroke-width="${i === 0 ? 2.5 : 1.6}" stroke-linejoin="round" ${i ? 'stroke-dasharray="5 4"' : ""}/>`;
+      s.data.forEach((v, j) => {
+        if ((points && i === 0) || j === n - 1)
+          svg += `<circle cx="${x(j)}" cy="${y(v)}" r="${points ? 3 : 4}" stroke="var(--panel)" stroke-width="1.5" fill="${color}"/>`;
+      });
+    });
+  }
+  el.innerHTML =
+    svg +
+    `<line id="${id}cross" stroke="var(--muted)" y1="${t}" y2="${b}" opacity="0" stroke-dasharray="4 3"/></svg><div class="tip" role="status" hidden></div>`;
+  const tip = el.querySelector(".tip"),
+    cross = el.querySelector("line:last-child");
+  let pos = n - 1;
+  function show(j) {
+    pos = Math.min(n - 1, Math.max(0, j));
+    const bar = bars?.[pos];
+    tip.textContent =
+      labels[pos] +
+      "\n" +
+      (bar
+        ? `O ${usd(bar.open)}  H ${usd(bar.high)}\nL ${usd(bar.low)}  C ${usd(bar.close)}\nVol ${num(bar.volume, 0)}`
+        : series.map((s) => s.label + "   " + (s.f || fmt)(s.data[pos])).join("\n"));
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, x(pos) + 12)) + "px";
+    cross.setAttribute("x1", x(pos));
+    cross.setAttribute("x2", x(pos));
+    cross.setAttribute("opacity", "1");
+  }
+  el.onpointermove = (e) =>
+    show(Math.round(((e.clientX - el.getBoundingClientRect().left - l) / (r - l)) * (n - 1)));
+  el.onpointerdown = el.onpointermove;
+  el.onfocus = () => show(pos);
+  el.onblur = el.onpointerleave = () => {
+    tip.hidden = true;
+    cross.setAttribute("opacity", "0");
+  };
+  el.onkeydown = (e) => {
+    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      show(pos + (e.key === "ArrowLeft" ? -1 : 1));
+    }
+  };
+}
+
+function overview() {
+  const row = official(),
+    prior = T.rows[index - 1],
+    all = T.rows.slice(0, index + 1),
+    history = all.slice(-range),
+    first = history[0];
+  const diff = (k, prev = prior) => (prev ? Math.round((row.values[k] - prev.values[k]) * 100) : null);
+  const names = {
+    3: "3-month Treasury",
+    7: "2-year Treasury",
+    11: "10-year Treasury",
+    13: "30-year Treasury",
+  };
+  const s = spread(row),
+    ds = prior ? s - spread(prior) : null;
+  const recent = all.slice(-Math.min(24, Math.ceil(window.innerWidth / 30)));
+  const matrix = [3, 7, 9, 11, 13]
+    .map(
+      (k) =>
+        `<span>${T.tenors[k]}</span>` +
+        recent
+          .map((r, j) => {
+            let i = index - (recent.length - 1 - j),
+              d = i ? Math.round((r.values[k] - T.rows[i - 1].values[k]) * 100) : null;
+            const hint = `${r.date} · ${T.tenors[k]} · ${yieldText(r.values[k])} · ${bp(d)}`;
+            return button(
+              "heat:" + i + "," + k,
+              "",
+              "",
+              `aria-label="${hint}" title="${hint}" style="background:color-mix(in srgb,var(--${d < 0 ? "red" : d > 0 ? "accent" : "soft"}) ${d ? Math.min(100, 18 + Math.abs(d) * 7) : 12}%,var(--layer))"`,
+            );
+          })
+          .join(""),
+    )
+    .join("");
+  const period = diff(tenor, first),
+    bench = all[Math.max(0, index - 20)],
+    shape = s > 0 ? "Positive" : s < 0 ? "Inverted" : "Flat";
+  const changes = history.map((r) => r.values[tenor]);
+  main.innerHTML =
+    title(
+      "Market overview",
+      "U.S. Treasury rates · Historical observations",
+      `<div class="datebox">${icon("day:-1", "left", "Previous observation", index === 0 ? "disabled" : "")}${ico("calendar")}<select aria-label="Observation date" id="day">${choose(T.rows.map((r, i) => [i, date(r.date, true)]).reverse(), index)}</select>${icon("day:1", "right", "Next observation", index === T.rows.length - 1 ? "disabled" : "")}</div>`,
+    ) +
+    `<div class="gridy"><div class="metrics">${[3, 7, 11, 13]
+      .map((k, i) =>
+        button(
+          "tenor:" + k,
+          `<span class="small">${names[k]}</span><div class="value">${yieldText(row.values[k])}</div><span class="${tone(diff(k))} small">${bp(diff(k))}</span>${spark(
+            all.slice(-30).map((r) => r.values[k]),
+            k === tenor ? "accent" : ["blue", "violet", "blue", "amber"][i],
+            k,
+          )}`,
+          "metric " + (k === tenor ? "active" : ""),
+          `aria-pressed="${k === tenor}" title="Daily change. Sparkline shows up to 30 observations."`,
+        ),
+      )
+      .join("")}</div>
+ <div class="columns">
+ <section class="card"><div class="split"><h2>${names[tenor] || T.tenors[tenor] + " Treasury"} yield</h2>${tabs(
+   "range",
+   [
+     [5, "5D"],
+     [20, "20D"],
+     [40, "40D"],
+     [0, "All"],
+   ],
+   range,
+ )}</div>
+ <div class="split"><span class="small"><span class="${tone(period)}">${bp(period)}</span> over ${history.length} sessions</span><span class="small">Low ${yieldText(Math.min(...changes))} &nbsp; High ${yieldText(Math.max(...changes))}</span></div>
+ ${chart("rates", "Yield history by session")}${source(`${first.date} – ${row.date} · Daily par yield`, T.url)}</section>
+ <section class="card">${heading("Yield curve", tag(shape, s >= 0 ? "glow" : "gold"))}
+ ${legend([[date(row.date), "accent"], ...(index ? [[date(bench.date), "violet"]] : [])])}
+ ${chart("curve", "Par yield by maturity")}
+ <div class="split"><span class="small">10Y minus 2Y</span><strong class="${tone(s)}">${bp(s)}</strong></div>
+ ${source(`${row.date} · Equal spacing by tenor`, T.url)}</section>
+ </div>
+ <div class="columns">
+ <section class="card">${heading("Daily yield changes", `<div class="row small"><span class="red">↓ Lower</span><span class="green">↑ Higher</span></div>`)}
+ <div class="heatgrid" style="--n:${recent.length}">${matrix}</div>
+ <div class="split small"><span>${date(recent[0].date)}</span><span>${date(row.date)}</span></div><hr>
+ ${source("Select a cell to inspect its date and tenor · " + row.date, T.url)}</section>
+ <section class="card reading">${heading("Council brief", ico("star"))}
+ <div class="stack"><h3>${s === 0 ? "The 2Y and 10Y yields match." : `The 10Y yields ${Math.abs(s)} bp ${s > 0 ? "more" : "less"} than the 2Y.`}</h3>
+ <p>${ds === null ? "There is no earlier session in this slice." : ds ? `The spread ${ds > 0 ? "rose" : "fell"} ${Math.abs(ds)} bp since ${date(prior.date)}. ` : "The spread held steady. "}A single curve cannot establish a market regime.</p>
+ <div class="split">${button("go:council", "Review evidence " + ico("arrow"), "link")}${tag("Rule-based")}</div></div></section>
+ </div>
+ <details class="card"><summary>All ${T.tenors.length} maturities · ${row.date} · U.S. Treasury</summary>${table(
+   ["Tenor", "Yield", "1 session", "20 sessions"],
+   T.tenors.map((v, k) => [
+     button("tenor:" + k, v, "link"),
+     yieldText(row.values[k]),
+     bp(diff(k)),
+     bp(diff(k, T.rows[index - 20] ?? null)),
+   ]),
+ )}
+ <p>One basis point (bp) is 0.01 percentage point. Values are indicative par yields. They are unsuitable as trade prices or realized returns. Changes refer to published observations.</p></details></div>`;
+  redraw = () => {
+    plot(
+      "rates",
+      history.map((r) => date(r.date)),
+      [{ data: changes, label: T.tenors[tenor] }],
+      yieldText,
+      245,
+    );
+    plot(
+      "curve",
+      T.tenors,
+      [
+        { data: row.values, label: date(row.date) },
+        ...(index ? [{ data: bench.values, label: date(bench.date), c: "violet" }] : []),
+      ],
+      yieldText,
+      218,
+      { points: true },
+    );
+  };
+  redraw();
+  exportData = { asOf: row.date, url: T.url, tenors: T.tenors, rows: all, spreadBp: s };
+}
+let trials = { runs: 0, failures: 0, reveals: 0, stresses: 0 };
+async function countTrials() {
+  if (connected) {
+    trials = await api("trials", { dataset: dataset.id });
+    return;
+  }
+  const rows = memory
+    .filter((e) => e.kind === "experiment" && e.data.dataset === dataset.id)
+    .map((e) => e.data);
+  trials = {
+    runs: rows.filter((x) => x.config && !x.type).length,
+    failures: rows.filter((x) => x.failed).length,
+    reveals: rows.filter((x) => x.type === "reveal").length,
+    stresses: rows.filter((x) => x.type === "stress").length,
+  };
+}
+const strategies = {
+  trend: "Moving average trend",
+  hold: "Buy and hold",
+  cash: "Idle cash",
+  momentum: "Momentum",
+  reversion: "Mean reversion",
+  logistic: "Online logistic model",
+};
+const barinfo = (b = bars) =>
+  `${esc(dataset.name)} · ${esc(dataset.source)} · ${b[0].date} – ${b.at(-1).date}`;
+const pp = (x) => (Number.isFinite(x) ? sign(x) + num(x * 100) + " pp" : "—");
+function lab() {
+  const { strategy, fast, slow, bps, initial, exposure } = config,
+    cut = Math.floor(0.8 * bars.length);
+  let html = title(
+    "Strategy lab",
+    "Long only · Next open execution · No leverage",
+    button("go:data", ico("data") + " Data sources"),
+  );
+  html += `<div class="gridy"><section class="card stack"><div class="split">${tag(esc(dataset.name), "gold")}<small>First 80% for development · Final 20% scored separately</small></div>
+ <form class="stack" id="test"><div class="fields"><label>Rule<select name="strategy">${choose(Object.entries(strategies), strategy)}</select></label>${input("Fast · sessions", "fast", fast, 2, 1999)}${input("Slow · sessions", "slow", slow, 3, 2000)}${input("Cost · bp per fill", "bps", bps, 0, 1000, 0.01)}${input("Capital · USD", "initial", initial, 1, 1000000000, 0.01)}${input("Entry budget · %", "exposure", Math.round(exposure * 10000) / 100, 0, 100, 0.01)}</div>
+ <div class="split"><span class="small">Prior volume cap 1% · Whole shares · Pre-tax · Cash earns 0%</span><button class="primary">Run experiment ${ico("arrow")}</button></div></form>
+ <div class="split"><small>Recorded runs ${trials.runs} · Failed ${trials.failures} · Robustness checks ${trials.stresses} · Final scores ${trials.reveals}</small>${trials.reveals ? tag("Final window already viewed", "gold") : ""}</div></section>`;
+  if (!result) {
+    html += `<section class="card stack"><h2>Can the rule beat a passive position?</h2><p>${barinfo()} · ${num(bars.length, 0)} bars. Each run uses the same entry budget and costs for the benchmark. Signals are computed at the close, then executed at the next open if liquidity permits.</p><p>Test one idea at a time. Choosing the best of many runs can overstate the evidence. Logged runs are exploratory. A separately collected future period is required for confirmation.</p></section>`;
+    exportData = { dataset, config };
+    main.innerHTML = html + "</div>";
+    return;
+  }
+  const { metrics: m, trades, curve } = result,
+    dev = bars.slice(0, cut);
+  html += `<div class="small">Last run · ${fast} / ${slow} sessions · ${num(bps)} bp · ${usd(initial)} · ${pct(exposure)} entry budget</div><div class="split"><h2>${strategies[strategy]} · Development</h2>${tag("Exploratory", "gold")}</div>
+ <div class="metrics">${metric("After costs", pct(m.total), "Price return", tone(m.total))}${metric("Buy and hold", pct(m.benchmark), "Same starting budget")}${metric("Excess return", pp(m.excess), "Percentage points", tone(m.excess))}${metric("Max drawdown", pct(m.maxDD), "Peak to trough", "neg")}</div>
+ <div class="columns"><section class="card">${heading(
+   "Account value",
+   legend([
+     ["Strategy", "accent"],
+     ["Passive", "violet"],
+   ]),
+ )}${chart("equity", "Equity path versus passive position")}${source(barinfo(dev))}</section>
+ <section class="card">${heading("Money microscope")}${lines([
+   ["Ending value", usd(curve.at(-1).equity)],
+   ["Net P&L", usd(curve.at(-1).equity - initial)],
+   ["Execution costs", usd(m.costs)],
+   ["Turnover", pct(m.turnover)],
+   ["Fills", trades.length],
+   ["Annualized volatility", pct(m.vol)],
+   ["Sharpe · 0% hurdle", num(m.sharpe)],
+ ])}</section></div>`;
+  if (tests) {
+    const h = tests.holdout;
+    html += `<section class="card">${heading("Walk-forward validation", tag("Fresh cash each fold"))}${table(
+      ["Period", "Rule", "Passive", "Excess", "Drawdown", "Cost"],
+      [...tests.folds, ...(h ? [h] : [])].map((f, i) => [
+        `${i === tests.folds.length ? "Final · " : ""}${f.start} → ${f.end}`,
+        pct(f.total),
+        pct(f.benchmark),
+        `<span class="${tone(f.excess)}">${pp(f.excess)}</span>`,
+        pct(f.maxDD),
+        usd(f.costs),
+      ]),
+    )}<hr>
+ ${h ? `<div class="note"><b>Final fifth · ${pp(h.excess)} vs passive.</b> Paired block resampling puts the 95% excess interval at ${pp(h.ci[0])} to ${pp(h.ci[1])}. ${h.ci[0] <= 0 && h.ci[1] >= 0 ? "The interval includes zero." : ""} This window has been viewed. Reuse is exploratory.</div>` : `<div class="split"><p>Opening the reserved window logs the choice. Repeated views weaken the test.</p>${button("reveal", "Score final fifth")}</div>`}</section>`;
+  } else
+    html += `<div class="note">Insufficient history for independent folds. Use a longer series or shorter windows.</div>`;
+  html += `<details class="card"><summary>Risk, model calibration and fill history</summary><div class="columns equal"><div>${lines(
+    [
+      ["CAGR", pct(m.cagr)],
+      ["Downside deviation", pct(m.downside)],
+      ["Sortino", num(m.sortino)],
+      ["Calmar", num(m.calmar)],
+      ["Beta", num(m.beta)],
+      ["Annualized alpha", pct(m.alpha)],
+      ["Recovery date", m.recoveryDate || "—"],
+    ],
+  )}</div><div>${lines([
+    ["Historical VaR 95%", pct(m.var95)],
+    ["Expected shortfall 95%", pct(m.es95)],
+    ["Win rate · closed trades", pct(m.winRate)],
+    ["Profit factor", num(m.profitFactor)],
+    ["Expected value", usd(m.expectedValue)],
+    ["Brier score · logistic", num(m.brier, 4)],
+    ["Forecasts", m.nForecasts],
+  ])}</div></div><hr>${table(
+    ["Signal", "Fill", "Side", "Quantity", "Price", "Cost", "Cash"],
+    trades.map((t) => [t.signalDate, t.date, t.side, t.qty, usd(t.price), usd(t.cost), usd(t.cash)]),
+  )}</details>`;
+  if (tests)
+    html += `<section class="card stack"><h2>Does the result survive extra tests?</h2><p>Compare the last development fold across five rules and stress the cost assumption. Holm adjustment covers this fixed family only.</p>${
+      stress
+        ? table(
+            ["Rule", "Excess", "Raw p", "Adjusted p"],
+            stress.family.map((r) => [strategies[r.strategy], pp(r.excess), num(r.p, 3), num(r.pHolm, 3)]),
+          ) +
+          table(
+            ["Cost per fill", "Net", "Passive", "Excess"],
+            stress.costs.map((r) => [bp(r.bps), pct(r.total), pct(r.benchmark), pp(r.excess)]),
+          )
+        : button("stress", "Run robustness checks")
+    }</section>`;
+  main.innerHTML =
+    html +
+    `<p>Single-asset diagnostics only. No dividends, splits, taxes or delisting reconstruction. No evidence of a deployable edge.</p></div>`;
+  const bench = Q.run(dev, { ...config, strategy: "hold" });
+  redraw = () =>
+    plot(
+      "equity",
+      curve.map((r) => r.date),
+      [
+        { data: curve.map((r) => r.equity), label: "Rule", f: usd },
+        { data: bench.curve.map((r) => r.equity), label: "Hold", c: "violet", f: usd },
+      ],
+      (x) => usd(x, 0),
+      282,
+    );
+  redraw();
+  exportData = {
+    engine: Q.version,
+    dataset,
+    config,
+    metrics: m,
+    tests,
+    stress,
+    curve,
+    trades,
+    trials,
+    calibration: result.calibration,
+    forecasts: result.forecasts,
+  };
+}
+async function experiment(form) {
+  const cfg = Object.fromEntries(new FormData(form));
+  for (let k of ["fast", "slow", "bps", "initial", "exposure"]) cfg[k] = Number(cfg[k]);
+  cfg.exposure = Number((cfg.exposure / 100).toFixed(6));
+  const ctx = { version: Q.version, dataset: dataset.id, config: cfg },
+    dev = bars.slice(0, Math.floor(0.8 * bars.length));
+  let r,
+    e = null;
+  try {
+    if (dev.length < 2) throw Error("At least two development bars are needed. Import a longer series.");
+    if (!["cash", "hold"].includes(cfg.strategy) && dev.length < cfg.slow + 1)
+      throw Error(
+        "History is shorter than the selected warmup. Use a longer series or shorten the windows.",
+      );
+    r = Q.run(dev, cfg);
+    if (bars.length >= 160 && dev.length >= cfg.slow + 60) e = Q.evaluate(bars, cfg, { reveal: false });
+  } catch (err) {
+    await log("experiment", { ...ctx, failed: err.message });
+    await countTrials();
+    lab();
+    throw err;
+  }
+  await log("experiment", { ...ctx, development: r.metrics, folds: e?.folds || [] });
+  result = r;
+  tests = e;
+  stress = null;
+  config = cfg;
+  await countTrials();
+  lab();
+  toast("Development run recorded.");
+}
+
+let delay = 20,
+  eventAt = 90,
+  lastScore = null;
+const lastReplay = () => Math.max(0, Math.floor(bars.length * 0.8) - 1);
+function machine() {
+  const b = bars[replay],
+    view = bars.slice(Math.max(0, replay - 59), replay + 1),
+    m = Math.max(0, replay - 20),
+    momentum = b.close / bars[m].close - 1;
+  const lag = Science.latency(demo, eventAt, delay, 20, 10);
+  const hint =
+    replay < 20
+      ? "ABSTAIN · Fewer than 20 prior sessions."
+      : `The close ${momentum === 0 ? "was unchanged" : momentum > 0 ? "rose" : "fell"} ${pct(Math.abs(momentum))} over 20 sessions. A price change alone cannot justify an order.`;
+  const lock = forecast !== null;
+  main.innerHTML =
+    title(
+      "Market replay",
+      "Step through the development sample using only bars through the selected close.",
+      tag(esc(dataset.name), "gold"),
+    ) +
+    `<div class="gridy"><section class="card"><div class="split"><h2>${date(b.date, true)} &nbsp; ${usd(b.close)}</h2><div class="row">${icon("step:-1", "left", "Previous bar", !replay || lock ? "disabled" : "")}<button type="button" data-action="step:1" ${replay >= lastReplay() ? "disabled" : ""}>${lock ? "Score prediction" : "Next bar"} ${ico("right")}</button></div></div>
+ <div class="legend"><span>Open ${usd(b.open)}</span><span>High ${usd(b.high)}</span><span>Low ${usd(b.low)}</span><span>Volume ${num(b.volume, 0)}</span></div>${chart("candles", "Daily candles")}
+ <input aria-label="Replay cutoff" type="range" id="cursor" min="0" max="${lastReplay()}" value="${replay}" ${lock ? "disabled" : ""}>${source(esc(dataset.name) + " · " + esc(dataset.source) + " · " + view[0].date + " – " + b.date + " · No trading calendar inferred")}</section>
+ <div class="columns equal">
+ <div class="card stack"><h2>Technician at the close</h2><p>${hint}</p><p>Only the current and earlier bars feed this reading. Historical revisions may be embedded in imported files. The replay excludes pretrained models.</p></div>
+ <div class="card stack"><h2>Will the next close be higher?</h2>
+ ${lock ? `<p>Recorded ${pct(forecast.probability, 0)}. Advance one bar to evaluate the call.</p>` : replay >= lastReplay() ? "<p>End of development window. Move the cursor back to study another period.</p>" : `<form id="predict" class="fields">${input("Your probability · %", "chance", 50, 0, 100)}<button class="primary">Commit prediction</button></form>`}
+ ${lastScore ? `<p>${lastScore.date} · ${lastScore.up ? "Higher" : "Flat or lower"} · Brier score ${num(lastScore.brier, 4)}. Lower is better. A 50% call scores 0.25.</p>` : ""}</div></div>
+ <section class="card stack"><div class="split"><h2>Disclosure lag experiment</h2>${tag("Separate fictional event · LAB", "gold")}</div>
+ <p>If a trade becomes public later, the original entry price is unavailable. Compare the hindsight result to a next-open copy with the same exit and 10 bp per side. Delay is measured in synthetic sessions.</p>
+ <form class="fields" id="lag">${input("Original bar index", "position", eventAt, 0, 600)}${input("Publication delay", "delay", delay, 0, 90)}<button>Compare timing</button></form>
+ ${table(
+   ["Entry rule", "Entry", "Exit", "After costs"],
+   [
+     ["Original close · hindsight", lag.event, lag.end, pct(lag.hindsight)],
+     ["First open after disclosure", lag.entry, lag.end, pct(lag.copy)],
+   ],
+ )}
+ <p>Visible after ${lag.release} close · Difference ${pp(lag.gap)}. The copy has a shorter holding period. No political transactions were imported.</p>
+ ${source("LAB · seed 42 · event plus delay plus 20 sessions · No volume constraint on this unit-return illustration")}</section></div>`;
+  redraw = () =>
+    plot(
+      "candles",
+      view.map((r) => r.date),
+      [],
+      (x) => usd(x),
+      278,
+      { bars: view },
+    );
+  redraw();
+  exportData = {
+    dataset,
+    through: b.date,
+    view,
+    forecast,
+    lastScore,
+    separateSyntheticExample: { lag, eventAt, delay },
+  };
+}
+function planner() {
+  if (!wealth) wealth = Science.scenario(plan);
+  let p = plan,
+    r = wealth;
+  const entry = (k, t, min, max, step = 0.01, m = 1) => input(t, k, +(p[k] * m).toFixed(5), min, max, step);
+  main.innerHTML =
+    title(
+      "Wealth simulator",
+      "Hypothetical paths in today’s dollars · No personal account data",
+      tag("3,000 paths · Seed 1217", "glow"),
+    ) +
+    `<div class="gridy"><section class="card"><form class="stack" id="plan"><div class="fields">${entry("initial", "Starting cash · $", 0, 1e8)}${entry("reserve", "Held aside · $", 0, 1e8)}${entry("monthly", "Monthly deposit · $", 0, 1e6)}${entry("withdraw", "Monthly draw · $", 0, 1e6)}${entry("years", "Years", 1, 60, 1)}${entry("goal", "Real goal · $", 0, 1e10)}</div>
+ <div class="fields">${entry("mean", "Mean return · %", -50, 50, 0.01, 100)}${entry("vol", "Log volatility · %", 0, 100, 0.01, 100)}${entry("fee", "Annual fee · %", 0, 25, 0.01, 100)}${entry("drag", "Tax drag · %", 0, 25, 0.01, 100)}${entry("inflation", "Inflation · %", -5, 25, 0.01, 100)}<button class="primary">Simulate</button></div>
+ <div class="row">${[100, 500, 1000, 5000, 10000, 25000, 100000].map((x) => button("balance:" + x, usd(x, 0), "plain")).join("")}<small>Presets change starting cash. Apply with Simulate.</small></div></form></section>
+ <div class="metrics">${metric("10th percentile", usd(r.lo, 0), "Real terminal value")}${metric("Median wealth", usd(r.mid, 0), "Real terminal value", "green")}${metric("90th percentile", usd(r.hi, 0), "Real terminal value")}${metric("Reached goal", pct(r.hit, 1), "At year " + p.years)}</div>
+ <div class="columns"><section class="card">${heading(
+   "Purchasing power",
+   legend([
+     ["Median", "accent"],
+     ["10th – 90th", "blue"],
+   ]),
+ )}${chart("fan", "Real wealth by year")}${source(`Scenario v1 · ${safeToday()} · ${usd(p.monthly)} monthly · ${pct(p.mean)} return assumption`)}</section>
+ <section class="card">${heading("Cash and risk")}${lines([
+   ["Contributions incl. start", usd(r.paid, 0)],
+   ["Planned withdrawals", usd(r.withdrawals, 0)],
+   ["Nominal median", usd(r.nominal, 0)],
+   ["Mean fee impact · real", usd(r.feeImpact, 0)],
+   ["Below net deposits", pct(r.loss, 1)],
+   ["Any missed withdrawal", pct(r.shortfall, 1)],
+   ["Mean worst drawdown", pct(r.drawdown, 1)],
+   ["Mean longest dip", num(r.underwater, 1) + " mo"],
+ ])}</section></div>
+ <section class="card stack"><h2>What if a 30% shock comes early?</h2><p>Applying one additional drop to the invested balance before the first month’s deposit gives a mean final value of <b>${usd(r.early, 0)}</b>. The same drop in the last month gives <b>${usd(r.late, 0)}</b>. Both use identical paths and include the untouched cash reserve.</p>
+ <details><summary>Model assumptions and limitations</summary><p>Independent monthly lognormal returns, constant parameters, reinvested total return, flat annual fee and tax drags, nominal flows at month end. Cash reserve earns zero and cannot fund withdrawals. A missed withdrawal floors the invested balance at zero. The nominal loss test subtracts funded withdrawals from deposits. Read it alongside the missed-withdrawal rate. Drawdown and longest time underwater use the unit return index, excluding contributions, withdrawals and the reserve. Fee impact includes lost compounding. Tail dependence, actual taxes and regime shifts are absent. Frequencies are conditional on your inputs and are not market forecasts.</p></details>
+ <div class="row">${button("extra", "Compare +$200 per month")}${button("savePlan", "Record assumptions")}</div></section></div>`;
+  redraw = () =>
+    plot(
+      "fan",
+      r.curve.map((v) => "Y" + v.year),
+      ["mid", "lo", "hi"].map((k, i) => ({
+        data: r.curve.map((v) => v[k]),
+        label: ["Median", "10th", "90th"][i],
+        c: i ? "blue" : "accent",
+        f: (x) => usd(x, 0),
+      })),
+      (x) => usd(x, 0),
+      290,
+      { band: true },
+    );
+  redraw();
+  exportData = { plan, wealth: r };
+}
+function extra() {
+  const r = Science.scenario({ ...plan, monthly: plan.monthly + 200 });
+  return `With the last simulated assumptions, adding $200 each month increases median purchasing power by ${usd(r.mid - wealth.mid, 0)} after ${plan.years} years. Goal attainment changes from ${pct(wealth.hit, 1)} to ${pct(r.hit, 1)}. Source · Wealth simulator v1, seed 1217, ${safeToday()}. Hypothetical.`;
+}
+const links = [
+  [
+    "Kansas drought",
+    "Winter wheat",
+    "Field observation",
+    "Moderate",
+    "USDA reported drought in western Kansas and deteriorating winter wheat condition.",
+    "Winter stress alone cannot establish final yield. Spring rainfall can change the outcome.",
+    "2022-03-11",
+    "https://ers.usda.gov/publications/103489",
+    "Compare yield surprises against matched counties after controlling for spring moisture.",
+  ],
+  [
+    "Winter wheat",
+    "Flour costs",
+    "Plausible mechanism",
+    "Low",
+    "USDA tracks the share of retail flour attributable to farm wheat.",
+    "A local harvest shock can be offset by other regions, inventories and imports.",
+    "2023-07-10",
+    "https://ers.usda.gov/amber-waves/2023/july/ers-data-products-show-food-at-home-price-inflation-from-producers-to-consumers",
+    "Test milling input prices against dated national supply revisions.",
+  ],
+  [
+    "Flour costs",
+    "Bread prices",
+    "Plausible mechanism",
+    "Low",
+    "USDA describes processing and distribution costs in the farm-to-retail spread.",
+    "Labor, energy and distribution can dominate the cost of wheat. Pass-through may be weak.",
+    "2023-07-10",
+    "https://ers.usda.gov/amber-waves/2023/july/ers-data-products-show-food-at-home-price-inflation-from-producers-to-consumers",
+    "Measure lagged changes in retail bread prices after controlling for labor and energy.",
+  ],
+];
+function map() {
+  const [from, to, kind, confidence, evidence, counter, stamp, url, test] = links[edge];
+  main.innerHTML =
+    title(
+      "Exposure map",
+      "Follow a Kansas weather shock through the food supply chain.",
+      tag("Hypotheses only", "gold"),
+    ) +
+    `<div class="gridy"><section class="card stack"><div class="graph">${links.map(([name], i) => button("edge:" + i, name, i === edge ? "active" : "") + ico("arrow")).join("")}<span>Bread prices</span></div><p>Choose a starting node to inspect its outgoing link. The chain ends before any company or security.</p></section>
+ <section class="card">${heading(from + " → " + to, tag(kind, "glow"))}
+ <div class="columns equal"><div class="stack"><h3>Supporting observation</h3><p>${evidence}</p><a href="${url}" target="_blank" rel="noopener noreferrer">USDA Economic Research Service · ${stamp} ↗</a></div>
+ <div class="stack"><h3>What could break this link?</h3><p>${counter}</p><p>Confidence in the link · ${confidence}. No causal estimate.</p></div></div><hr>
+ <div class="note"><b>Next test.</b> ${test}</div><hr><div class="split"><small>Source checked 2026-12-26 · Publication time unavailable</small>${button("hypothesis", "Record hypothesis")}</div></section>
+ <section class="card stack"><h2>Where the evidence ends</h2><p>Company margins depend on contracts, hedges, pricing power and the share of costs exposed. Oracle lacks those inputs here. No company ranking follows from this graph.</p><p>Potential Kansas Frontier Matrix link · Align county exposure, publication dates and source permissions before testing any price relationship. No KFM records have been copied.</p></section></div>`;
+  exportData = {
+    verifiedOn: "2026-12-26",
+    links: links.map(([from, to, kind, confidence, evidence, counter, published, source, test]) => ({
+      from,
+      to,
+      kind,
+      confidence,
+      evidence,
+      counter,
+      published,
+      source,
+      test,
+    })),
+  };
+}
+
+let auditRange = 0;
+function forecasts() {
+  const series = T.rows.slice(0, index + 1).slice(-auditRange);
+  if (series.length < 2) {
+    main.innerHTML = title(
+      "Forecast audit",
+      "A second observation is needed.",
+      button("go:overview", "Change date"),
+    );
+    return;
+  }
+  const review = Science.rateAudit(series),
+    p = review.predictions,
+    delta = review.n ? review.baseline - review.brier : null;
+  const deltaText =
+    delta === null
+      ? "ABSTAIN · No scored predictions."
+      : `The conditional model ${delta === 0 ? "tied the baseline" : delta > 0 ? "had a lower Brier score by " + num(delta, 4) : "had a higher Brier score by " + num(-delta, 4)}. This is a short retrospective comparison.`;
+  const bins = [
+    [0, 0.4],
+    [0.4, 0.6],
+    [0.6, 1.01],
+  ].map(([lo, hi]) => {
+    const bin = p.filter((x) => x.probability >= lo && x.probability < hi);
+    return [
+      lo === 0 ? "Below 40%" : lo === 0.4 ? "40% to <60%" : "60% or more",
+      bin.length,
+      bin.length ? pct(bin.reduce((a, b) => a + b.probability, 0) / bin.length, 1) : "—",
+      bin.length ? pct(bin.filter((x) => x.observed).length / bin.length, 1) : "—",
+    ];
+  });
+  main.innerHTML =
+    title(
+      "Forecast audit",
+      "Does yesterday’s direction help predict a rise in the 10Y yield?",
+      tabs(
+        "auditRange",
+        [
+          [0, "All dates"],
+          [58, "Last 58"],
+        ],
+        auditRange,
+      ) + button("go:overview", official().date + " · Change cutoff"),
+    ) +
+    `<div class="gridy"><div class="metrics">${metric("Scored observations", review.n, "After 12 dates")}${metric("Model Brier", num(review.brier, 4), "Lower is better")}${metric("Baseline Brier", num(review.baseline, 4), "Past frequency")}${metric("Directional accuracy", pct(review.accuracy, 1), "Threshold above 50%")}</div>
+ <section class="card reading stack"><div class="split"><h2>${deltaText}</h2>${tag("Experimental", "gold")}</div><p>A flat yield counts as no rise. For each date, the model counts how often yields rose after the same prior direction. The baseline counts all earlier rises. Each starts with one rise and one non-rise to reduce extreme estimates. The Brier score averages squared probability errors.</p><div class="row">${button("recordAudit", "Record audit")}${source(`${series[0].date} – ${official().date} · Nominal 10Y yield`, T.url)}</div></section>
+ ${
+   review.n
+     ? `<section class="card">${heading(
+         "Probability before each observation",
+         legend([
+           ["Conditional", "accent"],
+           ["Baseline", "violet"],
+         ]),
+       )}${chart("forecast", "Probability of a higher 10-year yield")}${source(`${p[0].date} – ${p.at(-1).date} · Retrospective`, T.url)}</section>
+ <section class="card">${heading("Calibration by range")}${table(["Model probability", "Count", "Mean prediction", "Fraction higher"], bins)}<hr><details><summary>Inspect each prediction and outcome</summary>${table(
+   ["Through", "Target", "Model", "Baseline", "Rose?"],
+   p.map((v) => [v.asOf, v.date, pct(v.probability, 1), pct(v.base, 1), v.observed ? "Yes" : "No"]),
+ )}</details></section>`
+     : ""
+ }
+ <div class="note"><b>Why Oracle abstains.</b> These are replays using the current historical snapshot. Actual publication time and revisions are unknown. Yield direction is a different target from a bond’s after-cost return. No model is eligible for promotion.</div></div>`;
+  if (review.n) {
+    redraw = () =>
+      plot(
+        "forecast",
+        p.map((x) => date(x.date)),
+        [
+          { label: "Conditional", data: p.map((x) => x.probability), f: (x) => pct(x, 2) },
+          { label: "Baseline", data: p.map((x) => x.base), c: "violet", f: (x) => pct(x, 2) },
+        ],
+        (x) => pct(x, 1),
+      );
+    redraw();
+  }
+  exportData = {
+    asOf: official().date,
+    version: 1,
+    source: T.url,
+    start: series[0].date,
+    target: "next published 10Y par yield higher",
+    review,
+  };
+}
+
+function readings() {
+  const r = official(),
+    s = spread(r),
+    past = T.rows.slice(0, index + 1),
+    rank = past.filter((t) => spread(t) <= s).length;
+  return [
+    [
+      "Economist",
+      `The 10Y par yield is ${yieldText(r.values[11])}. The 2Y is ${yieldText(r.values[7])}. The gap is ${bp(s)}.`,
+      "Observation",
+    ],
+    [
+      "Historian",
+      `The 10Y–2Y spread was at or below this value on ${rank} of the ${past.length} observed dates through this session. This is a short historical window.`,
+      "Context",
+    ],
+    [
+      "Technician",
+      index >= 5
+        ? `The 10Y moved ${bp((r.values[11] - T.rows[index - 5].values[11]) * 100)} over five sessions. That describes direction, without estimating expected return.`
+        : "Five prior observations are unavailable.",
+      "Observation",
+    ],
+    [
+      "Bear",
+      "A purchase at a positive yield can still lose market value if yields rise. We have no specific cash flows or duration to estimate that loss.",
+      "Objection",
+    ],
+    [
+      "Contrarian",
+      "The slope alone cannot distinguish changing policy expectations from a changing term premium. Check independent evidence before assigning a regime.",
+      "Objection",
+    ],
+    [
+      "Risk officer",
+      "Reject any proposed order. This snapshot contains indicative yields, without a current executable bid, offer, liquidity check or account authorization.",
+      "DENY",
+    ],
+    [
+      "Auditor",
+      "All readings share one Treasury series. The observation date is known. Release timestamps and revision histories are missing.",
+      "Limitation",
+    ],
+    [
+      "Portfolio manager",
+      "ABSTAIN. Preserve the observation and test a specific hypothesis against a delayed, investable benchmark before considering allocation.",
+      "Decision",
+    ],
+    [
+      "Scientist",
+      "Pre-register a horizon, entry timing and reinvestment rules. Compare a rolling bill strategy with duration-matched passive exposure on unseen data.",
+      "Experiment",
+    ],
+    [
+      "Teacher",
+      "A basis point is one hundredth of one percentage point. Subtract the 2Y yield from the 10Y yield and multiply the difference in percentage points by 100.",
+      "Method",
+    ],
+  ];
+}
+function council() {
+  const cards = readings();
+  main.innerHTML =
+    title(
+      "Research council",
+      "Rule-based reviews of one source · No independent votes",
+      button("go:overview", official().date + " · Change date"),
+    ) +
+    `<div class="gridy"><div class="card reading stack"><div class="split"><h2>Does today’s curve justify a position?</h2>${tag("ABSTAIN", "gold")}</div>
+ <p>Historical session ${official().date}. There is no verified pricing for a specific security. The risk officer’s refusal takes precedence over any interpretation.</p>${source("Daily nominal par yields · " + official().date, T.url)}
+ <div class="row">${button("recordDecision", "Save review")}${button("ask", ico("star") + " Ask Oracle")}${connected ? button("qwen", "Request local Qwen review") : ""}</div></div>
+ <div class="columns equal">${cards.map(([name, text, type]) => `<section class="card stack"><div class="split"><h3>${name}</h3>${tag(type, type === "DENY" ? "red" : type === "Objection" ? "gold" : "")}</div><p>${text}</p></section>`).join("")}</div>
+ <p>Scout, accountant, quant and investigator company reviews require issuer data. Optional local Qwen can select a challenge to examine. It cannot set prices, alter the decision or issue an order.</p></div>`;
+  exportData = { source: T.url, observation: official(), reviews: cards };
+}
+const topics = [
+  "How steep is the curve?",
+  "Which strategy beat hold?",
+  "What if I add $200 per month?",
+  "How could a Kansas drought matter?",
+];
+function ask() {
+  dialog(
+    "Ask Oracle",
+    `<form id="question" class="stack"><label>Local evidence lookup<input name="query" placeholder="Ask about rates, costs, risk or growth" required autofocus maxlength="400"></label>
+ <div class="row">${topics.map((t, i) => button("topic:" + i, t)).join("")}</div><button class="primary">Look up answer</button>
+ <div id="answer" role="status" class="note">Questions stay in the browser. This lookup uses rules and the selected evidence.</div></form>`,
+  );
+}
+function answer(query) {
+  let kind = "ANSWER",
+    msg = "",
+    q = query.toLowerCase();
+  if (/\b(trade|execute|buy|sell|invest my|transfer|broker|purchase|password|order)\b/.test(q)) {
+    kind = "DENY";
+    msg =
+      "There is no live order route or account connection. The simulator accepts only separate manual previews.";
+  } else if (/my (portfolio|holdings|balance|account)|profit.*real|making me|my money/.test(q)) {
+    kind = "ABSTAIN";
+    msg = "No authorized account data or realized personal results are available.";
+  } else if (/wheat|kansas|drought|bread/.test(q)) {
+    kind = "INVESTIGATE";
+    msg =
+      "Drought could affect wheat supplies, but processing costs and substitution complicate the link to retail prices. See Exposure map, USDA ERS, March 11, 2022 and July 10, 2023. No company impact is established.";
+  } else if (/200|monthly|contribution/.test(q)) {
+    if (!wealth) wealth = Science.scenario(plan);
+    msg = extra();
+  } else if (/yield|curve|spread|treasury|rate/.test(q)) {
+    msg =
+      readings()[0][1] + " Source · U.S. Treasury, " + official().date + ". Historical, indicative only.";
+  } else if (/strategy|beat|benchmark|hold|fees|costs/.test(q) && result) {
+    const m = result.metrics;
+    msg = `${strategies[config.strategy]} returned ${pct(m.total)} after ${usd(m.costs)} in costs. Passive returned ${pct(m.benchmark)}. Difference ${pp(m.excess)}. Development only · ${dataset.name}, through ${result.curve.at(-1).date}.`;
+  } else if (/risk|drawdown/.test(q)) {
+    msg =
+      "The paper desk limits LAB to 20% of account value after simulated entry costs. Its fixed mark cannot simulate a market crash. See Risk on the paper desk and the wealth shock comparison.";
+  } else {
+    kind = "ABSTAIN";
+    msg = "I have no supported answer. Run a strategy experiment or try one of the questions above.";
+  }
+  $("#answer").textContent = kind + " · " + msg;
+}
+function desk() {
+  let html = title(
+    "Paper desk",
+    "Synthetic LAB · Fixed mark · No broker or live execution",
+    state
+      ? button(
+          "stop",
+          state.stopped ? "Resume simulation" : "Emergency stop",
+          state.stopped ? "" : "danger",
+        )
+      : tag("Preview only", "gold"),
+  );
+  if (!connected || !state) {
+    main.innerHTML =
+      html +
+      `<section class="card stack"><h2>Paper accounting runs in the local app</h2><p>The offline preview has no access to the private ledger. Extract the full package and start Oracle to preview an order, confirm a simulated fill or test the emergency stop.</p><p>The simulator begins with $10,000 of hypothetical cash. The fixed instrument is isolated from every imported dataset.</p><div>${button("go:lab", "Open strategy lab " + ico("arrow"), "primary")}</div></section>`;
+    return;
+  }
+  const s = state;
+  main.innerHTML =
+    html +
+    `<div class="gridy">${s.stopped ? '<div class="note red">Emergency stop is active. All fills are disabled and previous previews have expired.</div>' : ""}
+ <div class="metrics">${metric("Paper equity", usd(s.equity), "$10,000 starting cash")}${metric("Available cash", usd(s.cash), "No borrowing")}${metric("LAB shares", s.shares, pct(s.exposure) + " exposure")}${metric("Total costs", usd(s.costs), "10 bp per side")}</div>
+ <div class="columns equal"><section class="card">${heading("Simulate a market order", tag("LAB only", "gold"))}
+ <form id="order" class="stack"><div class="fields"><label>Side<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>${input("Whole shares", "qty", 1, 1, 1000)}</div>
+ <label>Why take this action?<textarea name="thesis" required maxlength="500" placeholder="Write a testable reason"></textarea></label>
+ <label>Exit or invalidation condition<input name="exit" required maxlength="500"></label>
+ <button class="primary" ${s.stopped ? "disabled" : ""}>Preview simulation</button></form></section>
+ <section class="card">${heading("Risk and reconciliation", tag("Local ledger", "glow"))}
+ ${lines([
+   ["LAB synthetic close · " + demo.at(-1).date, usd(s.price)],
+   ["Position value", usd(s.shares * s.price)],
+   ["Cost basis", usd(s.basis)],
+   ["Realized P&L", usd(s.realized)],
+   ["Unrealized P&L", usd(s.unrealized)],
+   ["30% position shock", usd(-0.3 * s.shares * s.price)],
+   ["After-cost entry limit", "20%"],
+   ["Daily turnover limit", "$10,000"],
+ ])}<hr><p>Long only. A 10% cumulative loss locks new purchases. Fills use a fixed fictional close and fees rounded up. Only costs move the balance in this exercise.</p></section></div>
+ <div class="note">Historical simulation and local paper accounting are separate. Live quotes, broker synchronization, human-approved live orders and automated execution have no connection here.</div></div>`;
+  exportData = {
+    book: { ...s, datasets: undefined },
+    source: "LAB-42 fixed close",
+    date: demo.at(-1).date,
+  };
+}
+function orderPreview(p) {
+  preview = p.token;
+  dialog(
+    "Confirm a simulated fill",
+    `<div class="stack"><div class="note"><b>${esc(p.side.toUpperCase())} ${p.qty} LAB · Simulated market</b><br>Fixed fictional close ${demo.at(-1).date}. No live quote. No broker.</div>
+ <div>${lines([
+   ["Unit price", usd(p.price)],
+   ["Amount", usd(p.amount)],
+   ["Estimated cost", usd(p.cost)],
+   ["Cash movement", usd(p.side === "buy" ? -p.total : p.total)],
+   ["Available cash", usd(state.cash) + " → " + usd(p.cashAfter)],
+   ["Exposure", pct(p.before) + " → " + pct(p.after)],
+ ])}</div>
+ <p>Thesis · ${esc(p.thesis)}<br>Exit · ${esc(p.exit)}</p><p>Paper rules passed at ${p.asOf}. Valid for 60 seconds. No market liquidity or execution quality is implied.</p><div class="split">${button("close", "Cancel")}${button("confirm", "Confirm paper fill", "primary")}</div></div>`,
+  );
+}
+function trace() {
+  const dataRows = [
+    [
+      "U.S. Treasury",
+      T.asOf,
+      `${T.rows.length} × 14 yields`,
+      "Historical",
+      `<a href="${esc(T.url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`,
+    ],
+    [
+      "LAB · seed 42",
+      demo.at(-1).date,
+      `${demo.length} bars`,
+      "Synthetic",
+      button("use:demo", "Select", "link"),
+    ],
+    ...(state?.datasets || []).map((d) => [
+      esc(d.name),
+      d.asOf,
+      d.count + " bars",
+      "Owner import",
+      button("use:" + d.id, "Select", "link"),
+    ]),
+  ];
+  main.innerHTML =
+    title(
+      "Data & integrity",
+      "Separate published evidence, simulated fixtures and local imports.",
+      connected ? button("backup", "Create backup") : tag("Offline preview"),
+    ) +
+    `<div class="gridy"><section class="card">${heading("Source register", tag("Lab · " + esc(dataset.name), "glow"))}${table(["Dataset", "As of", "Coverage", "Type", "Action"], dataRows)}<hr>
+ <p>Treasury dates are observation dates. Original release times are unavailable. The included snapshot starts ${T.rows[0].date}. Use the manual refresh tool for later observations.</p>
+ ${state?.datasets.map((d) => `<details><summary>${esc(d.name)} · Provenance</summary><p>${esc(d.source)} · ${esc(d.license)}</p><code>${esc(d.id)}</code></details>`).join("") || ""}</section>
+ <div class="columns equal">
+ <section class="card stack"><h2>Daily price import</h2><p>One instrument per file. Use authorized, unadjusted and corporate-action-free research windows. Oracle checks the input structure. It cannot verify external licenses, revisions or missing delistings.</p>
+ <div>${button("sample", ico("download") + " Synthetic CSV example")}</div>
+ ${connected ? `<form class="stack" id="upload"><label>CSV · maximum 4 MiB<input name="file" type="file" accept=".csv,text/csv" required></label><div class="fields"><label>Series name<input name="name" maxlength="80" required></label><label>As of<input type="date" name="asOf" max="${safeToday()}" required></label></div><label>Source and version<input name="source" maxlength="500" required></label><label>Usage rights or license<input name="license" maxlength="240" required></label><button class="primary">Validate and store locally</button></form>` : "<p>Extract the full package to validate and store CSV files in SQLite.</p>"}
+ <small>date,open,high,low,close,volume · ascending ISO dates · two decimal places at most · whole volume</small></section>
+ <section class="card stack"><h2>Evidence checks</h2>
+ ${state ? `<p>Verified history on load · ${state.events} events. A deep check also revalidates the raw datasets.</p><code>${state.head}</code><div>${button("verify", ico("shield") + " Verify ledger and data")}</div>` : `<p>The preview keeps notes and experiments in memory until reload. Export the journal to retain a copy.</p>`}
+ <div class="note">Records and backups are local and unencrypted at the application layer. Use encrypted private storage. Keep credentials, account numbers and private statements out of this research build.</div>
+ <p>Automatic refresh and broker connections are off. The local package includes opt-in Treasury refresh and SEC filing index tools.</p>
+ </section></div></div>`;
+  exportData = { treasury: T, datasets: state?.datasets || [], selected: dataset, head: state?.head };
+}
+function journal() {
+  const scores = events.filter(
+    (e) => e.kind === "prediction" && e.data.type === "outcome" && Number.isFinite(e.data.brier),
+  );
+  main.innerHTML =
+    title(
+      "Decision journal",
+      connected
+        ? "Latest 200 ledger events · UTC · Includes declined simulations"
+        : "Session memory · Export before closing the preview.",
+      button("saveEvents", "Export journal"),
+    ) +
+    `<div class="gridy"><div class="columns equal"><section class="card stack"><h2>Capture a decision</h2>
+ <form id="note" class="stack"><label>Disposition<select name="disposition"><option>Investigate</option><option>Reject</option><option>Abstain</option><option>Revisit</option></select></label><label>Thesis, counterevidence and next test<textarea name="text" required maxlength="1500"></textarea></label><button class="primary">Save decision</button></form></section>
+ <section class="card">${heading("Accountability")}${lines([
+   ["Experiments in view", events.filter((e) => e.kind === "experiment").length],
+   ["Rejected ideas", events.filter((e) => e.data.disposition === "Reject").length],
+   ["Scored predictions", scores.length],
+   [
+     "Mean Brier score",
+     scores.length ? num(scores.reduce((s, e) => s + e.data.brier, 0) / scores.length, 4) : "—",
+   ],
+ ])}<hr><p>Prediction scores measure replay exercises. They cannot establish prospective forecasting ability. User notes may be unverified.</p></section></div>
+ <section class="card">${heading("History", tag(events.length + " records"))}${events.length ? events.map((e) => `<details><summary>#${e.seq} · ${esc(e.kind)} ${esc(e.data.disposition || e.data.type || "")} · ${esc(e.time)}</summary><pre>${esc(JSON.stringify(e.data, null, 2))}</pre><code>${esc(e.hash)}</code></details>`).join("") : "<p>Record an idea, make a replay prediction or run a strategy to start the history.</p>"}</section></div>`;
+  exportData = { events };
+}
+
+function reportError(e) {
+  const msg = e?.message || "Local operation failed.";
+  if (modal.open && $("#err")) $("#err").textContent = msg;
+  else toast(msg);
+}
+async function navigate(key, top = true) {
+  if (!Object.hasOwn(pages, key)) return;
+  document.body.classList.remove("open");
+  const request = ++version;
+  page = key;
+  frame();
+  exportData = {};
+  redraw = () => {};
+  if (top) window.scrollTo(0, 0);
+  if (connected && ["desk", "data", "journal"].includes(key)) {
+    main.innerHTML = '<p role="status">Checking local records…</p>';
+    let s;
+    try {
+      s = await api("status");
+    } catch (e) {
+      state = null;
+      main.innerHTML =
+        '<section class="card stack"><h2>Ledger unavailable</h2><p>' +
+        esc(e.message) +
+        "</p><p>Local actions are blocked. Reopen the current launch link. If the issue persists, consult the backup and recovery guide before continuing.</p></section>";
+      return;
+    }
+    if (request !== version) return;
+    state = s;
+  }
+  if (key === "lab") await countTrials();
+  if (key === "journal") {
+    const rows = connected ? (await api("events")).events : memory;
+    if (request !== version) return;
+    events = rows;
+  }
+  ({
+    overview,
+    lab,
+    replay: machine,
+    wealth: planner,
+    graph: map,
+    forecast: forecasts,
+    council,
+    desk,
+    data: trace,
+    journal,
+  })[key]();
+}
+async function localReview() {
+  const r = official();
+  dialog("Local model review", "<p>Requesting one question from Qwen on this computer…</p>");
+  try {
+    const response = await api("interpret", { date: r.date });
+    await log("note", { type: "model review", ...response });
+    if (modal.open && $("#dialogtitle").textContent === "Local model review")
+      dialog(
+        "Qwen · Research question",
+        `<div class="stack">${tag("INVESTIGATE", "gold")}<p>${esc(response.question)}</p><p>The model selected a question from a fixed list. It received public Treasury data only. Source · ${esc(response.date)} · ${esc(response.model)}.</p><code>${esc(response.evidence)}</code></div>`,
+      );
+  } catch (e) {
+    if (modal.open && $("#dialogtitle").textContent === "Local model review")
+      dialog(
+        "Local review unavailable",
+        `<p>ABSTAIN · ${esc(e.message)}</p><p>Rule-based reviews remain available. See the setup guide for enabling the local model.</p>`,
+      );
+  }
+}
+async function action(code) {
+  const [a, v] = code.split(":");
+  if (a === "go") return navigate(v);
+  if (a === "theme") {
+    document.documentElement.classList.toggle("light");
+    frame();
+    redraw();
+    return;
+  }
+  if (a === "menu") {
+    document.body.classList.toggle("open");
+    return;
+  }
+  if (a === "close") {
+    modal.close();
+    preview = null;
+    return;
+  }
+  if (a === "export")
+    return dialog(
+      "Export this view",
+      `<div class="stack"><p>Export the displayed ${pages[page].toLowerCase()} results. Reports can contain research notes or import metadata. Store them privately.</p>${button("json", "Download JSON")}${button("print", "Print or save PDF")}</div>`,
+    );
+  if (a === "print") {
+    modal.close();
+    window.print();
+    return;
+  }
+  if (a === "json" || a === "saveEvents") {
+    modal.close();
+    return download(
+      {
+        oracle: "0.1",
+        view: page,
+        generatedAt: new Date().toISOString(),
+        researchOnly: true,
+        ...exportData,
+      },
+      "Oracle-" + page + ".json",
+    );
+  }
+  if (a === "day" || a === "heat" || a === "range" || a === "tenor") {
+    if (a === "day") index = Math.max(0, Math.min(T.rows.length - 1, index + Number(v)));
+    if (a === "heat") [index, tenor] = v.split(",").map(Number);
+    if (a === "range") range = Number(v);
+    if (a === "tenor") tenor = Number(v);
+    overview();
+    if (a === "heat" || a === "tenor") window.scrollTo(0, 0);
+    return;
+  }
+  if (a === "edge") {
+    edge = Number(v);
+    return map();
+  }
+  if (a === "ask") return ask();
+  if (a === "topic") {
+    $("#question").elements.query.value = topics[v];
+    answer(topics[v]);
+    return;
+  }
+  if (a === "auditRange") {
+    auditRange = Number(v);
+    return forecasts();
+  }
+  if (a === "recordAudit") {
+    const { predictions, ...summary } = exportData.review;
+    await log("experiment", {
+      type: "10Y forecast audit",
+      start: exportData.start,
+      asOf: official().date,
+      summary,
+      version: 1,
+      source: T.url,
+    });
+    return toast("Forecast audit recorded.");
+  }
+  if (a === "recordDecision") {
+    await log("decision", { disposition: "Abstain", ...exportData });
+    return toast("Council review recorded.");
+  }
+  if (a === "qwen") {
+    localReview().catch(reportError);
+    return;
+  }
+  if (a === "hypothesis") {
+    await log("note", { type: "hypothesis", ...exportData.links[edge] });
+    return toast("Hypothesis recorded.");
+  }
+  if (a === "balance") {
+    const f = $("#plan").elements;
+    f.initial.value = v;
+    f.reserve.value = Math.min(Number(v), Number(f.reserve.value));
+    return;
+  }
+  if (a === "extra") return dialog("Contribution comparison", "<p>" + extra() + "</p>");
+  if (a === "savePlan") {
+    await log("note", { type: "hypothetical scenario", plan, seed: wealth.seed, realMedian: wealth.mid });
+    return toast("Scenario recorded.");
+  }
+  if (a === "stress" || a === "reveal") {
+    const evaluation = a === "reveal" ? Q.evaluate(bars, config) : Q.robustness(bars, config);
+    await log("experiment", { type: a, dataset: dataset.id, config, evaluation });
+    if (a === "reveal") tests = evaluation;
+    else stress = evaluation;
+    await countTrials();
+    if (page === "lab") lab();
+    return;
+  }
+  if (a === "step") {
+    const next = Math.max(0, Math.min(lastReplay(), replay + Number(v)));
+    if (forecast) {
+      if (next !== replay + 1) throw Error("Step forward to score the pending prediction.");
+      const up = bars[next].close > bars[replay].close;
+      const outcome = { date: bars[next].date, up, brier: Science.grade(forecast.probability, up) };
+      await log("prediction", { type: "outcome", call: forecast, ...outcome });
+      lastScore = outcome;
+      forecast = null;
+    }
+    replay = next;
+    if (page === "replay") machine();
+    return;
+  }
+  if (a === "stop") {
+    state = await api("stop", { stopped: !state.stopped });
+    preview = null;
+    if (page === "desk") desk();
+    return;
+  }
+  if (a === "confirm") {
+    const id = preview;
+    preview = null;
+    modal.close();
+    state = await api("confirm", { token: id, approved: true });
+    if (page === "desk") desk();
+    return toast("Paper fill recorded. No broker contacted.");
+  }
+  if (a === "sample") {
+    const cols = ["date", "open", "high", "low", "close", "volume"];
+    return download(
+      [cols.join(","), ...demo.map((row) => cols.map((c) => row[c]).join(","))].join("\n"),
+      "LAB-synthetic.csv",
+    );
+  }
+  if (a === "use") {
+    if (forecast) throw Error("Advance replay one bar to settle your pending prediction first.");
+    const d =
+      v === "demo"
+        ? {
+            bars: demo,
+            meta: { id: "LAB-42", name: "LAB · synthetic", source: "Seed 42", asOf: demo.at(-1).date },
+          }
+        : await api("dataset", { id: v });
+    Q.validate(d.bars);
+    dataset = d.meta;
+    bars = d.bars;
+    result = tests = stress = lastScore = null;
+    replay = Math.min(150, lastReplay());
+    return navigate("lab");
+  }
+  if (a === "backup" || a === "verify") {
+    const r = await api(a);
+    if (a === "verify" && r.verified !== true)
+      return dialog(
+        "Verification failed",
+        '<p class="red">Stop using this ledger. Preserve the original and verify a separate backup before recovery.</p>',
+      );
+    return dialog(
+      a === "backup" ? "Backup created" : "Verification passed",
+      `<p>${a === "backup" ? "Copy the backup and its digest to separate private storage." : "History and raw datasets verified against local receipts."}</p><pre>${esc(JSON.stringify(r, null, 2))}</pre>`,
+    );
+  }
+}
+let busy = false;
+async function guard(fn) {
+  if (busy) return;
+  busy = true;
+  try {
+    await fn();
+  } catch (e) {
+    reportError(e);
+  } finally {
+    busy = false;
+  }
+}
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-action]");
+  if (!el || el.disabled) return;
+  if (el.dataset.action === "close") {
+    modal.close();
+    preview = null;
+    return;
+  }
+  const focus = el.matches(":focus-visible"),
+    key = el.dataset.action;
+  guard(async () => {
+    await action(key);
+    if (focus && !modal.open) {
+      if (key.startsWith("go:")) main.focus({ preventScroll: true });
+      else document.querySelector('[data-action="' + key + '"]')?.focus({ preventScroll: true });
+    }
+  });
+});
+document.addEventListener("change", (e) => {
+  if (busy) return;
+  if (e.target.id === "day") {
+    index = Number(e.target.value);
+    overview();
+    $("#day").focus();
+  }
+  if (e.target.id === "cursor" && !forecast) {
+    replay = Number(e.target.value);
+    lastScore = null;
+    machine();
+    $("#cursor").focus({ preventScroll: true });
+  }
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.target,
+    p = Object.fromEntries(new FormData(form));
+  guard(async () => {
+    switch (form.id) {
+      case "test":
+        return experiment(form);
+      case "plan": {
+        const newPlan = {};
+        for (let k of Object.keys(plan))
+          newPlan[k] = Number(p[k]) / (["mean", "vol", "inflation", "fee", "drag"].includes(k) ? 100 : 1);
+        const next = Science.scenario(newPlan);
+        plan = newPlan;
+        wealth = next;
+        planner();
+        toast("Updated 3,000 paired scenarios.");
+        return;
+      }
+      case "lag":
+        delay = Number(p.delay);
+        eventAt = Number(p.position);
+        return machine();
+      case "predict": {
+        const call = {
+          type: "forecast",
+          dataset: dataset.id,
+          at: bars[replay].date,
+          probability: Number(p.chance) / 100,
+          condition: "next close higher",
+        };
+        const receipt = await log("prediction", call);
+        forecast = { ...call, receipt: receipt.hash };
+        lastScore = null;
+        machine();
+        return;
+      }
+      case "question":
+        return answer(p.query);
+      case "note":
+        await log("decision", p);
+        return navigate("journal", false);
+      case "order":
+        return orderPreview(await api("preview", { ...p, qty: Number(p.qty) }));
+      case "upload": {
+        if (p.file.size > 4 * 1024 * 1024) throw Error("CSV exceeds 4 MiB.");
+        p.raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          await p.file.arrayBuffer(),
+        );
+        delete p.file;
+        await api("import", p);
+        await navigate("data");
+        toast("Validated and stored. Select the series to open it.");
+        return;
+      }
+    }
+  });
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.body.classList.remove("open");
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !busy && !modal.open) {
+    e.preventDefault();
+    ask();
+  }
+});
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => redraw(), 80);
+});
+navigate("overview").catch(reportError);

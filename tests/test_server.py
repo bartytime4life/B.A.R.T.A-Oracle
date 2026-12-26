@@ -1,0 +1,172 @@
+"""Loopback HTTP integration against disposable storage. No browser or model needed."""
+from __future__ import annotations
+
+import contextlib
+import http.client
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import oracle
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name)
+        self.service = oracle.OracleServer(home)
+        self.addCleanup(self.service.server_close)
+        self.thread = threading.Thread(target=self.service.serve_forever, args=(0.01,), daemon=True)
+        self.thread.start()
+        self.addCleanup(self.thread.join, 5)
+        self.addCleanup(self.service.shutdown)
+        self.headers = {"Host": self.service.authority, "Origin": self.service.origin,
+                        "X-Oracle-Session": self.service.token, "Content-Type": "application/json"}
+
+    def request(self, method, path, body=None, headers=None):
+        client = http.client.HTTPConnection("127.0.0.1", self.service.server_port, timeout=5)
+        try:
+            client.request(method, path, body, headers or {})
+            response = client.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally:
+            client.close()
+
+    def api(self, action, expected=200, **payload):
+        body = json.dumps({"action": action, "payload": payload}).encode()
+        code, headers, data = self.request("POST", "/api", body, self.headers)
+        self.assertEqual(code, expected, data)
+        self.assertIn("application/json", headers["Content-Type"])
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        result = json.loads(data)
+        if expected != 200:
+            self.assertIsInstance(result["error"], str)
+        return result
+
+    def test_static_files_and_headers(self):
+        self.assertEqual(self.service.server_address[0], "127.0.0.1")
+        self.assertRegex(self.service.launch_url, r"^http://127\.0\.0\.1:\d+/#(?:[0-9a-f]{64})$")
+        for name, file in oracle.STATIC.items():
+            code, h, body = self.request("GET", name)
+            self.assertEqual(code, 200, name)
+            self.assertEqual((oracle.WEB / file).read_bytes(), body)
+            self.assertNotIn(self.service.token.encode(), body)
+            self.assertIn("script-src 'self';", h["Content-Security-Policy"])
+            self.assertIn("connect-src 'self';", h["Content-Security-Policy"])
+            self.assertEqual(h["Referrer-Policy"], "no-referrer")
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertNotIn("Access-Control-Allow-Origin", h)
+        self.assertEqual(self.request("HEAD", "/")[2], b"")
+        for name in ("/api", "/core.py", "/oracle.sqlite3", "/tests", "/unknown"):
+            self.assertEqual(self.request("GET", name)[0], 404)
+        self.assertEqual(self.request("GET", "/", headers={"Host": "localhost"})[0], 403)
+        self.assertEqual(self.request("OPTIONS", "/api")[0], 405)
+
+    def test_origin_host_and_session_required(self):
+        body = b'{"action":"backup","payload":{}}'
+        cases = (("Host", "localhost"), ("Origin", None), ("Origin", "null"),
+                 ("Origin", "https://example.invalid"), ("X-Oracle-Session", None),
+                 ("X-Oracle-Session", "expired"))
+        for key, val in cases:
+            h = dict(self.headers)
+            if val is None:
+                del h[key]
+            else:
+                h[key] = val
+            status, _, data = self.request("POST", "/api", body, h)
+            self.assertEqual(status, 403)
+            self.assertNotIn(self.service.token.encode(), data)
+        self.assertFalse((self.service.core.path.parent / "backups").exists())
+
+    def test_reject_unknown_or_ambiguous_input(self):
+        for body in (b"bad", b"[]", b"{}", b'{"action":"status","payload":null}',
+                     b'{"action":"status","payload":{},"action":"backup"}',
+                     b'{"action":"record","payload":{"kind":"note","data":{"x":NaN}}}',
+                     b'{"action":"record","payload":{"kind":"note","data":{"x":1e999}}}'):
+            code, _, data = self.request("POST", "/api", body, self.headers)
+            self.assertEqual(code, 400)
+            self.assertIn("error", json.loads(data))
+        for key, value, expected in (("Content-Type", "text/plain", 415),
+                                     ("Content-Encoding", "gzip", 400),
+                                     ("Content-Length", str(oracle.BODY_LIMIT + 1), 413)):
+            self.assertEqual(self.request("POST", "/api", b"", {**self.headers, key: value})[0],
+                             expected)
+        self.api("tradeLive", 400)
+        self.assertEqual(self.api("status")["events"], 1)
+
+    def test_paper_lifecycle_and_backup(self):
+        state = self.api("status")
+        self.assertEqual((state["price"], state["shares"], state["cash"]), (131.35, 0, 10000))
+        preview = self.api("preview", side="buy", qty=1, thesis="Verify arithmetic", exit="Test")
+        self.assertEqual(preview["cost"], 0.14)
+        filled = self.api("confirm", token=preview["token"], approved=True)
+        self.assertEqual((filled["shares"], filled["cash"]), (1, 9868.51))
+        self.api("confirm", 400, token=preview["token"], approved=True)
+        self.api("stop", stopped=True)
+        self.api("preview", 400, side="buy", qty=1, thesis="Verify", exit="Test")
+        self.assertEqual(self.api("status")["shares"], 1)
+        self.assertEqual(self.api("events")["events"][0]["kind"], "deny")
+        b = self.api("backup")
+        self.assertEqual(b["head"], self.api("verify")["head"])
+        self.assertTrue((self.service.core.path.parent / "backups" / b["name"]).is_file())
+
+    def test_only_interpret_calls_optional_model(self):
+        fake = types.ModuleType("council")
+        fake.interpret = Mock(return_value={"state": "ABSTAIN"})
+        with patch.dict(sys.modules, {"council": fake}):
+            self.api("record", kind="note", data={"action": "interpret"})
+            fake.interpret.assert_not_called()
+            self.assertEqual(self.api("interpret", optIn=False), {"state": "ABSTAIN"})
+            fake.interpret.assert_called_once_with({"optIn": False})
+            self.assertEqual(self.api("status")["shares"], 0)
+
+    def test_import_and_load(self):
+        csv = ("date,open,high,low,close,volume\n2020-01-01,10,10,10,10,0\n"
+               "2020-01-02,10,11,9,10.01,2\n")
+        meta = self.api("import", raw=csv, name="Test", source="Made here",
+                        license="In-house", asOf="2020-01-02")
+        self.assertEqual(self.api("dataset", id=meta["id"])["raw"], csv)
+        self.assertEqual(self.api("status")["price"], oracle.LAB_PRICE)
+
+
+class LaunchTests(unittest.TestCase):
+    def test_browser_fallback_and_storage_selection(self):
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, {"ORACLE_HOME": d}), \
+                patch.object(oracle.OracleServer, "serve_forever"):
+            tokens = set()
+            for no_browser, opened in ((True, True), (False, True), (False, False)):
+                stdout = io.StringIO()
+                argv = ["oracle.py", "--no-browser"] if no_browser else ["oracle.py"]
+                if no_browser:
+                    argv.extend(["--home", str(Path(d) / "explicit")])
+                with patch.object(sys, "argv", argv), patch.object(
+                        oracle.webbrowser, "open", return_value=opened) as browser, \
+                        contextlib.redirect_stdout(stdout):
+                    self.assertEqual(oracle.main(), 0)
+                log = stdout.getvalue().strip()
+                if no_browser:
+                    browser.assert_not_called()
+                    self.assertTrue((Path(d) / "explicit" / "oracle.sqlite3").exists())
+                else:
+                    browser.assert_called_once()
+                    self.assertTrue((Path(d) / "oracle.sqlite3").exists())
+                if no_browser or not opened:
+                    self.assertRegex(log, r"^http://127\.0\.0\.1:\d+/#(?:[0-9a-f]{64})$")
+                    tokens.add(log.split("#")[-1])
+                else:
+                    self.assertIsNone(re.search(r"[0-9a-f]{64}", log))
+                    tokens.add(browser.call_args.args[0].split("#")[-1])
+            self.assertEqual(len(tokens), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

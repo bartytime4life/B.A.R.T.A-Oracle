@@ -1,0 +1,234 @@
+"""Run Oracle on one loopback port with a fresh, process-local session."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import secrets
+import sys
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from adapters import LocalPaper
+from core import Core
+
+WEB = Path(__file__).resolve().parent / "web"
+LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
+HOST = "127.0.0.1"
+BODY_LIMIT = 8 * 1024 * 1024
+STATIC = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/app.js": "app.js",
+    "/science.js": "science.js",
+    "/quant.js": "quant.js",
+    "/treasury.js": "treasury.js",
+    "/styles.css": "styles.css",
+    "/fonts/i400.woff": "fonts/i400.woff",
+    "/fonts/i700.woff": "fonts/i700.woff",
+}
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+         ".js": "text/javascript; charset=utf-8", ".woff": "font/woff"}
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "font-src 'self'; img-src 'self' data:; connect-src 'self'; "
+       "form-action 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'")
+
+
+def _object(pairs: list) -> dict:
+    values = dict(pairs)
+    if len(pairs) != len(values):
+        raise ValueError("Duplicate JSON keys.")
+    return values
+
+
+def _number(s: str) -> float:
+    result = float(s)
+    if not math.isfinite(result):
+        raise ValueError("Expected a finite number.")
+    return result
+
+
+def _parse(data: bytes) -> tuple[str, dict]:
+    try:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=_object,
+                           parse_constant=_number, parse_float=_number)
+    except (ValueError, RecursionError):
+        raise ValueError("Invalid UTF-8 JSON document.") from None
+    if (type(value) is not dict or set(value) != {"action", "payload"} or
+            type(value["action"]) is not str or type(value["payload"]) is not dict):
+        raise ValueError("Expected an action string and a payload object.")
+    return value["action"], value["payload"]
+
+
+class Handler(BaseHTTPRequestHandler):
+    """Static files contain no private data. All state access requires a session."""
+    server_version = "Oracle"
+    sys_version = ""
+
+    def log_message(self, *args: Any) -> None:
+        # Do not print request paths, text, tokens, or financial records.
+        pass
+
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(10)
+
+    def _send(self, status: int, mime: str, content: bytes) -> None:
+        self.close_connection = True
+        self.send_response(status)
+        for name, value in {
+            "Content-Type": mime,
+            "Content-Length": str(len(content)),
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": CSP,
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Referrer-Policy": "no-referrer",
+            "Connection": "close",
+        }.items():
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(content)
+
+    def _json(self, status: int, data: dict) -> None:
+        self._send(status, "application/json; charset=utf-8",
+                   json.dumps(data, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+
+    def _error(self, status: int, message: str) -> None:
+        self._json(status, {"error": message})
+
+    def _local(self) -> bool:
+        if self.headers.get_all("Host") != [self.server.authority]:
+            self._error(403, "Local host required.")
+            return False
+        return True
+
+    def do_GET(self) -> None:
+        if not self._local():
+            return
+        filename = STATIC.get(self.path)
+        if not filename:
+            self._error(404, "Resource unavailable.")
+            return
+        path = WEB / filename
+        try:
+            content = path.read_bytes()
+        except OSError:
+            self._error(404, "Asset missing. Check the installation.")
+            return
+        self._send(200, TYPES[path.suffix], content)
+
+    do_HEAD = do_GET
+
+    def do_OPTIONS(self) -> None:
+        self._error(405, "Cross-origin requests are disabled.")
+
+    def do_POST(self) -> None:
+        if not self._local():
+            return
+        if self.path != "/api":
+            self._error(404, "Resource unavailable.")
+            return
+        sessions = self.headers.get_all("X-Oracle-Session", [])
+        if (self.headers.get_all("Origin") != [self.server.origin] or len(sessions) != 1
+                or not sessions[0].isascii() or
+                not secrets.compare_digest(sessions[0], self.server.token)):
+            self._error(403, "Open the current local launch link to start a session.")
+            return
+        content_types = self.headers.get_all("Content-Type", [])
+        if (len(content_types) != 1 or not re.fullmatch(
+                r'application/json(?:\s*;\s*charset=(?:"utf-8"|utf-8))?', content_types[0], re.I)):
+            self._error(415, "Use application/json in UTF-8.")
+            return
+        lengths = self.headers.get_all("Content-Length", [])
+        if ("Transfer-Encoding" in self.headers or "Content-Encoding" in self.headers
+                or len(lengths) != 1 or not re.fullmatch("[0-9]{1,12}", lengths[0])):
+            self._error(400, "A single unencoded request body with a byte length is required.")
+            return
+        length = int(lengths[0])
+        if length > BODY_LIMIT:
+            self._error(413, "Request exceeds the 8 MiB limit.")
+            return
+        try:
+            data = self.rfile.read(length)
+            if len(data) != length:
+                raise ValueError("Incomplete request.")
+            action, payload = _parse(data)
+            if action == "interpret":
+                from council import interpret
+                result = interpret(payload)
+            elif action in LocalPaper.ACTIONS:
+                result = self.server.paper.dispatch(action, payload)
+            else:
+                result = self.server.core.dispatch(action, payload)
+            self._json(200, result)
+        except (ConnectionError, TimeoutError):
+            return
+        except ValueError as exc:
+            self._error(400, str(exc))
+        except Exception as exc:
+            print(f"Oracle local request failed ({type(exc).__name__}).", file=sys.stderr)
+            self._error(500, "Local processing failed. Check installation and storage.")
+
+
+class OracleServer(ThreadingHTTPServer):
+    def __init__(self, home: Path, port: int = 0):
+        if type(port) is not int or not 0 <= port <= 65535:
+            raise ValueError("Port must be between 0 and 65535.")
+        super().__init__((HOST, port), Handler)
+        try:
+            self.authority = f"{HOST}:{self.server_port}"
+            self.origin = f"http://{self.authority}"
+            self.token = secrets.token_hex(32)
+            self.launch_url = f"{self.origin}/#{self.token}"
+            self.core = Core(Path(home).expanduser() / "oracle.sqlite3", LAB_PRICE)
+            self.paper = LocalPaper(self.core, LAB_PRICE)
+        except Exception:
+            self.server_close()
+            raise
+
+    def server_close(self) -> None:
+        super().server_close()
+        if hasattr(self, "core"):
+            self.core.close()
+
+    def handle_error(self, request, client_address) -> None:
+        print("Oracle local connection ended unexpectedly.", file=sys.stderr)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Start the Oracle local research workspace.")
+    parser.add_argument("--port", type=int, default=0, help="Loopback port, 0 selects a free port")
+    parser.add_argument("--home", type=Path,
+                        default=Path(os.environ.get("ORACLE_HOME") or "~/.barta-oracle"),
+                        help="Local storage directory (default ORACLE_HOME or ~/.barta-oracle)")
+    parser.add_argument("--no-browser", action="store_true", help="Print the private launch URL")
+    args = parser.parse_args()
+    try:
+        with OracleServer(args.home, args.port) as server:
+            opened = False
+            if not args.no_browser:
+                try:
+                    opened = webbrowser.open(server.launch_url)
+                except (OSError, webbrowser.Error):
+                    pass
+            if not opened:
+                print(server.launch_url, flush=True)
+            else:
+                print("Oracle is running locally. Press Ctrl+C to stop.", flush=True)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        return 0
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

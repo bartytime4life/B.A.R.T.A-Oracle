@@ -1,1 +1,61 @@
-# B.A.R.T.A-Oracle
+# B.A.R.T.A Oracle · 0.1.0
+
+A local investment research workbench. **Research only.** The included market series contains historical U.S. Treasury yields. LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
+
+## Start here
+
+1. Extract the entire ZIP to a directory you control. Keep the web folder with the Python files. For actual research data use a private encrypted volume. Ledger files, CSV archives, journals and exports are unencrypted at the application layer. Keep personal account data and credentials out.
+2. With Python 3.11 or newer including SQLite, double-click **Start-Oracle.cmd** on Windows. On macOS use **Start-Oracle.command** or run `python3 oracle.py` in Terminal. On Linux run `sh Start-Oracle.command`. If the Windows launcher is unavailable, open a terminal in the extracted folder and run `py -3 oracle.py`. No administrator rights, Node packages, Python packages, API keys or GPU required for the app.
+3. A browser window opens on a random loopback port. Keep that terminal open. If the launch page is missing, stop with Ctrl+C and run `python3 oracle.py --no-browser` (Windows uses `py -3` in place of `python3`). Open the printed private session link on that same computer. Never share this link.
+4. Press Ctrl+C in the terminal when done. Closing the tab alone leaves the local process running. The ledger remains at `~/.barta-oracle/oracle.sqlite3` unless overridden by `--home` or `ORACLE_HOME`. Use one process per ledger. Verify any DATA14TB mount before writing to it. Store large files outside this source tree on designated high-capacity storage. Direct the optional archive commands there explicitly.
+
+The companion single-file HTML works offline in a modern browser, including the strategy engine and simulator. The preview keeps its journal only in memory. Export it before reloading. Use the Python launchers for the persistent ledger, validated imports, paper orders, verification and backups. A mobile file previewer may block JavaScript. Do not expose the local server to the LAN to get around that.
+
+## A five-minute evaluation
+
+| Open | What to try | What to look for |
+|---|---|---|
+| Overview | Select a historical date or a heatmap cell. Move over the plot or use arrow keys. | All yield comparisons stop at the chosen observation. One basis point is 0.01 percentage point. No available date means no estimate. |
+| Forecast audit | Open the score table and inspect individual predictions. | On both the 246-date snapshot and the 58-date subset, conditioning on the last yield direction scored worse than a simple frequency baseline. No capital is involved. |
+| Strategy lab | Leave defaults in place, run, test robustness, then score the final fifth. | LAB trend wins the development comparison but trails hold by 2.12 percentage points in the last fifth. Viewing that result contaminates reuse. The journal preserves failed engine runs and reveals. |
+| Market replay | Predict the next close, step one bar and change the disclosure lag. | A forecast is graded by squared error. The timing experiment compares an unavailable entry with the first open following publication. Both use fictional events. |
+| Wealth simulator | Change the cash reserve, monthly contribution, fee or inflation assumption. Compare adding $200 each month. | All 3,000 paths share a seed. Inspect purchasing power, fee impact, shortfall and the timing of a 30% shock. Assumptions are examples. |
+| Research council and Exposure map | Review the risk objection and select a Kansas wheat link. | Rule-based evidence, counterarguments and next tests come from explicitly named sources. |
+| Paper desk | Try buying 20 LAB shares, then preview one. Write a test reason and exit. Optionally confirm one hypothetical fill. Test stop and restart. | 20 breaches the cap. A single simulated share costs $131.35 plus $0.14. Expected cash is $9,868.51 and equity is $9,999.86. Stop persists. |
+| Data & integrity | Download the sample CSV, supply source, date and rights, import it, then select it. Verify receipts and create a backup. | A series may be structurally valid without being suitable for investment research. Preserve the receipt away from the primary disk. |
+| Decision journal | Record a rejected idea and export the reviewed history. | The interface shows the newest 200 entries. The SQLite backup includes full history. |
+
+Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme. The download button exports the selected view to JSON or opens the print dialog. The latter can save a PDF through the browser. No telemetry, scheduled polling or unattended data refresh runs.
+
+## What the checks establish
+
+- [Verification report](docs/VERIFICATION.md) records measured results and remaining gaps.
+- [Architecture and stage gates](docs/ROADMAP.md) separates implementation, experiments and approvals.
+- [Strategy and statistics guide](docs/QUANT.md) defines timing, cost rules, validation, confidence intervals and metrics.
+- [Sources and broker register](docs/SOURCES.md) covers Treasury refresh, candidate licenses, macro vintages, alternatives and three broker APIs.
+- [SEC evidence index](docs/FILINGS.md) separates accepted filings from metadata actually received by the cutoff.
+- [Ledger, API and recovery guide](docs/STORAGE.md) covers schema, controls and restoration.
+- [Research notebook](docs/RESEARCH.md) gives the forecast equations, wealth assumptions, literature and optional Qwen setup.
+
+## Rebuild and test
+
+Run from this directory. The test suite needs Python with SQLite and Node.js 22 or 24. The application runtime has no Node dependency. The Linux release check used Node 24.24.0.
+
+```sh
+python3 -W error -m unittest discover -s tests
+node --test tests/quant.test.cjs tests/science.test.cjs
+node --check web/app.js
+python3 build_preview.py ../Oracle-Preview.html
+```
+
+The optional browser test requires Playwright for Python and a matching installed Chromium. The test uses a disposable home, a new browser profile and no account. Use a dedicated virtual environment if installing QA tools.
+
+```sh
+python3 -m pip install playwright==1.62.0
+python3 -m playwright install chromium
+python3 tests/ui_smoke.py
+```
+
+Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. The included GitHub Actions definition is a proposed CI matrix, with no publishing step.
+
+The distribution also includes a local Git bundle beside the source folder. For a repository with history, run `git clone -b develop/oracle-research Oracle.bundle Oracle-repo` from the directory containing the bundle. The checked-out source runs without Git. No remote repository, release or public site was created. Inter is bundled locally under its [SIL Open Font License](web/fonts/OFL.txt).
