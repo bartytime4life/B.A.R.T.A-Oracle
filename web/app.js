@@ -580,6 +580,37 @@ function issueEvidence(link) {
  </section>`;
 }
 
+let dailyIssue = "0000872821-WL";
+function dailyPanel(link) {
+  const { windows, clovis } = globalThis.EquitAI;
+  const w = windows.find((x) => x.issue === dailyIssue);
+  const money = (c) => "$" + (c / 100).toFixed(2);
+  return `<section class="card stack" id="dailyPanel">${heading("Daily closes · exited companies", tag("Retrospective only", "gold"))}
+ <p>133 observed closes across three separate windows. No price fills, reinvestment or connection to live trading.</p>
+ <form class="fields" id="windowForm"><label>Original company<select name="window">${choose(
+   windows.map((x) => [x.issue, x.name]),
+   dailyIssue,
+ )}</select></label><button>Inspect window</button></form>
+ ${heading(w.name, tag(w.rows.length + " sessions"))}
+ ${chart("dailyChart", "Historical session close in US dollars")}
+ ${source(link(w.source, "SEC distribution table") + " · " + w.publication + " · " + w.first + " to " + w.last + " · USD per share")}
+ <p>${link(w.terms.source, "Merger terms")} · ${w.terms.effective} · ${w.terms.perShare} per eligible share. No cash equivalent assumed. The chart ends before the merger.</p>
+ <details><summary>Check each close against the published running average</summary>
+ ${table(
+   ["Session", "Close", "Average to date"],
+   w.rows.map(([d, c, m]) => [d, money(c), money(m)]),
+ )}</details>
+ <details><summary>Failed company review · Clovis Oncology · 61 averages excluded</summary>
+ <p>${link(clovis.source, "SEC Table A")} reports cumulative averages. These ranges assume integer-cent closes and nearest-cent rounding. They are diagnostic limits only. No assumed closes enter the chart or strategy lab.</p>
+ <p>${link("https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm", "July 2023 cancellation")} · No distribution at that time. Ultimate recovery remains unverified.</p>
+ ${table(
+   ["Session", "Published average", "Possible low close", "Possible high close"],
+   clovis.conditionalBoundsCents.map(([d, l, h], i) => [d, money(clovis.means[i][1]), money(l), money(h)]),
+ )}</details>
+ <details><summary>Unresolved bank shareholder proceeds</summary><p>${link("https://www.fdic.gov/bank-failures/10543-first-republic-bank-san-francisco-ca-annual.pdf", "First Republic · 10543")} and ${link("https://www.fdic.gov/media/154336", "Signature Bank · 10540")} have liquidation records. A creditor dividend does not establish a common-share payment. Both remain unknown.</p></details>
+ </section>`;
+}
+
 function discovery() {
   const { audit: a, csv, attribution, source: url, licenseUrl, reviews } = globalThis.EquitAI;
   if (!scoreIndex) {
@@ -646,7 +677,7 @@ function discovery() {
        : ""
  }
  ${source(`${link(url, attribution)} · ${link(licenseUrl, "Terms")} · Original scores through ${scoreDay}. Oracle adds audit annotations. Income is excluded from the composite.`)}
- </section><section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
+ </section>${dailyPanel(link)}<section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
  <p>Retrospective comparison · ${scoreDay} to ${a.end} · EquitAI</p>
  ${table(["Starting tickers", "Still present at end", "Absent at end", "Gap then return"], [[cohort.original, cohort.presentAtEnd, cohort.absentAtEnd, cohort.gapThenReturn]])}
  <p>Filtering for final membership would drop ${num((100 * cohort.absentAtEnd) / cohort.original, 1)}% of the starting cohort. Gaps can overlap either group. Tickers may be reused. Absence alone establishes neither delisting nor loss.</p></section>${issueEvidence(link)}<section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
@@ -669,7 +700,16 @@ function discovery() {
  <p>Run <code>python discovery.py --search equitai --out leads.json</code> to query Hugging Face and GitHub, or use <code>--inspect sample.csv</code> instead of <code>--search equitai</code> for an offline audit. A code license does not establish data rights.</p>
  <form id="receiptForm" class="fields"><label>Local JSON receipt<input name="file" type="file" accept=".json" required></label><button>Review receipt</button></form>${discoveryReceipt}
  </section></div>`;
-  redraw = () =>
+  const w = globalThis.EquitAI.windows.find((x) => x.issue === dailyIssue);
+  redraw = () => {
+    plot(
+      "dailyChart",
+      w.rows.map((r) => r[0]),
+      [{ label: "Close", data: w.rows.map((r) => r[1] / 100) }],
+      (v) => "$" + num(v, 2),
+      240,
+      { points: true },
+    );
     plot(
       "scorePath",
       history.map((r) => r[0]),
@@ -678,8 +718,10 @@ function discovery() {
       240,
       { points: true },
     );
+  };
   redraw();
   exportData = {
+    retrospectiveWindow: w,
     attribution,
     url,
     licenseUrl,
@@ -1946,6 +1988,12 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "windowForm":
+        if (!globalThis.EquitAI.windows.some((x) => x.issue === p.window)) throw Error("Invalid window");
+        dailyIssue = p.window;
+        discovery();
+        $("#dailyPanel").scrollIntoView({ block: "center" });
+        return;
       case "evidenceForm":
         if (!form.checkValidity() || !Object.hasOwn(globalThis.EquitAI.vintages.issues, p.issue))
           throw Error("Invalid evidence request");

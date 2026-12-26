@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import build_opener, Request
 
+import daily_windows
 from vintages import release
 from filings import RefuseRedirect, calendar_day, instant
 
@@ -142,7 +143,8 @@ def bundle():
              removal=x["removal"], suspended=x["suspended"], source=x["url"]) for x in evidence["exits"]]
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
-    data = dict(vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
+    data = dict(windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
+                vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
                 source="https://github.com/equitai/point-in-time-quant-benchmark",
                 licenseUrl="https://creativecommons.org/licenses/by/4.0/")
