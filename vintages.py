@@ -11,7 +11,7 @@ from us_history import ISSUES, build, require
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 RELEASE = ROOT / "vintages.json"
-PIN = "32dc01bdb11983ef2b8ca30c1afa7aaa1bf60ce7a619ba73fee57ba7ef0cb51f"
+PIN = "571f38fb296624f2447e737cbd48a6d630824e8767ef63052410b9d70da14aa4"
 DOCUMENTS = ["aapl-20230930.htm", "msft-20230930.htm", "amzn-20230930.htm", "tsla-20230930.htm",
              "sivb-20221231.htm", "twtr-20220630.htm", "bbby201910k.htm", "bbby10q-2020q1.htm"]
 
@@ -54,10 +54,48 @@ def reproduce(folder):
     return results
 
 
+def check_events(data):
+    """Reject contradictory prices, late sessions and retroactive cash assumptions."""
+    outcomes = {}
+    for x in data["outcomes"]:
+        key = x["issue"]
+        require(key in data["issues"] and key not in outcomes, "Duplicate or unknown outcome")
+        require(type(x["cents"]) is int and x["cents"] >= 0 and x["source"].startswith(ARCHIVE),
+                "Invalid gross terms")
+        require(calendar_day(x["effective"]) <= calendar_day(x["filed"]), "Premature confirmation")
+        outcomes[key] = x
+    seen = set()
+    for p in data["prices"]:
+        key = p["issue"], p["date"]
+        require(key not in seen and p["issue"] in data["issues"], "Duplicate or unknown observation")
+        seen.add(key)
+        require(p["source"].startswith(ARCHIVE) and type(p["cents"]) is int and p["cents"] > 0,
+                "Invalid price")
+        require(calendar_day(p["date"]) <= calendar_day(p["filed"]), "Price published before session")
+        x = outcomes.get(p["issue"])
+        require(not x or p["date"] <= x["effective"], "Price after common shares ended")
+        if "splitFactor" in p:
+            require(p["splitFactor"] == 200 and p["issue"] == "0000895126-common-legacy" and
+                    p["date"] < "2020-04-14" <= p["filed"] and
+                    p["reportedCents"] == p["cents"] * 200, "Reverse split mismatch")
+
+
+def verify_sources(folder):
+    """Exact byte comparison only. See the release for report URLs and source locators."""
+    records = release()["documents"]
+    for doc in records:
+        path = folder / doc["file"]
+        require(path.stat().st_size == doc["bytes"] and digest(path.read_bytes()) == doc["sha256"],
+                "Changed source " + doc["file"])
+    return {"matchedDocuments": len(records)}
+
+
 def release():
     raw = RELEASE.read_bytes()
     require(digest(raw) == PIN, "Issue evidence changed")
-    return json.loads(raw)
+    data = json.loads(raw)
+    check_events(data)
+    return data
 
 
 def snapshot(day, issue, shares=1, archive=None):
@@ -93,7 +131,13 @@ def main():
     parser.add_argument("--archive", type=Path, help="Local us_history raw directory")
     parser.add_argument("--through", help="Last completed archive session")
     parser.add_argument("--verify-originals", type=Path, help="Local pinned SEC documents")
+    parser.add_argument("--verify-sources", type=Path, help="Verify new price and SVB source files")
     args = parser.parse_args()
+    if args.verify_sources:
+        if args.issue or args.verify_originals:
+            parser.error("Use --verify-sources on its own")
+        print(json.dumps(verify_sources(args.verify_sources)))
+        return
     if args.verify_originals:
         require(reproduce(args.verify_originals) == release()["filings"], "Original documents differ")
     if args.issue:

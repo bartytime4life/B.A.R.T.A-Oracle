@@ -13,7 +13,7 @@ The last command uses the private raw directory from [US history](US-HISTORY.md)
 
 ## Rights and limits reviewed December 26, 2026
 
-- [SEC reuse guidance](https://www.sec.gov/files/about/webmaster-faq.htm) covers EDGAR public filing content. The [inventory](../evidence/vintages.json) contains selected facts and links. SEC filings supply only three historical price points here. Prices enter this panel on publication, even if the measured session was months earlier.
+- [SEC reuse guidance](https://www.sec.gov/files/about/webmaster-faq.htm) covers EDGAR public filing content. The [inventory](../evidence/vintages.json) contains selected facts and links. SEC filings supply twelve isolated historical price observations here. Prices enter this panel on publication, even if the measured session was months earlier.
 - [OpenFIGI](https://www.openfigi.com/about/benefits) allows use and distribution of identifiers. Reviewed US composites for [Apple](https://www.openfigi.com/id/BBG000B9XSK7), [Microsoft](https://www.openfigi.com/id/BBG000BPH459), [Amazon](https://www.openfigi.com/id/BBG000BVPV84), [Tesla](https://www.openfigi.com/id/BBG000N9MNX3) and [original Bed Bath & Beyond](https://www.openfigi.com/id/BBG000CSZKG4). A US composite groups US venues. CIK identifies the filing entity. Oracle's twelve local keys refer only to these reviewed common issues. Never infer a successor mapping from ticker or CIK. TWTR and SIVB external FIGIs remain unresolved. The mapping is retrospective.
 - The optional public EODHD examples are for [private personal research](https://eodhd.com/help/personal-use). No daily feed or provider files are redistributed. A validated local sample covered 3,013 sessions each for AAPL, MSFT, AMZN and TSLA, January 2, 2015 through December 24, 2026. This current-vintage survivor sample cannot support universe selection. The four daily histories do not cover the two exits.
 
@@ -25,11 +25,11 @@ Eight original 10-K and 10-Q documents yielded eight asset totals and seven liab
 
 [Twitter's proxy](https://www.sec.gov/Archives/edgar/data/1418091/000119312522202163/d283119ddefm14a.htm) supplies two NYSE closes. Its [NYSE notice](https://www.sec.gov/Archives/edgar/data/876661/000087666122000890/ruleprovisionnotice.htm) supports $54.20 gross per eligible common share effective October 27, available October 28, 2022. A personal payment date and net withholding are unknown.
 
-[Bed Bath & Beyond's prospectus](https://www.sec.gov/Archives/edgar/data/886158/000119312523084693/d468823d424b5.htm) supplies a March 27, 2023 Nasdaq last sale. The [September 29 cancellation](https://www.sec.gov/Archives/edgar/data/886158/000119312523247428/d579010d8k.htm) supports zero common equity recovery. The earlier suspension and removal do not establish zero. Other results remain unknown. No settlement posting, automatic EquitAI join, ranking, trading or new brokerage access.
+[Bed Bath & Beyond's prospectus](https://www.sec.gov/Archives/edgar/data/886158/000119312523084693/d468823d424b5.htm) supplies a March 27, 2023 Nasdaq last sale. The [September 29 cancellation](https://www.sec.gov/Archives/edgar/data/886158/000119312523247428/d579010d8k.htm) supports zero common equity recovery. The earlier suspension and removal do not establish zero. No settlement posting, automatic EquitAI join, ranking, trading or new brokerage access.
 
 ## Expanded exit review
 
-Seven gross outcomes are now pinned. Use Security history to inspect the individual issues or expand All reviewed exits. Dates below are the corporate event and the SEC filing date. Neither establishes the exchange removal date, last tradable session or payment in an account.
+Eight gross outcomes are now pinned. Use Security history to inspect the individual issues or expand All reviewed exits. Dates below are the corporate event and the SEC filing date. Neither establishes the exchange removal date, last tradable session or payment in an account.
 
 | Original common shares | Effective | Filed | Gross USD per eligible share |
 |---|---|---|---:|
@@ -38,6 +38,7 @@ Seven gross outcomes are now pinned. Use Security history to inspect the individ
 | [Chesapeake pre-emergence](https://www.sec.gov/Archives/edgar/data/895126/000089512621000033/chk-20210209.htm) | 2021-02-09 | 2021-02-09 | 0 |
 | [Cerner](https://www.sec.gov/Archives/edgar/data/804753/000119312522169841/d223229d8k.htm) | 2022-06-08 | 2022-06-08 | 95.00 |
 | [Activision Blizzard](https://www.sec.gov/Archives/edgar/data/718877/000110465923108985/tm2328253d1_8k.htm) | 2023-10-13 | 2023-10-13 | 95.00 |
+| [SVB Financial Group](https://www.sec.gov/Archives/edgar/data/719739/000119312524254186/d904756d8k.htm) | 2024-11-07 | 2024-11-08 | 0 |
 
 Run `python vintages.py --issue 0001166126-common-legacy --as-of 2021-01-30` and compare February 1. The event is unavailable until the filing date. These legacy keys identify the original issue only. No external FIGI has been assigned in this registry for the five additions. A later listing with the same ticker or CIK must be reviewed separately.
 
@@ -46,3 +47,15 @@ The browser blocks single-stock imports claiming an exit without independently r
 ## Retrospective cohort audit
 
 For each of the 72 EquitAI snapshots, keep all starting ticker strings. Partition them by presence at the final snapshot. Separately count any absence followed by reappearance. Reappearance may reflect ticker reuse. These diagnostic counts must never be used to choose securities. January 2018 has 912 names including 226 absent in December 2023. Membership, recovery and price coverage remain incomplete. Ranking stays denied. No new full price paths are supplied.
+
+## Historical price evidence
+
+Select Data discovery → Security history, set the cutoff to November 8, 2024 and open Historical price evidence. The panel contains 12 observations across eight original issues. The nine additions cover Cerner (three Nasdaq closes), Tiffany (two NYSE closes), Activision Blizzard (one year-end close), J.C. Penney (one issuance priced at the close per Form 4 footnote 2), SVB Financial Group (one closing value reported by Citi) and the former Chesapeake common shares.
+
+The Chesapeake report gives $568 for February 1, 2019 after retrospective adjustment for the April 14, 2020 one-for-200 reverse split. The derived pre-split equivalent is $2.84. The inventory preserves both values and the conversion factor. Do not apply a second adjustment. The Citi observation refers to SIVB common shares, not the structured note's price. The underlying observations are distinct from merger consideration, terminal proceeds and last trading dates.
+
+Each price row links to the EDGAR source. The filing date limits visibility in the historical view. The complete export contains retrospective information. For the nine new observations and the SVB outcome, save the seven original SEC documents in the inventory's documents list using their exact file names. Run `python vintages.py --verify-sources /path/to/folder` to check sizes and SHA-256 hashes offline. This compares original bytes only. Values were reviewed against the documents manually. The separate --verify-originals command concerns the eight balance sheet filings.
+
+SVB Financial Group's common interests received no distribution under the confirmed plan. The [filing index](https://www.sec.gov/Archives/edgar/data/719739/000119312524254186/0001193125-24-254186-index.htm) establishes November 8 availability. Use `python vintages.py --issue 0000719739-common --as-of 2024-11-07` and compare November 8. Neither the bank closure nor the suspension determines this amount.
+
+[FDIC receivership distributions](https://closedbanks.fdic.gov/dividends/) require claimant-specific evidence. First Republic (10543) and Signature Bank (10540) remain unresolved. No creditor amount or absence of a payment record is treated as shareholder recovery. Complete daily histories, all cash flows and contemporaneous membership remain missing. The price table is excluded from return simulations.

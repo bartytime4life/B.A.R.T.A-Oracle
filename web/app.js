@@ -513,7 +513,8 @@ function issueEvidence(link) {
       f.filed <= day &&
       f.accepted.slice(0, 10) <= day,
   );
-  const prices = data.prices.filter((p) => p.issue === evidenceIssue && p.filed <= day && p.date <= day);
+  const published = data.prices.filter((p) => p.filed <= day && p.date <= day);
+  const prices = published.filter((p) => p.issue === evidenceIssue);
   const exit = data.outcomes.find((x) => x.issue === evidenceIssue && x.filed <= day && x.effective <= day);
   const tape = pack?.stocks.find((x) => x.issue === evidenceIssue && x.symbol === identity.symbol);
   const close = tape?.rows.find((r) => r[0] === day)?.[1];
@@ -553,6 +554,15 @@ function issueEvidence(link) {
  }
  ${tape ? `<p>Private daily close · ${esc(tape.source)} · ${close === undefined ? "No exact session" : cents(close)} · current vintage</p>` : "<p>Import a private daily archive in Equity history for AAPL, MSFT, AMZN or TSLA. Filing prices are isolated observations.</p>"}
  ${exit ? `<p>${link(exit.source, exit.kind)} · effective ${exit.effective} · filed ${exit.filed}</p><p>${cents(exit.cents)} × ${evidenceQty} shares = ${cents(exit.cents * evidenceQty)} gross. No account settlement inferred.</p>` : "<p>Terminal proceeds unknown at this cutoff. No value imputed.</p>"}
+ <details id="reportedPrices"><summary>Historical price evidence · ${published.length} observations through ${day}</summary>
+ <p>EDGAR · USD per share · Only observations published by the cutoff. Gaps remain empty. No daily return series or assumed execution.</p>
+ ${table(
+   ["Original issue", "Session", "USD", "Filed", "Source and basis"],
+   published
+     .sort((a, b) => a.date.localeCompare(b.date))
+     .map((p) => [data.issues[p.issue].symbol, p.date, cents(p.cents), p.filed, link(p.source, p.kind)]),
+ )}
+ </details>
  <details><summary>All reviewed exits through ${day}</summary>
  ${table(
    ["Original issue", "Effective", "Filed", "Gross / share", "Evidence"],
@@ -653,7 +663,7 @@ function discovery() {
      f.filed > scoreDay ? "Filed later" : f.filed === scoreDay ? "Same day" : "Filed earlier",
    ]),
  )}
- ${heading("Exit checks · full sample")}<p>Last score, regulatory events and exchange removal can fall months or years apart. No recovery proceeds inferred.</p>
+ ${heading("Exit checks · full sample")}<p>Last score, regulatory events and exchange removal can fall months or years apart. See Security history for confirmed gross amounts. First Republic and Signature Bank remain unresolved. A receivership dividend to creditors does not establish a shareholder payout.</p>
  ${table(["Notice", "Last score", "Review from", "Suspension", "Removal per notice", "Check", "Context"], exits)}
  </section><section class="card">${heading("Discover sources")}
  <p>Run <code>python discovery.py --search equitai --out leads.json</code> to query Hugging Face and GitHub, or use <code>--inspect sample.csv</code> instead of <code>--search equitai</code> for an offline audit. A code license does not establish data rights.</p>
