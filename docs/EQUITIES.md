@@ -27,4 +27,16 @@ python3 equities.py AAPL prices.csv actions.csv holding.json --raw-usd --source 
 
 Select the resulting file in Equity history. Loading remains in memory. Export JSON to retain the inputs, file digests, selected entry and replay. The downloadable example shows the expected JSON shape. Each array starts with ISO date and raw closing cents. Optional fields are dividend cents, payment date or null, split numerator and denominator.
 
-Payment dates and effective action dates must exist in the input. Fractional shares, simultaneous dividend and split events, special entitlements and cash-in-lieu require separate terms and are unsupported. There is no automatic feed refresh. Equity history is isolated from the price-only strategy lab, the fictional LAB ledger and all broker modes.
+Payment dates and effective action dates must exist in the input. Fractional shares, simultaneous dividend and split events, special entitlements and cash-in-lieu require separate terms and are unsupported. There is no automatic feed refresh. Equity history has no path into the fictional paper ledger or any broker.
+
+## NVIDIA cross-check
+
+Select NVIDIA to replay five June 2024 closes. The [issuer release](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2025) specifies the ten-for-one split and dividend. The [historical price and action series](https://finance.yahoo.com/quote/NVDA/history/) was checked December 26, 2026. To reconstruct raw cents, multiply the June 5 and 7 split-normalized closes by ten before rounding. Trading on the new basis began June 10. The June 11 ex-date credits one cent per new share, paid June 28. One original share held throughout finishes at ten shares worth $1,235.40 plus $0.10 cash. Neither selected window supports strategy evaluation because both lack continuous daily execution data.
+
+## Daily experiments
+
+After loading the converter output, select **Open in strategy lab**. Choose Hold for a short accounting check. The lab takes the first 80% for development and requires at least 160 bars plus adequate warmup for the validation report. The trial journal groups experiments by a SHA-256 digest of serialized bars and rows. Keep your input files for replay. The journal does not archive those files. Seeing the full series in holding replay compromises any claim of a blind holdout.
+
+Both rule and passive runs start each scored fold in cash. The engine applies splits to existing positions before the open, scales pending quantities and prior volume into new units, then accrues dividends for prior holders. It assumes payments are available at the payment-date open. Unpaid claims count toward equity but cannot fund orders. A sale on the ex-date preserves the claim. No automatic reinvestment. The event table shows the strategy's splits and cash movements.
+
+For signals, each prior level is multiplied by (today's raw close times the split ratio plus the dividend) divided by the prior raw close. Logistic labels compare the corresponding open values. Execution uses raw opens. Market replay candles and manual direction questions use raw prices. File integrity depends on operator verification of trading sessions, raw units, ex-dates, payment timing and data rights. These experiments cannot establish a tradable edge or a survivorship-free universe.

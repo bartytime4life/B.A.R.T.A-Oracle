@@ -127,6 +127,7 @@ let page = "overview",
   preview = null,
   edge = 0,
   version = 0;
+let actionRows = null;
 let bars = demo,
   dataset = { id: "LAB-42", name: "LAB · synthetic", source: "Seed 42", asOf: demo.at(-1).date },
   replay = 150;
@@ -483,7 +484,7 @@ function lab() {
   const { metrics: m, trades, curve } = result,
     dev = bars.slice(0, cut);
   html += `<div class="small">Last run · ${fast} / ${slow} sessions · ${num(bps)} bp · ${usd(initial)} · ${pct(exposure)} entry budget</div><div class="split"><h2>${strategies[strategy]} · Development</h2>${tag("Exploratory", "gold")}</div>
- <div class="metrics">${metric("After costs", pct(m.total), "Price return", tone(m.total))}${metric("Buy and hold", pct(m.benchmark), "Same starting budget")}${metric("Excess return", pp(m.excess), "Percentage points", tone(m.excess))}${metric("Max drawdown", pct(m.maxDD), "Peak to trough", "neg")}</div>
+ <div class="metrics">${metric("After costs", pct(m.total), actionRows ? "Including dividends" : "Price return", tone(m.total))}${metric("Buy and hold", pct(m.benchmark), "Same starting budget")}${metric("Excess return", pp(m.excess), "Percentage points", tone(m.excess))}${metric("Max drawdown", pct(m.maxDD), "Peak to trough", "neg")}</div>
  <div class="columns"><section class="card">${heading(
    "Account value",
    legend([
@@ -553,8 +554,30 @@ function lab() {
     }</section>`;
   main.innerHTML =
     html +
-    `<p>Single-asset diagnostics only. No dividends, splits, taxes or delisting reconstruction. No evidence of a deployable edge.</p></div>`;
-  const bench = Q.run(dev, { ...config, strategy: "hold" });
+    `<p>Single-asset diagnostics only. ${actionRows ? "Dividends accrue on ex-date and settle on payment. Splits apply before the open." : "Dividends and splits excluded."} Taxes and delistings excluded. No evidence of a deployable edge.</p></div>`;
+  if (actionRows) {
+    const ledger = curve.filter((v) => v.earned || v.paid || v.split[0] !== v.split[1]);
+    main.insertAdjacentHTML(
+      "beforeend",
+      '<section class="card">' +
+        heading("Corporate actions · strategy") +
+        table(
+          ["Date", "Split", "Earned", "Settled", "Outstanding", "Closing shares"],
+          ledger.map((v) => [
+            v.date,
+            v.split.join(":"),
+            usd(v.earned),
+            usd(v.paid),
+            usd(v.receivable),
+            v.shares,
+          ]),
+        ) +
+        "<p>Cash dividends earned through this window · " +
+        usd(curve.at(-1).dividends) +
+        "</p></section>",
+    );
+  }
+  const bench = Q.run(dev, { ...config, strategy: "hold" }, actionRows?.slice(0, dev.length));
   redraw = () =>
     plot(
       "equity",
@@ -569,6 +592,7 @@ function lab() {
   redraw();
   exportData = {
     engine: Q.version,
+    benchmarkCurve: bench.curve,
     dataset,
     config,
     metrics: m,
@@ -595,8 +619,9 @@ async function experiment(form) {
       throw Error(
         "History is shorter than the selected warmup. Use a longer series or shorten the windows.",
       );
-    r = Q.run(dev, cfg);
-    if (bars.length >= 160 && dev.length >= cfg.slow + 60) e = Q.evaluate(bars, cfg, { reveal: false });
+    r = Q.run(dev, cfg, actionRows?.slice(0, dev.length));
+    if (bars.length >= 160 && dev.length >= cfg.slow + 60)
+      e = Q.evaluate(bars, cfg, { reveal: false, rows: actionRows });
   } catch (err) {
     await log("experiment", { ...ctx, failed: err.message });
     await countTrials();
@@ -623,8 +648,9 @@ function machine() {
     m = Math.max(0, replay - 20),
     momentum = b.close / bars[m].close - 1;
   const lag = Science.latency(demo, eventAt, delay, 20, 10);
-  const hint =
-    replay < 20
+  const hint = actionRows
+    ? "Raw candles include corporate actions. Price-only direction can be misleading. Use the strategy lab for economic returns."
+    : replay < 20
       ? "ABSTAIN · Fewer than 20 prior sessions."
       : `The close ${momentum === 0 ? "was unchanged" : momentum > 0 ? "rose" : "fell"} ${pct(Math.abs(momentum))} over 20 sessions. A price change alone cannot justify an order.`;
   const lock = forecast !== null;
@@ -639,7 +665,7 @@ function machine() {
  <input aria-label="Replay cutoff" type="range" id="cursor" min="0" max="${lastReplay()}" value="${replay}" ${lock ? "disabled" : ""}>${source(esc(dataset.name) + " · " + esc(dataset.source) + " · " + view[0].date + " – " + b.date + " · No trading calendar inferred")}</section>
  <div class="columns equal">
  <div class="card stack"><h2>Technician at the close</h2><p>${hint}</p><p>Only the current and earlier bars feed this reading. Historical revisions may be embedded in imported files. The replay excludes pretrained models.</p></div>
- <div class="card stack"><h2>Will the next close be higher?</h2>
+ <div class="card stack"><h2>Will the next ${actionRows ? "raw " : ""}close be higher?</h2>
  ${lock ? `<p>Recorded ${pct(forecast.probability, 0)}. Advance one bar to evaluate the call.</p>` : replay >= lastReplay() ? "<p>End of development window. Move the cursor back to study another period.</p>" : `<form id="predict" class="fields">${input("Your probability · %", "chance", 50, 0, 100)}<button class="primary">Commit prediction</button></form>`}
  ${lastScore ? `<p>${lastScore.date} · ${lastScore.up ? "Higher" : "Flat or lower"} · Brier score ${num(lastScore.brier, 4)}. Lower is better. A 50% call scores 0.25.</p>` : ""}</div></div>
  <section class="card stack"><div class="split"><h2>Disclosure lag experiment</h2>${tag("Separate fictional event · LAB", "gold")}</div>
@@ -1081,7 +1107,8 @@ function stocks() {
       stock.rows.map((r, i) => [i, r[0]]),
       entry,
     )}</select></label>${input("Initial shares", "units", units, 1, 1000000)}<button class="primary">Replay holding</button></form>
-  <p>${stock === Science.apple ? "Seven selected Apple observations. The $0.82 dividend went ex on August 7 and paid August 13. Trading on a 4-for-1 basis began August 31." : "Operator import · Verify all prices and actions independently."} Buying at the ex-date close misses the dividend. Cash stays uninvested.</p></section>
+  <div class="row">${button("resetStock", "Apple")}${button("nvda", "NVIDIA")}${stock.bars ? button("sendLab", "Open in strategy lab", "primary") : ""}</div>
+  <p>${stock === Science.nvidia ? 'NVIDIA · Five selected closes. The 10-for-1 split preceded the one-cent dividend on each new share. <a target="_blank" rel="noopener" href="https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2025">Issuer announcement ↗</a> · <a target="_blank" rel="noopener" href="https://finance.yahoo.com/quote/NVDA/history/">Price history ↗</a>' : stock === Science.apple ? "Seven selected Apple observations. The $0.82 dividend went ex on August 7 and paid August 13. Trading on a 4-for-1 basis began August 31." : "Operator import · Verify all prices and actions independently."} Buying at the ex-date close misses the dividend. Cash stays uninvested.</p></section>
   <div class="metrics">${metric("Starting value", money(path[0].value), path[0].date)}${metric("Ending shares", num(last.shares, 0), "After splits")}${metric("Dividends paid", money(last.cash), "Gross cash")}${metric("Holding return", pct(last.change), "Before fees and taxes", tone(last.change))}</div>
   <section class="card">${heading("Holding value", tag(money(last.value), "glow"))}${chart("stockChart", "Value including accrued dividends at observed closes")}${source(esc(stock.source) + " · " + path[0].date + " – " + last.date + " · Equally spaced observations")}
   ${table(
@@ -1099,8 +1126,8 @@ function stocks() {
   )}</section>
   <section class="card stack"><h2>Evidence and imports</h2>
   ${stock === Science.apple ? `<div class="row"><a href="https://www.apple.com/newsroom/2020/07/apple-reports-third-quarter-results/" target="_blank" rel="noopener">Apple announcement ↗</a><a href="https://www.statmuse.com/money/ask/apple-stock-price-june-2020-to-aug-2020-unadjusted" target="_blank" rel="noopener">Unadjusted prices ↗</a><a href="https://finance.yahoo.com/quote/AAPL/history/" target="_blank" rel="noopener">Ex-date history ↗</a></div>` : ""}
-  <p>Load an authorized JSON series in memory. Each row uses date, raw close in cents, dividend cents on ex-date, payment date, split numerator and denominator. Use the example for optional columns. Adjusted data would double count actions. Keep these series separate from the price-only strategy lab.</p>
-  <div class="row">${button("exampleStock", "Download example")}${button("resetStock", "Restore Apple")}</div><form class="fields" id="stockLoad"><label>Historical JSON<input type="file" name="file" accept=".json" required></label><button>Validate and load</button></form></section></div>`;
+  <p>Load an authorized JSON series in memory. Each row uses date, raw close in cents, dividend cents on ex-date, payment date, split numerator and denominator. Use the example for optional columns. Adjusted data would double count actions. Use equities.py to include daily OHLCV for strategy testing. The selected examples contain closes only.</p>
+  <div class="row">${button("exampleStock", "Download example")}</div><form class="fields" id="stockLoad"><label>Historical JSON<input type="file" name="file" accept=".json" required></label><button>Validate and load</button></form></section></div>`;
   redraw = () =>
     plot(
       "stockChart",
@@ -1304,6 +1331,38 @@ async function action(code) {
     return;
   }
   if (a === "exampleStock") return download(Science.apple, "AAPL-actions.json");
+  if (a === "sendLab") {
+    if (forecast) throw Error("Settle the pending prediction first.");
+    Q.validate(stock.bars);
+    if (
+      stock.rows.length !== stock.bars.length ||
+      stock.rows.some(
+        (r, i) => r[0] !== stock.bars[i].date || r[1] !== Math.round(stock.bars[i].close * 100),
+      )
+    )
+      throw Error("OHLCV and action rows must agree.");
+    const raw = new TextEncoder().encode(JSON.stringify([stock.bars, stock.rows]));
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", raw)), (v) =>
+      v.toString(16).padStart(2, "0"),
+    ).join("");
+    dataset = {
+      name: stock.symbol + " · actions",
+      id: "equity-" + digest,
+      source: stock.source,
+      asOf: stock.bars.at(-1).date,
+    };
+    bars = stock.bars;
+    actionRows = stock.rows;
+    result = tests = stress = lastScore = null;
+    replay = Math.min(150, lastReplay());
+    return navigate("lab");
+  }
+  if (a === "nvda") {
+    stock = Science.nvidia;
+    entry = 0;
+    units = 1;
+    return stocks();
+  }
   if (a === "resetStock") {
     stock = Science.apple;
     entry = 0;
@@ -1360,7 +1419,10 @@ async function action(code) {
     return toast("Scenario recorded.");
   }
   if (a === "stress" || a === "reveal") {
-    const evaluation = a === "reveal" ? Q.evaluate(bars, config) : Q.robustness(bars, config);
+    const evaluation =
+      a === "reveal"
+        ? Q.evaluate(bars, config, { rows: actionRows })
+        : Q.robustness(bars, config, actionRows);
     await log("experiment", { type: a, dataset: dataset.id, config, evaluation });
     if (a === "reveal") tests = evaluation;
     else stress = evaluation;
@@ -1415,6 +1477,7 @@ async function action(code) {
     Q.validate(d.bars);
     dataset = d.meta;
     bars = d.bars;
+    actionRows = null;
     result = tests = stress = lastScore = null;
     replay = Math.min(150, lastReplay());
     return navigate("lab");
@@ -1488,7 +1551,7 @@ document.addEventListener("submit", (e) => {
         units = +p.units;
         return stocks();
       case "stockLoad": {
-        if (p.file.size > 4194304) throw Error("Limit 4 MiB");
+        if (p.file.size > 8388608) throw Error("Limit 8 MiB");
         const data = JSON.parse(await p.file.text());
         Science.equity(data);
         stock = data;
@@ -1519,7 +1582,9 @@ document.addEventListener("submit", (e) => {
           dataset: dataset.id,
           at: bars[replay].date,
           probability: Number(p.chance) / 100,
-          condition: "next close higher",
+          condition: actionRows
+            ? "next raw close higher (ignoring corporate actions)"
+            : "next close higher",
         };
         const receipt = await log("prediction", call);
         forecast = { ...call, receipt: receipt.hash };

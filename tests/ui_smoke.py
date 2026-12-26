@@ -57,6 +57,8 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#stockForm select').select_option('2')
     p.locator('#stockForm button').click()
     expect(p.locator('main')).to_contain_text('$516.16')
+    click('nvda')
+    expect(p.locator('main')).to_contain_text('$1,235.50')
     click('resetStock')
     with p.expect_download() as sample:
         click('exampleStock')
@@ -160,6 +162,18 @@ def exercise(p, url, online, screenshots=None):
     if online:
         assert len([r for r in recorded if r['kind']=='fill'])==1
         assert any(r['kind']=='deny' for r in recorded)
+    go('stocks')
+    tape=dict(symbol='TEST',source='Synthetic sample',basis='raw USD cents',bars=[],rows=[])
+    for i,v in enumerate([100,100,50,49,49,49,49,49,49,49]):
+        day=f'2020-01-{i+1:02}'
+        tape['bars'].append(dict(date=day,open=v,high=v,low=v,close=v,volume=1000000))
+        tape['rows'].append([day,v*100]+{2:[0,None,2,1],3:[100,'2020-01-06']}.get(i,[]))
+    p.locator('#stockLoad input').set_input_files({'name':'test.json','mimeType':'application/json','buffer':json.dumps(tape).encode()})
+    p.locator('#stockLoad button').click()
+    click('sendLab')
+    p.locator('#test select').select_option('hold')
+    p.locator('#test button').click()
+    expect(p.locator('main')).to_contain_text('Corporate actions · strategy')
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
         for mode in ['overview','stocks','wealth','lab','forecast','graph','replay','council','data','journal','desk']:

@@ -434,10 +434,10 @@ class Core:
         if action == "trials":
             _keys(p, "dataset")
             selected = p["dataset"]
-            _check(type(selected) is str and (selected == "LAB-42" or selected in book.datasets),
+            _check(type(selected) is str and (selected == "LAB-42" or re.fullmatch(r"equity-[0-9a-f]{64}",selected) or selected in book.datasets),
                    "Unknown experiment source.")
             ids = {selected}
-            if selected != "LAB-42":
+            if selected in book.datasets:
                 digest = book.datasets[selected]["rawSha256"]
                 ids.update(d["id"] for d in book.datasets.values() if d["rawSha256"] == digest)
             counts = dict(runs=0, failures=0, reveals=0, stresses=0)

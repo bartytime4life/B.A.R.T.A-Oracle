@@ -138,7 +138,56 @@
     return result;
   }
 
+  // The separate action rows must match the unadjusted daily tape exactly.
+  function attach(bars, rows) {
+    if (rows == null) return bars;
+    if (!Array.isArray(rows) || rows.length !== bars.length) throw Error("Action history length mismatch.");
+    const days = new Set(bars.map((b) => b.date));
+    return bars.map((b, i) => {
+      const r = rows[i];
+      if (!Array.isArray(r) || ![2, 4, 6].includes(r.length)) throw Error("Invalid action row.");
+      const [date, close, div = 0, pay = null, n = 1, d = 1] = r;
+      if (
+        date !== b.date ||
+        close !== Math.round(b.close * 100) ||
+        ![n, d, div].every(Number.isSafeInteger) ||
+        n <= 0 ||
+        d <= 0 ||
+        div < 0 ||
+        (div
+          ? n !== d ||
+            typeof pay !== "string" ||
+            pay < date ||
+            (!days.has(pay) && pay <= bars.at(-1).date) ||
+            !/^\d{4}-\d\d-\d\d$/.test(pay) ||
+            !Number.isFinite(Date.parse(pay)) ||
+            !new Date(pay).toISOString().startsWith(pay)
+          : pay !== null)
+      )
+        throw Error("Mismatched price or invalid corporate action.");
+      return { ...b, div, pay, n, d };
+    });
+  }
   function signals(bars, cfg) {
+    // Forward chain. An action changes only the current and future signal levels.
+    const levels = [],
+      openUp = [];
+    for (const [i, b] of bars.entries()) {
+      const prior = i ? bars[i - 1] : null;
+      const adjusted = prior && (b.div || b.n !== b.d || levels[i - 1] !== Math.round(prior.close * 100));
+      const factor = (b.n ?? 1) / (b.d ?? 1);
+      const level = (x) =>
+        adjusted
+          ? (levels[i - 1] * (Math.round(x * 100) * factor + b.div)) / Math.round(prior.close * 100)
+          : Math.round(x * 100);
+      levels.push(level(b.close));
+      openUp.push(
+        i > 0 &&
+          BigInt(Math.round(b.open * 100)) * BigInt(b.n ?? 1) + BigInt(b.div ?? 0) * BigInt(b.d ?? 1) >
+            BigInt(Math.round(prior.open * 100)) * BigInt(b.d ?? 1),
+      );
+      if (!Number.isFinite(levels[i]) || levels[i] <= 0) throw Error("Unrepresentable adjusted price.");
+    }
     // Position intent at close t. It first affects the open at t + 1.
     const { strategy, fast, slow } = cfg;
     const desired = [],
@@ -150,7 +199,7 @@
       active = false,
       seen = 0;
     const clip = (v) => Math.min(3, Math.max(-3, v));
-    const cents = (i) => Math.round(bars[i].close * 100);
+    const cents = (i) => levels[i];
     for (let i = 0; i < bars.length; i++) {
       const price = cents(i);
       fastSum += price - (i < fast ? 0 : cents(i - fast));
@@ -176,7 +225,7 @@
             // made two closes ago has just become scoreable at today's open.
             const old = history[i - 2];
             if (old) {
-              const error = Number(bars[i].open > bars[i - 1].open) - old.p;
+              const error = Number(openUp[i]) - old.p;
               const rate = 0.06 / Math.sqrt(1 + seen / 100);
               for (let k = 0; k < weights.length; k++) {
                 weights[k] += rate * (error * old.x[k] - 0.002 * weights[k]);
@@ -201,7 +250,7 @@
       }
       desired.push(active);
     }
-    return { desired, probability };
+    return { desired, probability, openUp };
   }
 
   // Monetary state is kept as integer cents. Use exact products and round
@@ -228,21 +277,39 @@
       reserve = initial,
       costs = 0,
       notional = 0;
-    let opening = false;
+    let opening = false,
+      due = 0,
+      distributions = 0;
+    const pending = new Map();
     for (let i = start; i < end; i++) {
       const b = bars[i];
+      const n = b.n ?? 1,
+        d = b.d ?? 1;
+      if (n !== d) {
+        shares = integer(integer(shares * n) / d);
+        if (opening) target = Math.floor(integer(target * n) / d);
+      }
+      const entitled = integer(shares * (b.div || 0));
+      if (entitled) {
+        pending.set(b.pay, integer((pending.get(b.pay) || 0) + entitled));
+        due = integer(due + entitled);
+        distributions = integer(distributions + entitled);
+      }
+      const paid = pending.get(b.date) || 0;
+      cash = integer(cash + paid);
+      due -= paid;
       if (i > 0) {
         const prior = bars[i - 1];
         const want = intent.desired[i - 1];
         const px = Math.round(b.open * 100);
         // Size entirely from the previous session. A separate ex-post fill
         // bound below rules out quantities exceeding all observed prints.
-        const cap = Math.floor(prior.volume / 100);
+        const cap = integer(Number((BigInt(prior.volume) * BigInt(n)) / (100n * BigInt(d))));
         if (want && shares === 0 && !opening) {
           const budget = Number((BigInt(cash) * allocation) / DEN);
-          cashAtEntry = cash;
+          cashAtEntry = integer(cash + due);
           reserve = cash - budget;
-          target = affordable(budget, Math.round(prior.close * 100), rate);
+          target = Math.floor(integer(affordable(budget, Math.round(prior.close * 100), rate) * n) / d);
           opening = target > 0;
         }
         // A re-entry signal cancels the unfilled remainder of an exit. We
@@ -268,7 +335,7 @@
           if (shares === target) opening = false;
           notional = integer(notional + gross);
           costs = integer(costs + charge);
-          if (shares === 0) closed.push((cash - cashAtEntry) / 100);
+          if (shares === 0) closed.push((cash + due - cashAtEntry) / 100);
           trades.push({
             date: b.date,
             signalDate: prior.date,
@@ -287,15 +354,24 @@
             start: prior.date,
             end: b.date,
             pUp: intent.probability[i - 2],
-            up: Number(b.open > prior.open),
+            up: Number(intent.openUp[i]),
           });
         }
       }
-      const equity = integer(cash + integer(shares * Math.round(b.close * 100)));
+      const equity = integer(cash + due + integer(shares * Math.round(b.close * 100)));
       peak = Math.max(peak, equity);
       curve.push({
         date: b.date,
         equity: equity / 100,
+        ...(b.n
+          ? {
+              receivable: due / 100,
+              paid: paid / 100,
+              earned: entitled / 100,
+              dividends: distributions / 100,
+              split: [n, d],
+            }
+          : {}),
         cash: cash / 100,
         shares,
         drawdown: equity / peak - 1,
@@ -378,8 +454,9 @@
     };
   }
 
-  function run(bars, options) {
+  function run(bars, options, rows = null) {
     validate(bars);
+    bars = attach(bars, rows);
     const cfg = config(options);
     const sim = simulate(bars, cfg, signals(bars, cfg), 0, bars.length);
     const hold = { ...cfg, strategy: "hold" };
@@ -448,8 +525,9 @@
     draws.sort((x, y) => x - y);
     return { ci: [draws[24], draws[974]], block, replicates: count };
   }
-  function evaluate(bars, options, { reveal = true } = {}) {
+  function evaluate(bars, options, { reveal = true, rows = null } = {}) {
     validate(bars);
+    bars = attach(bars, rows);
     const cfg = config(options);
     const cut = Math.floor(bars.length * 0.8);
     if (bars.length < 160 || cut < cfg.slow + 60) {
@@ -511,8 +589,9 @@
     return (extreme + 1) / 1000;
   }
 
-  function robustness(bars, options) {
-    const report = evaluate(bars, options, { reveal: false });
+  function robustness(bars, options, rows = null) {
+    const report = evaluate(bars, options, { reveal: false, rows });
+    bars = attach(bars, rows);
     const { options: cfg, cut } = report;
     const sample = bars.slice(0, cut);
     const { start, end, n } = report.folds[2];
@@ -543,5 +622,5 @@
     return { start, end, n, family, costs };
   }
 
-  return { version: "1.0.0", strategies, defaults, demo, validate, run, evaluate, robustness };
+  return { version: "1.1.0", strategies, defaults, demo, validate, run, evaluate, robustness };
 });
