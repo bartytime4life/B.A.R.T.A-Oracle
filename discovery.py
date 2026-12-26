@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import build_opener, Request
 
+from vintages import release
 from filings import RefuseRedirect, calendar_day, instant
 
 ROOT = Path(__file__).resolve().parent / "evidence" / "equitai"
@@ -97,6 +98,25 @@ def audit_csv(raw):
                 state="RESEARCH ONLY" if pinned else "QUARANTINE", tradeEligible=False)
 
 
+def attrition(raw):
+    """Retrospective diagnostics only. Keep the starting denominator through every gap."""
+    by_date = {}
+    for day, symbol, *_ in list(csv.reader(io.StringIO(raw.decode("ascii"))))[1:]:
+        members = by_date.setdefault(day, set())
+        require(symbol not in members, "Duplicate cohort entry")
+        members.add(symbol)
+    end = by_date[max(by_date)]
+    future, recurring, result = set(), set(), {}
+    for day in sorted(by_date, reverse=True):
+        members = by_date[day]
+        result[day] = dict(original=len(members), absentAtEnd=len(members - end),
+                           presentAtEnd=len(members & end), gapThenReturn=len(members & recurring),
+                           ranking="DENY")
+        recurring.update(future - members)
+        future.update(members)
+    return result
+
+
 @lru_cache(maxsize=1)
 def bundle():
     compressed = (ROOT / "sample_2018_2023_scores.csv.gz").read_bytes()
@@ -116,12 +136,13 @@ def bundle():
         day, symbol, _ = line.split(",", 2)
         last[symbol] = max(day, last.get(symbol, ""))
     audit["absentAtEnd"] = sum(day < audit["end"] for day in last.values())
+    audit["cohorts"] = attrition(raw)
     audit["exitChecks"] = [
         dict(symbol=x["symbol"], lastScore=last[x["symbol"]], overlap=last[x["symbol"]] >= x["flag"],
              removal=x["removal"], suspended=x["suspended"], source=x["url"]) for x in evidence["exits"]]
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
-    data = dict(audit=audit, csv=raw.decode("ascii"), reviews=evidence,
+    data = dict(vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
                 source="https://github.com/equitai/point-in-time-quant-benchmark",
                 licenseUrl="https://creativecommons.org/licenses/by/4.0/")

@@ -1,0 +1,48 @@
+# Security history and original filings
+
+Open **Data discovery → Security history**. This panel has its own end-of-day cutoff in US Eastern time. The adjacent EquitAI explorer and retrospective review use separate dates. The export contains the full evidence inventory and must never be treated as a historical feature table. For a filtered result use the command below. All operations are offline.
+
+```sh
+python vintages.py --issue 0001418091-common --as-of 2022-10-28 --shares 3
+python vintages.py --issue 0000886158-common --as-of 2023-09-28
+python vintages.py --issue 0000886158-common --as-of 2023-09-29
+python vintages.py --issue 0000320193-common --as-of 2023-11-03 --archive /mnt/DATA14TB/Oracle/us/2026-12-26 --through 2026-12-24
+```
+
+The last command uses the private raw directory from [US history](US-HISTORY.md). In the browser load the corresponding generated JSON in Equity history first. Archive output is operator-supplied and untrusted. Source hashes are receipts, not signatures. The raw-folder CLI rebuilds and checks the calendar and actions. The browser additionally checks the issue against the expected symbol. Both use exact session matches. No weekend carry or adjusted close.
+
+## Rights and limits reviewed December 26, 2026
+
+- [SEC reuse guidance](https://www.sec.gov/files/about/webmaster-faq.htm) covers EDGAR public filing content. The [inventory](../evidence/vintages.json) contains selected facts and links. SEC filings supply only three historical price points here. Prices enter this panel on publication, even if the measured session was months earlier.
+- [OpenFIGI](https://www.openfigi.com/about/benefits) allows use and distribution of identifiers. Reviewed US composites for [Apple](https://www.openfigi.com/id/BBG000B9XSK7), [Microsoft](https://www.openfigi.com/id/BBG000BPH459), [Amazon](https://www.openfigi.com/id/BBG000BVPV84), [Tesla](https://www.openfigi.com/id/BBG000N9MNX3) and [original Bed Bath & Beyond](https://www.openfigi.com/id/BBG000CSZKG4). A US composite groups US venues. CIK identifies the filing entity. Oracle's twelve local keys refer only to these reviewed common issues. Never infer a successor mapping from ticker or CIK. TWTR and SIVB external FIGIs remain unresolved. The mapping is retrospective.
+- The optional public EODHD examples are for [private personal research](https://eodhd.com/help/personal-use). No daily feed or provider files are redistributed. A validated local sample covered 3,013 sessions each for AAPL, MSFT, AMZN and TSLA, January 2, 2015 through December 24, 2026. This current-vintage survivor sample cannot support universe selection. The four daily histories do not cover the two exits.
+
+## Reproduction and rejection rules
+
+Obtain the eight original inline XBRL documents using the exact primary URLs in the inventory. Save the unchanged bytes as the accession with hyphens plus `.htm` in a separate folder. Respect [SEC fair access](https://www.sec.gov/about/developer-resources). Run `python vintages.py --verify-originals /path/to/folder`. Verification compares hashes before parsing, matches consolidated instant contexts by CIK and period, applies USD scales and compares the extracted totals. Only the eight reviewed filings are supported. Preserve any revision separately for fresh review.
+
+Eight original 10-K and 10-Q documents yielded eight asset totals and seven liability totals. Amazon's missing standard liability tag remains unavailable. Each was checked against [Company Facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) for the same accession, period, filing date, USD unit, concept and value. This is a second representation of the same filing. The cutoff uses the later of acceptance day and filing day. These observations are too sparse for a continuous fundamentals backtest.
+
+[Twitter's proxy](https://www.sec.gov/Archives/edgar/data/1418091/000119312522202163/d283119ddefm14a.htm) supplies two NYSE closes. Its [NYSE notice](https://www.sec.gov/Archives/edgar/data/876661/000087666122000890/ruleprovisionnotice.htm) supports $54.20 gross per eligible common share effective October 27, available October 28, 2022. A personal payment date and net withholding are unknown.
+
+[Bed Bath & Beyond's prospectus](https://www.sec.gov/Archives/edgar/data/886158/000119312523084693/d468823d424b5.htm) supplies a March 27, 2023 Nasdaq last sale. The [September 29 cancellation](https://www.sec.gov/Archives/edgar/data/886158/000119312523247428/d579010d8k.htm) supports zero common equity recovery. The earlier suspension and removal do not establish zero. Other results remain unknown. No settlement posting, automatic EquitAI join, ranking, trading or new brokerage access.
+
+## Expanded exit review
+
+Seven gross outcomes are now pinned. Use Security history to inspect the individual issues or expand All reviewed exits. Dates below are the corporate event and the SEC filing date. Neither establishes the exchange removal date, last tradable session or payment in an account.
+
+| Original common shares | Effective | Filed | Gross USD per eligible share |
+|---|---|---|---:|
+| [Tiffany](https://www.sec.gov/Archives/edgar/data/98246/000119312521004213/d301758d8k.htm) | 2021-01-07 | 2021-01-07 | 131.50 |
+| [J.C. Penney](https://www.sec.gov/Archives/edgar/data/1166126/000119312521023867/d123081d8k.htm) | 2021-01-30 | 2021-02-01 | 0 |
+| [Chesapeake pre-emergence](https://www.sec.gov/Archives/edgar/data/895126/000089512621000033/chk-20210209.htm) | 2021-02-09 | 2021-02-09 | 0 |
+| [Cerner](https://www.sec.gov/Archives/edgar/data/804753/000119312522169841/d223229d8k.htm) | 2022-06-08 | 2022-06-08 | 95.00 |
+| [Activision Blizzard](https://www.sec.gov/Archives/edgar/data/718877/000110465923108985/tm2328253d1_8k.htm) | 2023-10-13 | 2023-10-13 | 95.00 |
+
+Run `python vintages.py --issue 0001166126-common-legacy --as-of 2021-01-30` and compare February 1. The event is unavailable until the filing date. These legacy keys identify the original issue only. No external FIGI has been assigned in this registry for the five additions. A later listing with the same ticker or CIK must be reviewed separately.
+
+The browser blocks single-stock imports claiming an exit without independently reviewed terms and session boundaries. Only the documented Twitter example currently has both. Known legacy symbols without resolved sessions and selected aliases are blocked even if the import omits the exit. This limited list cannot detect every unreported exit. Imported prices remain operator supplied.
+
+## Retrospective cohort audit
+
+For each of the 72 EquitAI snapshots, keep all starting ticker strings. Partition them by presence at the final snapshot. Separately count any absence followed by reappearance. Reappearance may reflect ticker reuse. These diagnostic counts must never be used to choose securities. January 2018 has 912 names including 226 absent in December 2023. Membership, recovery and price coverage remain incomplete. Ranking stays denied. No new full price paths are supplied.
