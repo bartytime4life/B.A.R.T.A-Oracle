@@ -1,0 +1,127 @@
+{
+  "checked": "2026-12-26",
+  "filings": [
+    {
+      "symbol": "AAPL",
+      "form": "10-K",
+      "period": "2023-09-30",
+      "filed": "2023-11-03",
+      "accepted": "2023-11-02 18:08:27",
+      "cik": "320193",
+      "id": "0000320193-23-000106",
+      "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.htm"
+    },
+    {
+      "symbol": "MSFT",
+      "form": "10-Q",
+      "period": "2023-09-30",
+      "filed": "2023-10-24",
+      "accepted": "2023-10-24 16:07:40",
+      "cik": "789019",
+      "id": "0000950170-23-054855",
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000095017023054855/0000950170-23-054855-index.htm"
+    },
+    {
+      "symbol": "AMZN",
+      "form": "10-Q",
+      "period": "2023-09-30",
+      "filed": "2023-10-27",
+      "accepted": "2023-10-26 18:36:51",
+      "cik": "1018724",
+      "id": "0001018724-23-000018",
+      "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872423000018/0001018724-23-000018-index.html"
+    },
+    {
+      "symbol": "TSLA",
+      "form": "10-Q",
+      "period": "2023-09-30",
+      "filed": "2023-10-23",
+      "accepted": "2023-10-20 18:41:03",
+      "cik": "1318605",
+      "id": "0001628280-23-034847",
+      "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828023034847/0001628280-23-034847-index.htm"
+    },
+    {
+      "symbol": "SIVB",
+      "form": "10-K",
+      "period": "2022-12-31",
+      "filed": "2023-02-24",
+      "accepted": "2023-02-24 16:43:08",
+      "cik": "719739",
+      "id": "0000719739-23-000021",
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000071973923000021/0000719739-23-000021-index.htm"
+    },
+    {
+      "symbol": "TWTR",
+      "form": "10-Q",
+      "period": "2022-06-30",
+      "filed": "2022-07-26",
+      "accepted": "2022-07-26 16:32:11",
+      "cik": "1418091",
+      "id": "0001418091-22-000147",
+      "url": "https://www.sec.gov/Archives/edgar/data/1418091/000141809122000147/0001418091-22-000147-index.htm"
+    },
+    {
+      "symbol": "BBBY",
+      "form": "10-K",
+      "period": "2020-02-29",
+      "filed": "2020-04-29",
+      "accepted": "2020-04-29 17:01:34",
+      "cik": "886158",
+      "id": "0000886158-20-000008",
+      "url": "https://www.sec.gov/Archives/edgar/data/886158/000088615820000008/0000886158-20-000008-index-headers.html"
+    },
+    {
+      "symbol": "BBBY",
+      "form": "10-Q",
+      "period": "2020-05-30",
+      "filed": "2020-07-08",
+      "accepted": "2020-07-08 16:57:48",
+      "cik": "886158",
+      "id": "0000886158-20-000018",
+      "url": "https://www.sec.gov/Archives/edgar/data/886158/000088615820000018/0000886158-20-000018-index.htm"
+    }
+  ],
+  "exits": [
+    {
+      "symbol": "FRC",
+      "flag": "2023-05-01",
+      "suspended": "2023-05-02",
+      "removal": null,
+      "note": "FDIC receivership May 1. NYSE announced immediate suspension May 2. No confirmed removal date here.",
+      "url": "https://ir.theice.com/press/news-details/2023/NYSE-to-Suspend-Trading-Immediately-in-First-Republic-Bank-FRC-and-Commence-Delisting-Proceedings/default.aspx"
+    },
+    {
+      "symbol": "SBNY",
+      "flag": "2023-03-12",
+      "suspended": "2023-03-28",
+      "removal": null,
+      "note": "Bank closed March 12. Nasdaq announced delisting proceedings April 28. Effective removal unresolved.",
+      "url": "https://ir.nasdaq.com/news-releases/news-release-details/delisting-securities-pingtan-marine-enterprise-ltd-srax-inc-svb"
+    },
+    {
+      "symbol": "SIVB",
+      "flag": "2023-03-28",
+      "suspended": "2023-03-28",
+      "removal": "2023-05-12",
+      "note": "Formal suspension date. Earlier trading halts require separate evidence.",
+      "url": "https://www.sec.gov/Archives/edgar/data/719739/000135445723000327/sivbdelistreason.txt"
+    },
+    {
+      "symbol": "TWTR",
+      "flag": "2022-10-28",
+      "suspended": "2022-10-28",
+      "removal": "2022-11-08",
+      "note": "NYSE notice specifies a cash merger. Settlement is separate.",
+      "url": "https://www.sec.gov/Archives/edgar/data/876661/000087666122000890/ruleprovisionnotice.htm"
+    },
+    {
+      "symbol": "BBBY",
+      "flag": "2023-05-03",
+      "suspended": "2023-05-03",
+      "removal": "2023-07-20",
+      "note": "Original issuer only. The score history ends long before formal suspension.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1354457/000135445723000478/bbbydelistreason.txt"
+    }
+  ]
+}

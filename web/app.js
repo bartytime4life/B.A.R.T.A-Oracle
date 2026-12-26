@@ -11,6 +11,7 @@ const paths = {
   lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
   replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
   wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
+  discovery: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
   council: "M7 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8ZM2 20q0-5 5-5t5 5M15 5q6 1 2 7M16 15q5 1 5 5",
   graph: "M6 13a3 3 0 1 0 0 .1M20 5a3 3 0 1 0 0 .1M21 19a3 3 0 1 0 0 .1M6 11l8-5M6 14l9 4M17 8l1 8",
   desk: "M3 7h18v13H3zM8 6V4h8v2M3 12q9 4 18 0M12 13v3",
@@ -40,6 +41,7 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   wealth: "Wealth simulator",
+  discovery: "Data discovery",
   council: "Research council",
   graph: "Exposure map",
   forecast: "Forecast audit",
@@ -202,7 +204,7 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 6, 9].includes(i)
+        ([0, 6, 10].includes(i)
           ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 6 ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
@@ -467,6 +469,144 @@ const barinfo = (b = bars) =>
 const pp = (x) => (Number.isFinite(x) ? sign(x) + num(x * 100) + " pp" : "—");
 
 let fx = { code: "USD", period: "Full sample", bps: 5, rule: 1 };
+
+let scoreIndex,
+  scoreSymbol = "FRC",
+  scoreDay = "2023-05-01",
+  discoveryReceipt = "";
+async function readDiscovery(file) {
+  if (!file || file.size > 131072) throw Error("Choose a discovery JSON file under 128 KiB.");
+  const { schema, checked, report: r } = JSON.parse(await file.text());
+  if (schema !== "oracle-discovery-1" || !r || !["file", "search"].includes(r.kind))
+    throw Error("Unknown discovery receipt.");
+  const cell = (v) => esc(String(v ?? "—").slice(0, 150));
+  let content;
+  if (r.kind === "search") {
+    if (!Array.isArray(r.results) || r.results.length > 40) throw Error("Invalid search report.");
+    content =
+      `<p>${cell(r.query)} · ${["HF", "GH"].map((k) => k + " " + (r.sources?.[k]?.error ? "unavailable" : cell(r.sources?.[k]?.count))).join(" · ")}</p>` +
+      table(
+        ["Catalog", "Source", "Declaration", "Scope", "Modified", "Review"],
+        r.results.map((x) => [x.provider, x.name, x.license, x.scope, x.modified, x.state].map(cell)),
+      );
+  } else {
+    content =
+      table(
+        ["Rows", "IDs", "Dates", "Duplicates", "Missing cells", "Late filings"],
+        [[r.rows, r.identifiers, r.dates, r.duplicates, r.missing, r.filingsAfterDate].map(cell)],
+      ) + `<p>${cell(r.license)} · ${cell(r.blockers)}</p>`;
+  }
+  discoveryReceipt = `<p>Unverified local report · ${cell(checked)} · No promotion</p>` + content;
+  discovery();
+}
+function discovery() {
+  const { audit: a, csv, attribution, source: url, licenseUrl, reviews } = globalThis.EquitAI;
+  if (!scoreIndex) {
+    scoreIndex = new Map();
+    for (const row of csv.trim().split(/\r?\n/).slice(1)) {
+      const fields = row.split(","),
+        key = fields[1];
+      if (!scoreIndex.has(key)) scoreIndex.set(key, []);
+      scoreIndex.get(key).push(fields);
+    }
+    for (const rows of scoreIndex.values()) rows.sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  const history = scoreIndex.get(scoreSymbol).filter((x) => x[0] <= scoreDay),
+    last = history.at(-1),
+    exact = last?.[0] === scoreDay;
+  const link = (url, label) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+  const exits = reviews.exits.map((x) => {
+    const rows = scoreIndex.get(x.symbol),
+      end = rows.at(-1)[0];
+    return [
+      link(x.url, x.symbol),
+      end,
+      x.flag,
+      x.suspended,
+      x.removal || "Unresolved",
+      end >= x.flag ? tag("Review overlap", "gold") : "Ends earlier",
+      esc(x.note),
+    ];
+  });
+  const days = Array.from({ length: a.dates }, (_, i) =>
+    new Date(Date.UTC(2018, i, 1)).toISOString().slice(0, 10),
+  );
+  const gap =
+    history.length > 1 && days.indexOf(last[0]) - days.indexOf(history[0][0]) + 1 !== history.length;
+  main.innerHTML =
+    title(
+      "Financial Data Discovery Engine",
+      "EquitAI · US fundamental scores · January 2018 – December 2023",
+      tag("Research only", "gold"),
+    ) +
+    `<div class="stack"><section class="card">${heading("Monthly score explorer", tag("CC BY 4.0"))}
+ <p>${a.rows.toLocaleString("en-US")} observations · ${a.identifiers.toLocaleString("en-US")} ticker strings · ${a.dates} months. No prices or returns.</p>
+ <form id="scoreForm" class="fields"><label>Ticker<select name="symbol">${choose(
+   [...scoreIndex.keys()].sort().map((k) => [k, k]),
+   scoreSymbol,
+ )}</select></label>
+ <label>Snapshot<select name="day">${choose(
+   days.map((k) => [k, k]),
+   scoreDay,
+ )}</select></label><button>Inspect scores</button></form>
+ ${heading(scoreSymbol + " · " + scoreDay, exact ? tag("Composite " + last[7] + " / 100") : tag("No observation", "gold"))}
+ ${exact ? table(["Valuation", "Growth", "Quality", "Strength", "Income", "Continuous"], [last.slice(2, 7).concat(last[8])]) : "<p>Missing scores are never carried forward.</p>"}
+ ${reviews.exits.some((x) => x.symbol === scoreSymbol && scoreDay >= x.flag) ? "<p>Exit review required. Do not assume this security could be traded.</p>" : ""}
+ ${
+   history.length > 1 && !gap
+     ? chart("scorePath", "Four-pillar composite")
+     : history.length
+       ? table(
+           ["Observed", "Composite"],
+           history.map((x) => [x[0], x[7]]),
+         )
+       : ""
+ }
+ ${source(`${link(url, attribution)} · ${link(licenseUrl, "Terms")} · Original scores through ${scoreDay}. Oracle adds audit annotations. Income is excluded from the composite.`)}
+ </section><section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
+ <p>${a.blockers.map(esc).join(" · ")}. The publisher uses restated figures. Source filings cannot be tied to individual scores.</p>
+ <p>Retrospective review · ${reviews.checked} · Eight SEC records. Timing compares calendar dates only. It cannot establish intraday availability.</p>
+ ${table(
+   ["Ticker", "SEC filing", "Period end", "Accepted (ET)", "Filed", "Relative to " + scoreDay],
+   reviews.filings.map((f) => [
+     f.symbol,
+     link(f.url, f.form + " · " + f.id),
+     f.period,
+     f.accepted,
+     f.filed,
+     f.filed > scoreDay ? "Filed later" : f.filed === scoreDay ? "Same day" : "Filed earlier",
+   ]),
+ )}
+ ${heading("Exit checks · full sample")}<p>Last score, regulatory events and exchange removal can fall months or years apart. No recovery proceeds inferred.</p>
+ ${table(["Notice", "Last score", "Review from", "Suspension", "Removal per notice", "Check", "Context"], exits)}
+ </section><section class="card">${heading("Discover sources")}
+ <p>Run <code>python discovery.py --search equitai --out leads.json</code> to query Hugging Face and GitHub, or use <code>--inspect sample.csv</code> instead of <code>--search equitai</code> for an offline audit. A code license does not establish data rights.</p>
+ <form id="receiptForm" class="fields"><label>Local JSON receipt<input name="file" type="file" accept=".json" required></label><button>Review receipt</button></form>${discoveryReceipt}
+ </section></div>`;
+  redraw = () =>
+    plot(
+      "scorePath",
+      history.map((r) => r[0]),
+      [{ data: history.map((r) => +r[7]), label: "Composite" }],
+      (v) => num(v, 1),
+      240,
+      { points: true },
+    );
+  redraw();
+  exportData = {
+    attribution,
+    url,
+    licenseUrl,
+    audit: a,
+    reviews,
+    scoreSymbol,
+    scoreDay,
+    columns: csv.split("\n", 1)[0],
+    history,
+  };
+}
+
 function regimes() {
   const R = globalThis.Regimes,
     P = globalThis.EcbHistory;
@@ -1417,6 +1557,7 @@ async function navigate(key, top = true) {
     overview,
     stocks,
     lab,
+    discovery,
     regimes,
     replay: machine,
     wealth: planner,
@@ -1719,6 +1860,13 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "scoreForm":
+        if (!scoreIndex.has(p.symbol)) throw Error("Unknown symbol");
+        scoreSymbol = p.symbol;
+        scoreDay = p.day;
+        return discovery();
+      case "receiptForm":
+        return readDiscovery(p.file);
       case "stockForm":
         Science.equity(stock, +p.entry, +p.units);
         entry = +p.entry;

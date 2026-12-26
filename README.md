@@ -2,6 +2,7 @@
 
 A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
 See [continuous U.S. stock imports and delisting controls](docs/US-HISTORY.md) for the optional private archive.
+See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, source search and filing and delisting checks.
 
 
 ## Start here

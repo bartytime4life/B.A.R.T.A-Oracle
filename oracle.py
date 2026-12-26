@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
+from discovery import bundle
 from fx_history import read as read_ecb
 from core import Core
 
@@ -115,6 +116,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._local():
             return
+        if self.path == "/equitai.js":
+            return self._send(200, TYPES[".js"], self.server.scores)
         filename = STATIC.get(self.path)
         if not filename:
             self._error(404, "Resource unavailable.")
@@ -184,6 +187,7 @@ class OracleServer(ThreadingHTTPServer):
     def __init__(self, home: Path, port: int = 0):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
+        self.scores = bundle()
         read_ecb()
         super().__init__((HOST, port), Handler)
         try:
