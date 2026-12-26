@@ -452,6 +452,7 @@
       quant.validate(s.bars);
       if (
         s.symbol !== names[i] ||
+        s.issue !== ["0000320193-common","0000789019-common","0001018724-common","0001318605-common"][i] ||
         s.rows[0][0] !== "2015-01-02" ||
         s.rows.at(-1)[0] !== data.through ||
         s.bars.length !== s.rows.length ||
@@ -467,7 +468,23 @@
     }
   }
 
+  // Only Twitter has separately reviewed session boundaries in this release.
+  function reviewImport(data, registry) {
+    if (["SIVB", "SBNY", "FRC", "BBBYQ", "JCPNQ", "CHKAQ"].includes(data.symbol))
+      throw Error("Unresolved exit or alternate symbol. Identity review required.");
+    const names = registry.outcomes.filter(x => registry.issues[x.issue].symbol === data.symbol);
+    const known = registry.outcomes.find(x => x.issue === data.issue);
+    if (!known && !names.length && data.exit === undefined) return;
+    if (!known || known.issue !== twitter.id || data.symbol !== twitter.symbol ||
+        !data.exit || data.rows?.[0]?.[0] < twitter.start ||
+        Object.entries(twitter).some(([k, v]) => k !== "start" && data.exit[k] !== v) ||
+        data.exit.recovery !== known.cents || data.exit.source !== known.source)
+      throw Error("Exit or reused ticker needs verified identity, session boundaries and proceeds.");
+  }
+
+
   const api = {
+    reviewImport,
     twitter,
     claim,
     auditDead,

@@ -271,3 +271,15 @@ test("Terminal cash consideration replaces the shares and does not become cash",
   const loss = life.equity({ ...tape, exit: { ...life.twitter, recovery: 0 } }).at(-1);
   a.equal(loss.change, -1);
 });
+
+test("Reject silent survivor imports, reused symbols and invented terminal payments", () => {
+  const registry = require("../evidence/vintages.json");
+  const check = data => life.reviewImport(data, registry);
+  check({symbol:"TWTR",issue:life.twitter.id,exit:life.twitter,rows:[["2022-10-27",1200]]});
+  check({symbol:"AAPL"});
+  for (const symbol of ["SIVB","SBNY","FRC","BBBYQ","JCP","CHK","ATVI","TWTR","CERN","TIF"])
+    a.throws(() => check({symbol,issue:"another"}));
+  for (const patch of [{recovery:0},{known:"2022-01-01"},{source:"unverified"}])
+    a.throws(() => check({symbol:"TWTR",issue:life.twitter.id,exit:{...life.twitter,...patch}}));
+  a.throws(() => check({symbol:"OTHER",issue:life.twitter.id}));
+});
