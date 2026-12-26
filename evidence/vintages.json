@@ -215,6 +215,80 @@
       "kind": "Nasdaq last sale",
       "filed": "2023-03-30",
       "source": "https://www.sec.gov/Archives/edgar/data/886158/000119312523084693/d468823d424b5.htm"
+    },
+    {
+      "issue": "0000719739-common",
+      "date": "2023-03-09",
+      "cents": 10604,
+      "kind": "Close reported by Citi",
+      "filed": "2023-03-13",
+      "source": "https://www.sec.gov/Archives/edgar/data/831001/000095010323003978/dp190479_424b2-us2320603.htm"
+    },
+    {
+      "issue": "0001166126-common-legacy",
+      "date": "2020-03-02",
+      "cents": 69,
+      "kind": "Closing basis \u00b7 Form 4 footnote 2",
+      "filed": "2020-03-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1166126/000156761920005605/doc1.xml"
+    },
+    {
+      "issue": "0000895126-common-legacy",
+      "date": "2019-02-01",
+      "cents": 284,
+      "kind": "Derived pre-split \u00b7 $568 \u00f7 200",
+      "filed": "2021-02-02",
+      "source": "https://www.sec.gov/Archives/edgar/data/895126/000089512621000022/chk-20210202.htm",
+      "reportedCents": 56800,
+      "splitFactor": 200
+    },
+    {
+      "issue": "0000804753-common-legacy",
+      "date": "2021-12-16",
+      "cents": 7949,
+      "kind": "Nasdaq close",
+      "filed": "2022-01-19",
+      "source": "https://www.sec.gov/Archives/edgar/data/1341439/000119312522012503/d255477dex99a1a.htm"
+    },
+    {
+      "issue": "0000804753-common-legacy",
+      "date": "2021-12-17",
+      "cents": 8977,
+      "kind": "Nasdaq close",
+      "filed": "2022-01-19",
+      "source": "https://www.sec.gov/Archives/edgar/data/1341439/000119312522012503/d255477dex99a1a.htm"
+    },
+    {
+      "issue": "0000804753-common-legacy",
+      "date": "2022-01-18",
+      "cents": 9203,
+      "kind": "Nasdaq close",
+      "filed": "2022-01-19",
+      "source": "https://www.sec.gov/Archives/edgar/data/1341439/000119312522012503/d255477dex99a1a.htm"
+    },
+    {
+      "issue": "0000718877-common-legacy",
+      "date": "2022-12-30",
+      "cents": 7655,
+      "kind": "Nasdaq close \u00b7 PDF p. 102",
+      "filed": "2023-05-01",
+      "source": "https://www.sec.gov/Archives/edgar/data/718877/000130817923000834/latvi2023_def14a.pdf"
+    },
+    {
+      "issue": "0000098246-common-legacy",
+      "date": "2019-10-25",
+      "cents": 9855,
+      "kind": "NYSE close",
+      "filed": "2020-11-27",
+      "source": "https://www.sec.gov/Archives/edgar/data/98246/000119312520304075/d49490ddefm14a.htm"
+    },
+    {
+      "issue": "0000098246-common-legacy",
+      "date": "2020-11-25",
+      "cents": 13158,
+      "kind": "NYSE close",
+      "filed": "2020-11-27",
+      "source": "https://www.sec.gov/Archives/edgar/data/98246/000119312520304075/d49490ddefm14a.htm"
     }
   ],
   "outcomes": [
@@ -273,6 +347,58 @@
       "cents": 0,
       "kind": "Original common shares cancelled without distribution",
       "source": "https://www.sec.gov/Archives/edgar/data/895126/000089512621000033/chk-20210209.htm"
+    },
+    {
+      "issue": "0000719739-common",
+      "effective": "2024-11-07",
+      "filed": "2024-11-08",
+      "cents": 0,
+      "kind": "Common equity cancelled without distribution",
+      "source": "https://www.sec.gov/Archives/edgar/data/719739/000119312524254186/d904756d8k.htm"
+    }
+  ],
+  "documents": [
+    {
+      "file": "src-SIVB",
+      "source": "https://www.sec.gov/Archives/edgar/data/831001/000095010323003978/dp190479_424b2-us2320603.htm",
+      "bytes": 110481,
+      "sha256": "816d9594cf39793b5d70d3f23e3867d335f183fd2628797fce40a0ca516c6685"
+    },
+    {
+      "file": "src-CERN",
+      "source": "https://www.sec.gov/Archives/edgar/data/1341439/000119312522012503/d255477dex99a1a.htm",
+      "bytes": 487320,
+      "sha256": "9d3d1b3d0b8c014b57519b7f0eceb73fbb64e838bfe58c0c4ddaae9b741ece47"
+    },
+    {
+      "file": "src-CHK",
+      "source": "https://www.sec.gov/Archives/edgar/data/895126/000089512621000022/chk-20210202.htm",
+      "bytes": 5698259,
+      "sha256": "5b14d1a726e010fdbc00ed34bb67e6062ec88854f8bf4d43cfb0b7021b9e2e85"
+    },
+    {
+      "file": "src-JCP",
+      "source": "https://www.sec.gov/Archives/edgar/data/1166126/000156761920005605/doc1.xml",
+      "bytes": 3567,
+      "sha256": "80051c15bf2a16fd56e2f2c1bf2eb406a7d6df8c7e45682bb712c37cda407a6a"
+    },
+    {
+      "file": "src-ATVI",
+      "source": "https://www.sec.gov/Archives/edgar/data/718877/000130817923000834/latvi2023_def14a.pdf",
+      "bytes": 5013041,
+      "sha256": "0716f09b423335457561a6532d0a5fafc4a0e1e46fb26f98330e6c8f93c76c7f"
+    },
+    {
+      "file": "src-TIF",
+      "source": "https://www.sec.gov/Archives/edgar/data/98246/000119312520304075/d49490ddefm14a.htm",
+      "bytes": 1889103,
+      "sha256": "3298cdc770f37314b416161d6be2fb17b56c777596a5facdcd8dc90886a4f12f"
+    },
+    {
+      "file": "src-SVBexit",
+      "source": "https://www.sec.gov/Archives/edgar/data/719739/000119312524254186/d904756d8k.htm",
+      "bytes": 54598,
+      "sha256": "cf34af96988d99609e94264aaaeb44c898e561d1c17f58c5b4e3bb1545f27020"
     }
   ]
 }

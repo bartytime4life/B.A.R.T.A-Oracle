@@ -25,7 +25,7 @@ class VintageTests(unittest.TestCase):
         self.assertIsNone(snapshot("2023-07-20", key)["grossCents"])
         self.assertIsNone(snapshot("2023-09-28", key)["grossCents"])
         self.assertEqual(0, snapshot("2023-09-29", key, 999)["grossCents"])
-        self.assertIsNone(snapshot("2026-12-26", "0000719739-common")["grossCents"])
+        self.assertIsNone(snapshot("2024-11-07", "0000719739-common")["grossCents"])
 
     def test_no_price_backfill_or_cash(self):
         key = "0001418091-common"
@@ -63,7 +63,7 @@ class VintageTests(unittest.TestCase):
     def test_exit_boundaries(self):
         from datetime import date, timedelta
         data = release()
-        self.assertEqual(7, len(data["outcomes"]))
+        self.assertEqual(8, len(data["outcomes"]))
         for row in data["outcomes"]:
             key = row["issue"]
             day = max(row["filed"], row["effective"])
@@ -72,7 +72,7 @@ class VintageTests(unittest.TestCase):
             report = snapshot(day, key, 2)
             self.assertEqual(0, report["cashCreditedCents"])
             symbol = data["issues"][key]["symbol"]
-            expected = dict(ATVI=9500, CERN=9500, TIF=13150, JCP=0, CHK=0, BBBY=0, TWTR=5420)
+            expected = dict(SIVB=0, ATVI=9500, CERN=9500, TIF=13150, JCP=0, CHK=0, BBBY=0, TWTR=5420)
             self.assertEqual(2 * expected[symbol], report["grossCents"])
             self.assertTrue(row["source"].startswith("https://www.sec.gov/Archives/"))
         with self.assertRaises(KeyError):
@@ -85,3 +85,37 @@ class VintageTests(unittest.TestCase):
                          presentAtEnd=1, gapThenReturn=1, ranking="DENY"))
         with self.assertRaises(ValueError):
             attrition(raw+b"01,A,1\n")
+
+    def test_observation_cutoffs(self):
+        from datetime import date, timedelta
+        data = release()
+        self.assertEqual(12, len(data["prices"]))
+        self.assertEqual({p["issue"] for p in data["prices"]}, {x["issue"] for x in data["outcomes"]})
+        for p in data["prices"]:
+            previous = (date.fromisoformat(p["filed"]) - timedelta(days=1)).isoformat()
+            self.assertNotIn(p, snapshot(previous, p["issue"])["reportedPrices"])
+            self.assertIn(p, snapshot(p["filed"], p["issue"])["reportedPrices"])
+        svb = snapshot("2024-11-08", "0000719739-common")
+        self.assertEqual((10604, 0), (svb["reportedPrices"][0]["cents"], svb["grossCents"]))
+
+    def test_invalid_observations(self):
+        from vintages import check_events
+        for bad in (dict(cents=0), dict(cents=True), dict(issue="CHK"),
+                    dict(filed="2019-01-01"), dict(date="2022-11-02", filed="2022-11-03")):
+            d = release()
+            d["prices"][0].update(bad)
+            with self.assertRaises(ValueError):
+                check_events(d)
+        d = release()
+        d["prices"].append(d["prices"][0])
+        with self.assertRaises(ValueError):
+            check_events(d)
+
+    def test_reverse_split(self):
+        from vintages import check_events
+        d = release()
+        chk = next(p for p in d["prices"] if "splitFactor" in p)
+        self.assertEqual(284, chk["cents"])
+        chk["cents"] = 56800
+        with self.assertRaises(ValueError):
+            check_events(d)
