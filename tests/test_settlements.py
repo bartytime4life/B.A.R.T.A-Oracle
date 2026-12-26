@@ -30,7 +30,7 @@ class SettlementEvidence(unittest.TestCase):
                     prices += 1
                     otc += bool(memo)
                     earlier += ref < "2024-12-26"
-        self.assertEqual((prices, otc, missing, earlier), (2100, 502, 199, 1685))
+        self.assertEqual((prices, otc, missing, earlier), (2172, 574, 199, 1709))
 
     def sample(self, price="1.02", id_="test", day="20260121"):
         stream = BytesIO()
@@ -58,3 +58,47 @@ class SettlementEvidence(unittest.TestCase):
                              (6, "2024-12-26", "2025-01-03"))
             self.assertEqual(full["first"], "2025-01-02")
             self.assertNotEqual(full["sha256"], bridge["sha256"])
+
+    def test_runs_cannot_cross_missing_or_suppressed_sessions(self):
+        longest = {}
+        for symbol, group in s.dashboard().items():
+            if not group["memo"]:
+                continue
+            cov = group["coverage"]
+            self.assertEqual(sum(x["count"] for x in cov["spans"]), cov["expected"])
+            lengths = []
+            for span in cov["spans"]:
+                if span["kind"] != "priced":
+                    continue
+                i = span["offset"]
+                rows = group["rows"][i:i+span["count"]]
+                self.assertTrue(all(r[2] is not None for r in rows))
+                self.assertEqual([r[0] for r in rows],
+                                 [d for d in s.DAYS if span["first"] <= d <= span["last"]])
+                lengths.append(len(rows))
+            longest[symbol] = max(lengths)
+        self.assertEqual(longest, dict(FRCB=67, BBBYQ=85, IRBTQ=11, SAVEQ=33, NKLAQ=13, CLVSQ=14))
+
+    def test_bad_reference_sequence(self):
+        rows = s.dashboard()["IRBTQ"]["rows"]
+        for case in (rows[::-1], rows + rows, [[rows[1][0], *rows[0][1:]]]):
+            with self.assertRaises(ValueError):
+                s.coverage("IRBTQ", case)
+
+    def test_price_definition_review(self):
+        for v, label in [("1", "equal"), ("1.005", "withinHalfCent"),
+                         ("0.994", "withinCent"), ("1.01", "withinCent"), ("1.011", "overOneCent")]:
+            self.assertEqual(s.classify(v, 100), label)
+        cases = s.comparison()
+        self.assertEqual([sum(r[k] for r in cases.values()) for k in
+                          ["overlap","equal","withinHalfCent","withinCent","overOneCent"]],
+                         [278,49,67,86,76])
+        data = s.dashboard()
+        for symbol, item in cases.items():
+            self.assertEqual(len(item["exceptions"]), item["overOneCent"])
+            dates = {(d, b, p) for d,b,c,_,p in data[symbol]["rows"] if c is not None}
+            self.assertTrue(all(tuple(e) in dates for e in item["exceptions"]))
+
+    def test_spirit_old_common_only(self):
+        rows = s.dashboard()["SAVEQ"]["rows"]
+        self.assertEqual((rows[0][0], rows[-1][0], len(rows)), ("2024-11-19", "2025-03-11", 72))

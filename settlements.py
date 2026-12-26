@@ -21,6 +21,7 @@ FILE = Path(__file__).resolve().parent / "evidence" / "settlements.json"
 # Reviewed issue fingerprint, inclusive reference session window, OTC memo if applicable.
 # Exclude suspension gaps, new BBBY, pre-split NKLA and post-cancellation balances.
 ISSUES = {
+    "SAVEQ": ("60efa88d01bea7136eac0b8f", "2024-11-19", "2025-03-11", 55567),
     "IRBT": ("b3d139ba258e8ee625344844", "2022-09-01", "2025-12-19", None),
     "IRBTQ": ("b3d139ba258e8ee625344844", "2025-12-22", "2026-01-22", 57986),
     "NKLA": ("d4e4f5abac2f05592f5560e3", "2024-06-24", "2025-02-25", None),
@@ -120,13 +121,53 @@ def release():
     return json.loads(raw)
 
 
+def coverage(symbol, rows):
+    """Partition the entire review interval. A missing row always ends a run."""
+    _, first, last, memo = ISSUES[symbol]
+    if not memo:
+        raise ValueError("OTC coverage only")
+    days = [d for d in DAYS if first <= d <= last and d < DAYS[-1]]
+    index = {}
+    for i, (ref, day, cents, _, _) in enumerate(rows):
+        if ref not in days or PREV[day] != ref or ref in index or (i and rows[i-1][0] >= ref):
+            raise ValueError("Invalid reference sequence")
+        if cents is not None and (type(cents) is not int or cents <= 1):
+            raise ValueError("Unusable price")
+        index[ref] = i
+    spans = []
+    for d in days:
+        j = index.get(d)
+        kind = "absent" if j is None else "withheld" if rows[j][2] is None else "priced"
+        if not spans or spans[-1]["kind"] != kind:
+            spans.append(dict(kind=kind, first=d, offset=j, count=0))
+        spans[-1]["last"] = d
+        spans[-1]["count"] += 1
+    return dict(expected=len(days), spans=spans)
+
+
 def dashboard():
-    return {s: dict(memo=ISSUES[s][3], rows=[[PREV[d], d, c, n, p] for d,c,n,p in rows])
-            for s,rows in release()["series"].items()}
+    result = {}
+    for symbol, records in release()["series"].items():
+        memo = ISSUES[symbol][3]
+        rows = [[PREV[d], d, c, n, p] for d,c,n,p in records]
+        result[symbol] = dict(memo=memo, rows=rows)
+        if memo:
+            result[symbol]["coverage"] = coverage(symbol, rows)
+    return result
+
+
+def classify(last_minute, sec_cents):
+    """Inclusive rounding envelope. Compatibility does not identify an auction print."""
+    diff = abs(Decimal(last_minute) * 100 - sec_cents)
+    if diff == 0:
+        return "equal"
+    if diff <= Decimal("0.5"):
+        return "withinHalfCent"
+    return "withinCent" if diff <= 1 else "overOneCent"
 
 
 def reconcile(folder):
-    """Compare pinned regular-session closes against SEC reference candidates in cents."""
+    """Summary and exception dates only. No replication of vendor prices."""
     data = dashboard()
     result = {}
     for case in terminal.catalog():
@@ -136,14 +177,29 @@ def reconcile(folder):
         if sha256(raw).hexdigest() != case["sha256"]:
             raise ValueError("Unreviewed private input")
         rows = [json.loads(line, parse_float=Decimal) for line in raw.splitlines()]
-        closes = {r["timestamp"][:10]: r["close"] * 100 for r in rows}
-        differences = [abs(closes[day] - cents) for day, _, cents, _, _ in data[symbol]["rows"]
-                       if day in closes and cents is not None]
-        result[symbol] = dict(overlap=len(differences), overOneCent=sum(d > 1 for d in differences))
+        closes = {r["timestamp"][:10]: r["close"] for r in rows}
+        counts = dict(equal=0, withinHalfCent=0, withinCent=0, overOneCent=0)
+        exceptions = []
+        for day, settlement, cents, _, part in data[symbol]["rows"]:
+            if day not in closes or cents is None:
+                continue
+            kind = classify(closes[day], cents)
+            counts[kind] += 1
+            if kind == "overOneCent":
+                exceptions.append([day, settlement, part])
+        result[symbol] = dict(overlap=sum(counts.values()), **counts, exceptions=exceptions)
     return result
 
 
-PIN = "f1ddfa9096d1c81d4ee3e3b5c0b2479d9966cb079732b6b550bad216c4c2dfd7"
+def comparison():
+    raw = FILE.with_name("comparison.json").read_bytes()
+    if sha256(raw).hexdigest() != "ab504d1b9bb3e563f17a0863749decfc5a59eccea671069e800f0a9fefaa8cc6":
+        raise ValueError("Changed comparison evidence")
+    return json.loads(raw)
+
+
+
+PIN = "a67d04a0542dd5e52e31caa487a139ee19b921e28e90a7f8c9e848379f4c7fe2"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
@@ -158,5 +214,8 @@ if __name__ == "__main__":
     if compile_sample(args.folder, args.download, expected["archives"]) != expected:
         raise ValueError("Cannot reproduce published evidence")
     if args.compare:
-        print(json.dumps(reconcile(args.compare), sort_keys=True))
+        report = reconcile(args.compare)
+        if report != comparison():
+            raise ValueError("Comparison mismatch")
+        print(json.dumps(report, sort_keys=True))
     print(len(PARTS), "archives verified", sum(map(len, expected["series"].values())), "balances")
