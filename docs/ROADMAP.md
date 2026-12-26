@@ -2,6 +2,10 @@
 
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
+## December 26 update
+
+Verified locally • [ECB history and regime comparison](REGIMES.md). Experimental • FX reference-rate strategies. Blocked • hosted CI billing, continuous licensed equity universe. Future work • currency interest differentials and new prospective observations. Live trading remains disabled.
+
 The next authorized use is hands-on research and accounting rehearsal. Access to current feeds, real account information or execution would require separate evidence and owner decisions. No automatic research promotion exists.
 
 ## Discovery record

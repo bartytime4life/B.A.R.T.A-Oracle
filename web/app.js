@@ -7,6 +7,7 @@ const $ = (q) => document.querySelector(q),
   demo = Q.demo();
 const paths = {
   overview: "M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z",
+  regimes: "M2 19h20M3 15l5-6 5 4 8-10M4 4v15",
   lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
   replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
   wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
@@ -36,6 +37,7 @@ const pages = {
   overview: "Overview",
   stocks: "Equity history",
   lab: "Strategy lab",
+  regimes: "Market regimes",
   replay: "Market replay",
   wealth: "Wealth simulator",
   council: "Research council",
@@ -200,8 +202,8 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 5, 8].includes(i)
-          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 5 ? "Intelligence" : "Controls"}</div>`
+        ([0, 6, 9].includes(i)
+          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 6 ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
     .join("");
@@ -463,6 +465,121 @@ const strategies = {
 const barinfo = (b = bars) =>
   `${esc(dataset.name)} · ${esc(dataset.source)} · ${b[0].date} – ${b.at(-1).date}`;
 const pp = (x) => (Number.isFinite(x) ? sign(x) + num(x * 100) + " pp" : "—");
+
+let fx = { code: "USD", period: "Full sample", bps: 5, rule: 1 };
+function regimes() {
+  const R = globalThis.Regimes,
+    P = globalThis.EcbHistory;
+  const data = R.observations(P, fx.code, fx.period),
+    results = R.compare(data, fx.bps);
+  const active = results[fx.rule],
+    hold = results[0],
+    dates = [data[0].entry, ...data.map((r) => r.date)];
+  const stress = [0, 5, 20].map((cost) => ({
+    cost,
+    rows: cost === fx.bps ? results : R.compare(data, cost),
+  }));
+  const select = (label, name, list, val) =>
+    `<label>${label}<select name="${name}">${choose(list, val)}</select></label>`;
+  const rate = (v) => (v === null ? "—" : num(v * 10000, 3));
+  const span = dates[0] + " – " + dates.at(-1);
+  main.innerHTML =
+    title(
+      "Market regimes",
+      "Historical FX · EUR measured in " + fx.code + " · Research only",
+      tag("No live execution", "gold"),
+    ) +
+    `<div class="stack"><section class="card">
+ <form id="regimeForm" class="fields">
+ ${select(
+   "Quote currency",
+   "code",
+   P.codes.map((c) => [c, "EUR / " + c]),
+   fx.code,
+ )}
+ ${select(
+   "Scoring window",
+   "period",
+   [
+     ["Full sample", "Full sample"],
+     ["Early", "Through 2007"],
+     ["Middle", "2008 – 2019"],
+     ["Recent", "2020 onward"],
+   ],
+   fx.period,
+ )}
+ ${select("Rule", "rule", R.rules.map((v, i) => [i, v]).slice(1, 4), fx.rule)}
+ ${select(
+   "Cost per conversion",
+   "bps",
+   [0, 5, 20].map((b) => [b, b + " bp"]),
+   fx.bps,
+ )}
+ <button class="primary">Compare</button></form></section>
+ <div class="metrics">${metric("Annualized return", pct(active.cagr), active.rule, tone(active.cagr))}${metric("Passive EUR", pct(hold.cagr), "Same conversion cost")}${metric("Worst drawdown", pct(active.dd), "Daily observations", "neg")}${metric("Euro exposure", pct(active.exposure), num(active.sides, 0) + " conversions")}</div>
+ <section class="card stack">${heading("Growth of 100 " + fx.code, tag(num(data.length, 0) + " intervals"))}
+ ${legend([
+   [active.rule, "accent"],
+   ["Hold EUR", "violet"],
+ ])}
+ ${chart("fxPath", "Simulated FX growth")}
+ ${source("Source: ECB statistics · " + span + " · Oracle simulation · captured " + esc(P.captured.slice(0, 10)) + ' · <a target="_blank" rel="noopener" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">Reference rates ↗</a>')}
+ <p>Reference rates are informational. These hypothetical conversions omit interest on both currencies, taxes and actual execution. All windows have been inspected.</p></section>
+ <section class="card stack">${heading("Rule comparison")}
+ ${table(
+   ["Rule", "Net change", "Annualized", "Drawdown", "Conversions", "95% excess log interval"],
+   results.map((r) => [
+     r.rule,
+     pct(r.total),
+     pct(r.cagr),
+     pct(r.dd),
+     r.sides,
+     r === hold ? "Baseline" : r.hac.map((v) => pct(v)).join(" to "),
+   ]),
+ )}
+ <p>Annualized log return difference versus holding EUR. Approximate 95% intervals allow for 21 lags of serial dependence and exclude any correction for trying multiple rules. Treat comparisons as exploratory.</p></section>
+ <section class="card stack">${heading("When did the rules work?")}
+ ${table(
+   ["Regime", "Intervals", ...R.rules.slice(0, 4)],
+   R.states.map((s) => [
+     s,
+     hold.groups[s].n,
+     ...results.slice(0, 4).map((r) => rate(r.groups[s].perSession)),
+   ]),
+ )}
+ <p>Geometric basis points per interval in each state, including costs. Stress takes priority at 12% annualized volatility over 20 changes. Otherwise the prior 63-session return above +3% is rising, below −3% falling, and the rest range.</p></section>
+ <section class="card stack">${heading("Cost sensitivity · annualized")}
+ ${table(
+   ["Per conversion", ...R.rules.slice(0, 4)],
+   stress.map(({ cost, rows }) => [cost + " bp", ...rows.slice(0, 4).map((r) => pct(r.cagr))]),
+ )}
+ <p>Trend holds EUR above its 200-observation average. Momentum holds after a 63-session gain. Reversal holds after a 20-session loss. Otherwise each stays in quote currency. Rules and regime labels use observations through one publication before simulated conversion. Each window starts in cash and closes out at the end.</p>
+ <details><summary>Data receipt</summary><p>${num(P.rows.length, 0)} ECB observations per currency · ${P.rows[0][0]} – ${P.rows.at(-1)[0]} · ${esc(P.captured)}</p><p style="overflow-wrap:anywhere">Panel SHA-256 · ${esc(P.sha256)}</p></details></section></div>`;
+  redraw = () =>
+    plot(
+      "fxPath",
+      dates,
+      [
+        { data: active.curve.map((x) => 100 * x), label: active.rule },
+        { data: hold.curve.map((x) => 100 * x), label: "Hold EUR", c: "violet" },
+      ],
+      (v) => num(v),
+      260,
+    );
+  redraw();
+  exportData = {
+    source: "ECB statistics",
+    url: P.url,
+    sha256: P.sha256,
+    captured: P.captured,
+    settings: fx,
+    dates,
+    states: data.map((d) => d.state),
+    results,
+    costs: stress.map(({ cost, rows }) => ({ cost, annualized: rows.map((r) => r.cagr) })),
+  };
+}
+
 function lab() {
   const { strategy, fast, slow, bps, initial, exposure } = config,
     cut = Math.floor(0.8 * bars.length);
@@ -1251,6 +1368,7 @@ async function navigate(key, top = true) {
     overview,
     stocks,
     lab,
+    regimes,
     replay: machine,
     wealth: planner,
     graph: map,
@@ -1550,6 +1668,9 @@ document.addEventListener("submit", (e) => {
         entry = +p.entry;
         units = +p.units;
         return stocks();
+      case "regimeForm":
+        fx = { code: p.code, period: p.period, rule: Number(p.rule), bps: Number(p.bps) };
+        return regimes();
       case "stockLoad": {
         if (p.file.size > 8388608) throw Error("Limit 8 MiB");
         const data = JSON.parse(await p.file.text());
