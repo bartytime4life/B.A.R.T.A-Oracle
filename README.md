@@ -72,3 +72,7 @@ Data discovery includes four 2025 exits and 527 checked daily observations. See 
 ### Earlier and OTC prices
 
 Open Data discovery → Earlier prices & OTC evidence. [Review the 82 source archives and reproduce the comparison](docs/SECURITY-HISTORY.md#earlier-and-otc-observations--december-26-2026). Sparse observations are excluded from backtests.
+
+### Inspect OTC continuity
+
+Data discovery → Earlier prices & OTC evidence lets you select a symbol, chart one uninterrupted period and inspect missing dates. [Coverage and listed price conventions](docs/SECURITY-HISTORY.md#otc-coverage-and-closing-conventions--december-26-2026) document the six OTC issues and the 278 matched reference dates.

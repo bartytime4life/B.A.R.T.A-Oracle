@@ -140,3 +140,28 @@ Cross-source audit using decimal prices, threshold strictly greater than one cen
 - [Signature, FDIC fund 10540](https://www.fdic.gov/system/files/2024-08/10540-6-30-2024-balance-sheet.pdf), Jun 30, 2024 unaudited deficit USD 555,075,532.
 - Neither dated deficit proves the final amount paid per share. Require shareholder-specific distribution or final receivership evidence. [FDIC claims](https://closedbanks.fdic.gov/dividends/) remain separate.
 - [Clovis effective filing](https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm) confirms cancellation and no immediate distribution. The trustee could issue contingent rights for April 18, 2023 holders if residual value exceeded USD 250,000 after all claims were paid. Issuance, final proceeds and dates remain unverified. No recovery posted.
+
+## OTC coverage and closing conventions · December 26, 2026
+
+This update supersedes the sample counts above. The same 82 government archives reproduce 2,371 balances and 2,172 retained prices. Of these, 574 are OTC observations, 1,709 precede Dec 26, 2024 and some meet both conditions. Coverage is measured on the project's US exchange calendar as a proxy, within each bounded review period. Last possible reference date is Jan 29, 2026 because the last settlement in scope is Jan 30. A run ends at every absent or withheld price. No forward fills, OTC trade confirmations, volume estimates, executable quotes, interpolations or new strategy permissions.
+
+| Issue | Priced / expected | Longest run | Reference dates |
+|---|---:|---:|---|
+| BBBYQ | 102 / 103 | 85 | May 30 – Sep 28, 2023 |
+| FRCB | 232 / 688 | 67 | May 3 – Aug 8, 2023 |
+| SAVEQ | 72 / 75 | 33 | Jan 23 – Mar 11, 2025 |
+| CLVSQ | 40 / 135 | 14 | Dec 21, 2022 – Jan 11, 2023 |
+| NKLAQ | 109 / 201 | 13 | Jul 15 – 31, 2025 |
+| IRBTQ | 19 / 21 | 11 | Dec 22, 2025 – Jan 7, 2026 |
+
+[OCC 55567](https://infomemo.theocc.com/infomemos?number=55567) and [Spirit's filing](https://www.sec.gov/Archives/edgar/data/1498710/000149871025000030/save-20250331.htm) establish the transition to SAVEQ and cancellation of former common. [Plan terms](https://www.sec.gov/Archives/edgar/data/1498710/000095010324016405/dp220813_8k.htm) specify no distribution on that interest. The window excludes March 12 emergence and later balances. Dec 12 and Jan 22 lack a price observation and Jan 8 is excluded due to the settlement calendar exception. No successor join. The three unresolved cases above retain unknown terminal values.
+
+### Listed comparison
+
+[Market History](https://getmarkethistory.com/docs/auction-close) defines the bar close as the end of the last regular minute. It reports the listing market auction separately. [SEC](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) describes a prior close and cautions about disagreement. No assumption that SEC used the auction. The separate auction service required authorization, so no additional charges or key enrollment. Run the --compare command above to reproduce evidence/comparison.json. The audit stores aggregate counts and dates only. Absolute delta in cents uses exact decimals.
+
+- 49 equal, 67 nonzero through 0.5 cents, 86 over 0.5 through 1 cent, 76 over 1 cent.
+- Differences within half a cent are compatible with rounding. Compatibility cannot identify the originating print.
+- Only compare matching price definitions for performance. Retain each source separately. An independent same-session official closing print with license and issue evidence is required before identifying a definitive discrepancy cause.
+
+[Stock Analysis](https://stockanalysis.com/terms-of-use/) excludes automated collection. Publicly visible quotes were not imported to fill gaps. The prior SEC fact and private Market History boundaries apply. No source is approved as a complete life-of-security OTC feed.

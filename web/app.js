@@ -580,6 +580,63 @@ function issueEvidence(link) {
  </section>`;
 }
 
+let selectedRun = 0;
+function runsFor(group) {
+  return group.coverage.spans.filter((x) => x.kind === "priced").sort((a, b) => b.count - a.count);
+}
+function otcPanel(group, link) {
+  if (!group.memo) return "";
+  const { expected, spans } = group.coverage;
+  const runs = runsFor(group);
+  const count = runs.reduce((n, x) => n + x.count, 0);
+  const run = runs[selectedRun];
+  const spirit =
+    settlementIssue === "SAVEQ"
+      ? `<p>Spirit Airlines · ${link("https://www.sec.gov/Archives/edgar/data/1498710/000095010324016405/dp220813_8k.htm", "Plan terms")} provide no distribution to old common. ${link("https://www.sec.gov/Archives/edgar/data/1498710/000149871025000030/save-20250331.htm", "March 12, 2025 emergence")} cancelled that equity. Successor shares are excluded.</p>`
+      : "";
+  return `${heading("OTC reference sessions", tag(count + " of " + expected + " priced"))}
+${spirit}
+<p>${spans[0].first} to ${spans.at(-1).last} · ${expected - count} gaps or withheld sessions. Runs use a US exchange calendar proxy. They cannot establish trades or execution prices.</p>
+<form class="fields" id="runForm"><label>Uninterrupted observations<select name="run">${choose(
+    runs.map((x, i) => [String(i), x.first + " – " + x.last + " · " + x.count + " sessions"]),
+    String(selectedRun),
+  )}</select></label><button>View period</button></form>
+${chart("otcChart", "OTC prior close references in USD")}
+${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC settlement files") + " · " + settlementIssue + " · " + run.first + " to " + run.last + " · inferred dates · USD · reviewed Dec 26, 2026")}
+<details id="holes"><summary>Review gaps in the selected issue</summary>${table(
+    ["From", "Through", "Sessions", "Reason"],
+    spans
+      .filter((x) => x.kind !== "priced")
+      .map((x) => [
+        x.first,
+        x.last,
+        x.count,
+        x.kind === "withheld" ? "Withheld price" : "No eligible record",
+      ]),
+  )}</details>`;
+}
+function auditPanel(link) {
+  const cases = Object.entries(globalThis.EquitAI.comparison);
+  return `<details id="auditCloses"><summary>Listed price comparison · 76 differences above one cent</summary>
+<p>${link("https://getmarkethistory.com/docs/auction-close", "Market History daily bars")} end at the last regular minute. ${link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC records")} reference the prior close. Neither establishes a matching auction print here. No automatic replacements.</p>
+${table(
+  ["Listed issue", "Matched", "Exact", "Up to ½¢", "Over ½¢ to 1¢", "Over 1¢"],
+  cases.map(([s, x]) => [s, x.overlap, x.equal, x.withinHalfCent, x.withinCent, x.overOneCent]),
+)}
+<p>Nonzero differences up to half a cent are compatible with cent rounding. Each larger discrepancy requires a separately verified benchmark.</p>
+${table(
+  ["Issue", "Reference date", "Settlement", "SEC file · over 1¢"],
+  cases.flatMap(([s, x]) =>
+    x.exceptions.map(([d, b, p]) => [
+      s,
+      d,
+      b,
+      link("https://www.sec.gov/files/data/fails-deliver-data/cnsfails" + p + ".zip", p),
+    ]),
+  ),
+)}</details>`;
+}
+
 let settlementIssue = "IRBTQ";
 function settlementPanel(link) {
   const data = globalThis.EquitAI.settlements;
@@ -602,7 +659,8 @@ ${heading("Earlier prices & OTC evidence", tag("Retrospective only", "gold"))}
   )}</select></label><button>Inspect records</button></form>
 ${heading(settlementIssue + " · " + priced.length + " prices", tag(rows.length - priced.length + " withheld"))}
 <p>${memo ? link("https://infomemo.theocc.com/infomemos?number=" + memo, "OTC symbol notice") + " · " : ""}${rows[0][0]} to ${rows.at(-1)[0]} · Prices may differ from other sources. Missing or penny-level quotes are withheld. Delayed publication prevents same-day use.</p>
-<details><summary>Inspect settlement dates and source files · newest first</summary>
+${otcPanel(data[settlementIssue], link)}
+<details id="settlementRows"><summary>Inspect settlement dates and source files · newest first</summary>
 ${table(
   ["Reference session*", "Settlement", "Prior close · USD", "Fail balance", "SEC ZIP"],
   rows
@@ -618,7 +676,7 @@ ${table(
 )}
 </details>
 ${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC methodology") + " · * inferred date · Sep 2022 – Jan 2026 archives · reviewed Dec 26, 2026")}
-<p>Of 278 matched listed observations, 76 differed from Market History by more than $0.01. These sources are kept separate.</p>
+${auditPanel(link)}
 <p>Recovery review · ${link("https://closedbanks.fdic.gov/dividends/", "First Republic and Signature Bank")} have no verified final common payout in this review. ${link("https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm", "Clovis")} reported no distribution at cancellation. Its trustee could issue contingent rights to April 18, 2023 holders if over $250,000 remained after full payment of creditors and claims. Issuance and ultimate recovery remain unverified.</p></section>`;
 }
 
@@ -654,7 +712,7 @@ ${table(
 ${source(link("https://getmarkethistory.com/docs/terms", "Market History · terms") + " · consolidated regular sessions · reviewed Dec 26, 2026 · aliases may reflect later renames")}
 <p>For private charts run <code>python terminal.py --download ../private-exits</code> once from the repository while the free window covers 2025. For Dec 26–31, 2024 use <code>python terminal.py --earlier --download ../private-bridge</code> while available. The bridge includes two overlapping January sessions. Keep the originals. This view does not upload or save prices.</p>
 <form class="fields" id="tapeForm"><label>Original Market History file<input name="file" type="file" accept=".jsonl" required></label><button>Verify and chart</button></form>
-${privateTape ? heading(privateTape.name + " · USD", tag("Verified file")) + chart("tapeChart", "Daily close in dollars") + source("Market History · " + privateTape.first + " to " + privateTape.last + " · " + privateTape.count + " sessions") + `<form id="forgetTape"><button>Clear private chart</button></form>` : ""}
+${privateTape ? heading(privateTape.name + " · USD", tag("Verified file")) + chart("tapeChart", "Last regular minute in dollars") + source("Market History · last regular minute · " + privateTape.first + " to " + privateTape.last + " · " + privateTape.count + " sessions") + `<form id="forgetTape"><button>Clear private chart</button></form>` : ""}
 </section>`;
 }
 
@@ -780,6 +838,19 @@ function discovery() {
  </section></div>`;
   const w = globalThis.EquitAI.windows.find((x) => x.issue === dailyIssue);
   redraw = () => {
+    const group = globalThis.EquitAI.settlements[settlementIssue];
+    if (group.memo) {
+      const run = runsFor(group)[selectedRun];
+      const rows = group.rows.slice(run.offset, run.offset + run.count);
+      plot(
+        "otcChart",
+        rows.map((r) => r[0]),
+        [{ data: rows.map((r) => r[2] / 100), label: "SEC prior close" }],
+        (v) => "$" + num(v, 2),
+        240,
+        { points: true },
+      );
+    }
     if (privateTape)
       plot(
         "tapeChart",
@@ -2074,10 +2145,20 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "runForm": {
+        const group = globalThis.EquitAI.settlements[settlementIssue];
+        if (!group.memo || !/^\d+$/.test(p.run) || !runsFor(group)[Number(p.run)])
+          throw Error("Invalid period");
+        selectedRun = Number(p.run);
+        discovery();
+        $("#otcChart").scrollIntoView({ block: "center" });
+        return;
+      }
       case "settleForm":
         if (!Object.hasOwn(globalThis.EquitAI.settlements, p.issue))
           throw Error("Unknown settlement series");
         settlementIssue = p.issue;
+        selectedRun = 0;
         discovery();
         $("#settlementPanel").scrollIntoView();
         return;
