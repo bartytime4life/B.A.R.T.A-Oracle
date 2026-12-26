@@ -52,6 +52,17 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#question input').press('Enter')
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
+    go('stocks')
+    expect(p.locator('main')).to_contain_text('$516.98')
+    p.locator('#stockForm select').select_option('2')
+    p.locator('#stockForm button').click()
+    expect(p.locator('main')).to_contain_text('$516.16')
+    click('resetStock')
+    with p.expect_download() as sample:
+        click('exampleStock')
+    p.locator('#stockLoad input').set_input_files({'name':'example.json','mimeType':'application/json','buffer':sample.value.path().read_bytes()})
+    p.locator('#stockLoad button').click()
+    expect(p.locator('main')).to_contain_text('Operator import')
     go('lab')
     p.locator('#test button').click()
     expect(p.locator('#equity')).to_be_visible()
@@ -151,7 +162,7 @@ def exercise(p, url, online, screenshots=None):
         assert any(r['kind']=='deny' for r in recorded)
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','wealth','lab','forecast','graph','replay','council','data','journal','desk']:
+        for mode in ['overview','stocks','wealth','lab','forecast','graph','replay','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()

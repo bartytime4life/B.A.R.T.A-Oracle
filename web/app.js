@@ -30,9 +30,11 @@ const paths = {
 };
 const ico = (k) =>
   `<svg viewBox="0 0 24 24" class="sym" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
+paths.stocks = paths.wealth;
 paths.forecast = paths.pulse;
 const pages = {
   overview: "Overview",
+  stocks: "Equity history",
   lab: "Strategy lab",
   replay: "Market replay",
   wealth: "Wealth simulator",
@@ -197,8 +199,8 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 4, 7].includes(i)
-          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 4 ? "Intelligence" : "Controls"}</div>`
+        ([0, 5, 8].includes(i)
+          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 5 ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
     .join("");
@@ -1061,6 +1063,55 @@ function orderPreview(p) {
  <p>Thesis · ${esc(p.thesis)}<br>Exit · ${esc(p.exit)}</p><p>Paper rules passed at ${p.asOf}. Valid for 60 seconds. No market liquidity or execution quality is implied.</p><div class="split">${button("close", "Cancel")}${button("confirm", "Confirm paper fill", "primary")}</div></div>`,
   );
 }
+
+let stock = Science.apple,
+  entry = 0,
+  units = 1;
+function stocks() {
+  const path = Science.equity(stock, entry, units),
+    last = path.at(-1),
+    money = (v) => usd(v / 100);
+  main.innerHTML =
+    title(
+      "Equity history",
+      "Historical closes · No broker connection",
+      tag(stock.symbol + " · USD", "glow"),
+    ) +
+    `<div class="gridy"><section class="card stack"><form id="stockForm" class="fields"><label>Buy at close<select name="entry">${choose(
+      stock.rows.map((r, i) => [i, r[0]]),
+      entry,
+    )}</select></label>${input("Initial shares", "units", units, 1, 1000000)}<button class="primary">Replay holding</button></form>
+  <p>${stock === Science.apple ? "Seven selected Apple observations. The $0.82 dividend went ex on August 7 and paid August 13. Trading on a 4-for-1 basis began August 31." : "Operator import · Verify all prices and actions independently."} Buying at the ex-date close misses the dividend. Cash stays uninvested.</p></section>
+  <div class="metrics">${metric("Starting value", money(path[0].value), path[0].date)}${metric("Ending shares", num(last.shares, 0), "After splits")}${metric("Dividends paid", money(last.cash), "Gross cash")}${metric("Holding return", pct(last.change), "Before fees and taxes", tone(last.change))}</div>
+  <section class="card">${heading("Holding value", tag(money(last.value), "glow"))}${chart("stockChart", "Value including accrued dividends at observed closes")}${source(esc(stock.source) + " · " + path[0].date + " – " + last.date + " · Equally spaced observations")}
+  ${table(
+    ["Date", "Raw close", "Event", "Shares", "Due", "Paid today", "Cash", "Total"],
+    path.map((x) => [
+      x.date,
+      money(x.close),
+      x.event,
+      x.shares,
+      money(x.due),
+      money(x.paid),
+      money(x.cash),
+      money(x.value),
+    ]),
+  )}</section>
+  <section class="card stack"><h2>Evidence and imports</h2>
+  ${stock === Science.apple ? `<div class="row"><a href="https://www.apple.com/newsroom/2020/07/apple-reports-third-quarter-results/" target="_blank" rel="noopener">Apple announcement ↗</a><a href="https://www.statmuse.com/money/ask/apple-stock-price-june-2020-to-aug-2020-unadjusted" target="_blank" rel="noopener">Unadjusted prices ↗</a><a href="https://finance.yahoo.com/quote/AAPL/history/" target="_blank" rel="noopener">Ex-date history ↗</a></div>` : ""}
+  <p>Load an authorized JSON series in memory. Each row uses date, raw close in cents, dividend cents on ex-date, payment date, split numerator and denominator. Use the example for optional columns. Adjusted data would double count actions. Keep these series separate from the price-only strategy lab.</p>
+  <div class="row">${button("exampleStock", "Download example")}${button("resetStock", "Restore Apple")}</div><form class="fields" id="stockLoad"><label>Historical JSON<input type="file" name="file" accept=".json" required></label><button>Validate and load</button></form></section></div>`;
+  redraw = () =>
+    plot(
+      "stockChart",
+      path.map((x) => x.date),
+      [{ label: "Value", data: path.map((v) => v.value / 100), f: usd }],
+      (x) => usd(x, 0),
+    );
+  redraw();
+  exportData = { stock, entry, units, path };
+}
+
 function trace() {
   const dataRows = [
     [
@@ -1171,6 +1222,7 @@ async function navigate(key, top = true) {
   }
   ({
     overview,
+    stocks,
     lab,
     replay: machine,
     wealth: planner,
@@ -1250,6 +1302,13 @@ async function action(code) {
     overview();
     if (a === "heat" || a === "tenor") window.scrollTo(0, 0);
     return;
+  }
+  if (a === "exampleStock") return download(Science.apple, "AAPL-actions.json");
+  if (a === "resetStock") {
+    stock = Science.apple;
+    entry = 0;
+    units = 1;
+    return stocks();
   }
   if (a === "edge") {
     edge = Number(v);
@@ -1423,6 +1482,20 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "stockForm":
+        Science.equity(stock, +p.entry, +p.units);
+        entry = +p.entry;
+        units = +p.units;
+        return stocks();
+      case "stockLoad": {
+        if (p.file.size > 4194304) throw Error("Limit 4 MiB");
+        const data = JSON.parse(await p.file.text());
+        Science.equity(data);
+        stock = data;
+        entry = 0;
+        units = 1;
+        return stocks();
+      }
       case "test":
         return experiment(form);
       case "plan": {

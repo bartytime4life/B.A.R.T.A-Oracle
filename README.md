@@ -1,6 +1,6 @@
-# B.A.R.T.A Oracle · 0.1.0
+# B.A.R.T.A Oracle · Equity research preview
 
-A local investment research workbench. **Research only.** The included market series contains historical U.S. Treasury yields. LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
+A local investment research workbench. **Research only.** Historical data covers Treasury yields and a selected Apple corporate-action window. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
 
 ## Start here
 
@@ -16,6 +16,7 @@ The companion single-file HTML works offline in a modern browser, including the 
 | Open | What to try | What to look for |
 |---|---|---|
 | Overview | Select a historical date or a heatmap cell. Move over the plot or use arrow keys. | All yield comparisons stop at the chosen observation. One basis point is 0.01 percentage point. No available date means no estimate. |
+| Equity history | Buy at the August 6 close and compare with August 7. | Only the earlier holder accrues the dividend. Both holdings split four ways. |
 | Forecast audit | Open the score table and inspect individual predictions. | On both the 246-date snapshot and the 58-date subset, conditioning on the last yield direction scored worse than a simple frequency baseline. No capital is involved. |
 | Strategy lab | Leave defaults in place, run, test robustness, then score the final fifth. | LAB trend wins the development comparison but trails hold by 2.12 percentage points in the last fifth. Viewing that result contaminates reuse. The journal preserves failed engine runs and reveals. |
 | Market replay | Predict the next close, step one bar and change the disclosure lag. | A forecast is graded by squared error. The timing experiment compares an unavailable entry with the first open following publication. Both use fictional events. |
@@ -58,4 +59,4 @@ python3 tests/ui_smoke.py
 
 Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. The included GitHub Actions definition is a proposed CI matrix, with no publishing step.
 
-The distribution also includes a local Git bundle beside the source folder. For a repository with history, run `git clone -b develop/oracle-research Oracle.bundle Oracle-repo` from the directory containing the bundle. The checked-out source runs without Git. No remote repository, release or public site was created. Inter is bundled locally under its [SIL Open Font License](web/fonts/OFL.txt).
+The private GitHub source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds a separate historical replay, two Python checks and three JavaScript checks.
