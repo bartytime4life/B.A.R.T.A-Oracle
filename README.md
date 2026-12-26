@@ -68,3 +68,7 @@ The private GitHub source tree runs without a Git bundle. Inter is bundled under
 ### Final listed sessions
 
 Data discovery includes four 2025 exits and 527 checked daily observations. See [private archive setup and coverage limits](docs/SECURITY-HISTORY.md#final-listed-sessions--reviewed-december-26-2026) to reproduce the analysis and view local charts. Only summary statistics ship with the preview. Live trading remains disabled.
+
+### Earlier and OTC prices
+
+Open Data discovery → Earlier prices & OTC evidence. [Review the 82 source archives and reproduce the comparison](docs/SECURITY-HISTORY.md#earlier-and-otc-observations--december-26-2026). Sparse observations are excluded from backtests.

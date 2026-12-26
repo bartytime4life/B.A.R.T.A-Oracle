@@ -470,7 +470,7 @@
 
   // Only Twitter has separately reviewed session boundaries in this release.
   function reviewImport(data, registry) {
-    if (["IRBT", "IRBTQ", "NKLA", "NKLAQ", "X", "HES", "WCG", "WL", "CSC", "CLVS", "CLVSQ", "SIVB", "SBNY", "FRC", "BBBYQ", "JCPNQ", "CHKAQ"].includes(data.symbol))
+    if (["FRCB", "SIVBQ", "IRBT", "IRBTQ", "NKLA", "NKLAQ", "X", "HES", "WCG", "WL", "CSC", "CLVS", "CLVSQ", "SIVB", "SBNY", "FRC", "BBBYQ", "JCPNQ", "CHKAQ"].includes(data.symbol))
       throw Error("Unresolved exit or alternate symbol. Identity review required.");
     const names = registry.outcomes.filter(x => registry.issues[x.issue].symbol === data.symbol);
     const known = registry.outcomes.find(x => x.issue === data.issue);

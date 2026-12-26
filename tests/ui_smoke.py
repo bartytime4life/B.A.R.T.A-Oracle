@@ -204,6 +204,12 @@ def exercise(p, url, online, screenshots=None):
         expect(p.locator('#equity')).to_be_visible()
     go('discovery')
     expect(p.locator('#terminalPanel')).to_contain_text('527 observations')
+    expect(p.locator('#settlementPanel')).to_contain_text('IRBTQ · 19 prices')
+    p.select_option('#settleForm select','FRCB')
+    p.click('#settleForm button')
+    expect(p.locator('#settlementPanel')).to_contain_text('FRCB · 232 prices')
+    p.locator('#settlementPanel summary').click()
+    expect(p.locator('#settlementPanel tbody tr')).to_have_count(404)
     if os.getenv('ORACLE_TERMINAL'):
         p.locator('#tapeForm input').set_input_files(os.environ['ORACLE_TERMINAL'])
         p.click('#tapeForm button')

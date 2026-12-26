@@ -41,9 +41,10 @@ def calendar(case):
     return [d for d in sessions(case["suspension"]) if "2025-01-01" <= d < case["suspension"]]
 
 
-def summarize(symbol, raw):
+def summarize(symbol, raw, earlier=False):
     case = CASES[symbol]
-    days = calendar(case)
+    days = (["2024-12-26", "2024-12-27", "2024-12-30", "2024-12-31"] + calendar(case)[:2]
+            if earlier else calendar(case))
     lines = raw.splitlines()
     if len(raw) > LIMIT or len(lines) != len(days):
         raise ValueError(f"{symbol} incomplete or extra sessions")
@@ -65,13 +66,15 @@ def summarize(symbol, raw):
                 sha256=hashlib.sha256(raw).hexdigest())
 
 
-def catalog():
-    pins = json.loads((ROOT / "evidence/terminal.json").read_text(encoding="utf8"))
-    return [dict(symbol=s, **c, **pins[s]) for s,c in CASES.items()]
+def catalog(earlier=False):
+    pins = json.loads((ROOT / ("evidence/earlier.json" if earlier else "evidence/terminal.json")).read_text(encoding="utf8"))
+    return [dict(symbol=s, **(dict(c, end="2025-01-04") if earlier else c), **pins[s])
+            for s,c in CASES.items()]
 
 
 def fetch(case):
-    url = BASE + case["symbol"] + "/1d?start=2025-01-01&end=" + case["end"]
+    start = "2024-12-26" if case["first"].startswith("2024") else "2025-01-01"
+    url = BASE + case["symbol"] + "/1d?start=" + start + "&end=" + case["end"]
     with build_opener(RefuseRedirect()).open(url, timeout=30) as response:
         headers = {"X-Hours":"regular", "X-Feed":"consolidated", "X-Format":"jsonl",
                    "X-Session":"exchange America/New_York 00:00", "X-Row-Count":str(case["count"])}
@@ -80,12 +83,12 @@ def fetch(case):
         return response.read(LIMIT+1)
 
 
-def audit(folder, download=False):
+def audit(folder, download=False, earlier=False):
     if download:
         if folder.resolve().is_relative_to(ROOT):
             raise ValueError("Use private storage outside the repository")
         folder.mkdir(mode=0o700, parents=True, exist_ok=False)
-    for i, case in enumerate(catalog()):
+    for i, case in enumerate(catalog(True) if earlier else catalog()):
         symbol = case["symbol"]
         path = folder / (symbol + ".jsonl")
         if download:
@@ -95,7 +98,7 @@ def audit(folder, download=False):
         else:
             with path.open("rb") as src:
                 raw = src.read(LIMIT+1)
-        result = summarize(symbol, raw)
+        result = summarize(symbol, raw, earlier)
         if any(case[k] != v for k,v in result.items()):
             raise ValueError(f"{symbol} changed archive. Independent review required")
         if download:
@@ -109,5 +112,6 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--download", type=Path, help="New private directory. Review " + TERMS)
     group.add_argument("--verify", type=Path, help="Offline directory")
+    parser.add_argument("--earlier", action="store_true", help="Separate December bridge directory")
     args = parser.parse_args()
-    audit(args.download or args.verify, args.download is not None)
+    audit(args.download or args.verify, args.download is not None, args.earlier)

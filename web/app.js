@@ -580,6 +580,48 @@ function issueEvidence(link) {
  </section>`;
 }
 
+let settlementIssue = "IRBTQ";
+function settlementPanel(link) {
+  const data = globalThis.EquitAI.settlements;
+  const { rows, memo } = data[settlementIssue];
+  const priced = rows.filter((r) => r[2] !== null);
+  return `<section class="card stack" id="settlementPanel">
+${heading("Earlier prices & OTC evidence", tag("Retrospective only", "gold"))}
+<p>SEC settlement files report the prior day's close when available. The reference session is inferred from the US calendar. No record means no observation. An outstanding fail balance measures unsettled shares, not trading volume or shareholder proceeds.</p>
+<form id="settleForm" class="fields"><label>Issue and market<select name="issue">${choose(
+    Object.entries(data).map(([s, v]) => [
+      s,
+      s +
+        " · " +
+        (v.memo ? "OTC" : "Listed") +
+        " · " +
+        v.rows.filter((r) => r[2] !== null).length +
+        " prices",
+    ]),
+    settlementIssue,
+  )}</select></label><button>Inspect records</button></form>
+${heading(settlementIssue + " · " + priced.length + " prices", tag(rows.length - priced.length + " withheld"))}
+<p>${memo ? link("https://infomemo.theocc.com/infomemos?number=" + memo, "OTC symbol notice") + " · " : ""}${rows[0][0]} to ${rows.at(-1)[0]} · Prices may differ from other sources. Missing or penny-level quotes are withheld. Delayed publication prevents same-day use.</p>
+<details><summary>Inspect settlement dates and source files · newest first</summary>
+${table(
+  ["Reference session*", "Settlement", "Prior close · USD", "Fail balance", "SEC ZIP"],
+  rows
+    .slice()
+    .reverse()
+    .map(([ref, d, c, n, p]) => [
+      ref,
+      d,
+      c === null ? "Withheld" : "$" + (c / 100).toFixed(2),
+      n.toLocaleString("en-US"),
+      link("https://www.sec.gov/files/data/fails-deliver-data/cnsfails" + p + ".zip", p),
+    ]),
+)}
+</details>
+${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC methodology") + " · * inferred date · Sep 2022 – Jan 2026 archives · reviewed Dec 26, 2026")}
+<p>Of 278 matched listed observations, 76 differed from Market History by more than $0.01. These sources are kept separate.</p>
+<p>Recovery review · ${link("https://closedbanks.fdic.gov/dividends/", "First Republic and Signature Bank")} have no verified final common payout in this review. ${link("https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm", "Clovis")} reported no distribution at cancellation. Its trustee could issue contingent rights to April 18, 2023 holders if over $250,000 remained after full payment of creditors and claims. Issuance and ultimate recovery remain unverified.</p></section>`;
+}
+
 let privateTape = null;
 function terminalPanel(link) {
   const cases = globalThis.EquitAI.terminal;
@@ -610,7 +652,7 @@ ${table(
   ]),
 )}
 ${source(link("https://getmarkethistory.com/docs/terms", "Market History · terms") + " · consolidated regular sessions · reviewed Dec 26, 2026 · aliases may reflect later renames")}
-<p>For private charts run <code>python terminal.py --download ../private-exits</code> once from the repository while the free window covers 2025. Keep the originals. This view does not upload or save prices.</p>
+<p>For private charts run <code>python terminal.py --download ../private-exits</code> once from the repository while the free window covers 2025. For Dec 26–31, 2024 use <code>python terminal.py --earlier --download ../private-bridge</code> while available. The bridge includes two overlapping January sessions. Keep the originals. This view does not upload or save prices.</p>
 <form class="fields" id="tapeForm"><label>Original Market History file<input name="file" type="file" accept=".jsonl" required></label><button>Verify and chart</button></form>
 ${privateTape ? heading(privateTape.name + " · USD", tag("Verified file")) + chart("tapeChart", "Daily close in dollars") + source("Market History · " + privateTape.first + " to " + privateTape.last + " · " + privateTape.count + " sessions") + `<form id="forgetTape"><button>Clear private chart</button></form>` : ""}
 </section>`;
@@ -713,7 +755,7 @@ function discovery() {
        : ""
  }
  ${source(`${link(url, attribution)} · ${link(licenseUrl, "Terms")} · Original scores through ${scoreDay}. Oracle adds audit annotations. Income is excluded from the composite.`)}
- </section>${terminalPanel(link)}${dailyPanel(link)}<section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
+ </section>${settlementPanel(link)}${terminalPanel(link)}${dailyPanel(link)}<section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
  <p>Retrospective comparison · ${scoreDay} to ${a.end} · EquitAI</p>
  ${table(["Starting tickers", "Still present at end", "Absent at end", "Gap then return"], [[cohort.original, cohort.presentAtEnd, cohort.absentAtEnd, cohort.gapThenReturn]])}
  <p>Filtering for final membership would drop ${num((100 * cohort.absentAtEnd) / cohort.original, 1)}% of the starting cohort. Gaps can overlap either group. Tickers may be reused. Absence alone establishes neither delisting nor loss.</p></section>${issueEvidence(link)}<section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
@@ -2032,6 +2074,13 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "settleForm":
+        if (!Object.hasOwn(globalThis.EquitAI.settlements, p.issue))
+          throw Error("Unknown settlement series");
+        settlementIssue = p.issue;
+        discovery();
+        $("#settlementPanel").scrollIntoView();
+        return;
       case "forgetTape":
         privateTape = null;
         discovery();
@@ -2044,7 +2093,9 @@ document.addEventListener("submit", (e) => {
         const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", raw)), (b) =>
           b.toString(16).padStart(2, "0"),
         ).join("");
-        const match = globalThis.EquitAI.terminal.find((x) => x.sha256 === digest);
+        const match = globalThis.EquitAI.terminal
+          .concat(globalThis.EquitAI.earlier)
+          .find((x) => x.sha256 === digest);
         if (!match) throw Error("Unknown or changed archive. Chart import denied.");
         if (!form.isConnected) return;
         privateTape = {

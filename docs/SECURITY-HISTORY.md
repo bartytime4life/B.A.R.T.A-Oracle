@@ -104,3 +104,39 @@ Two downloads matched byte for byte for each issue. All series start Jan 2, 2025
 | HES | 134 | Jul 17 | 1.025 CVX shares. No fractional cash estimate. |
 
 Retrospective research only. No hypothetical bars during suspension, subsequent OTC history, verified broker receipts, dividend adjustments, new strategy inputs or ranking authority. Outcomes must never be projected backward to the last close. The earlier unresolved FRC, SBNY and Clovis cases stay open. The four cases are deliberately selected by outcome and cannot validate a strategy.
+
+## Earlier and OTC observations · December 26, 2026
+
+The [SEC archive](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) supplies prior-day prices on settlement failure records. [Data.gov](https://catalog.data.gov/dataset/fails-to-deliver-data) points to [government copyright guidance](https://www.usa.gov/government-copyright). This release uses selected numerical facts for research. No vendor files, CUSIP directory, protected descriptions or implied blanket license for third-party content. Market History remains separate under its internal-use terms.
+
+82 half-month files from September 2022 through January 2026 yielded 2,299 reviewed settlement balances across 14 symbol windows. The published sample stores the settlement date, prior close in integer cents or null, outstanding failed quantity and source file suffix. 2,100 price fields passed, including 1,685 before Dec 26, 2024. 502 OTC prices are a subset of the 2,100. Never add these to overlapping bars or infer zero from absence. SEC files are released with a lag. Publication vintages are unavailable here. This sample must stay outside point-in-time simulations.
+
+| OTC symbol and transition evidence | Prices | Withheld |
+|---|---:|---:|
+| [IRBTQ](https://infomemo.theocc.com/infomemos?number=57986) | 19 | 0 |
+| [NKLAQ](https://infomemo.theocc.com/infomemos?number=56113) | 109 | 26 |
+| [FRCB](https://infomemo.theocc.com/infomemos?number=52352) | 232 | 172 |
+| [CLVSQ](https://infomemo.theocc.com/infomemos?number=51627) | 40 | 1 |
+| [BBBYQ](https://infomemo.theocc.com/infomemos?number=52354) | 102 | 0 |
+
+The OTC window begins at the documented transition after exchange suspension. Formal removal can follow later. Match symbol and issue fingerprint, then apply date limits. No post-cancellation observations, new BBBY, unverified SBNY OTC mapping or [pre-split NKLA](https://www.sec.gov/Archives/edgar/data/1731289/000173128924000221/nkla-20240630.htm). Stop NKLAQ before the earliest disputed effective date. The previous US exchange session is an inferred reference date. Omit Jan 9–10, 2025 settlement records due to the exchange closure. Withhold absent prices and values at or below a cent. A balance is cumulative outstanding fails, never evidence of trading volume, misconduct, fill availability or final proceeds.
+
+### Reproduction
+
+Use private storage outside the repository. Fetching is optional and sends the supplied contact in the SEC user agent. The first command requests missing files sequentially, stops on errors or revisions, and reuses matching files. Without --download all verification runs offline.
+
+    python settlements.py /mnt/DATA14TB/oracle/sec-fails --download "Your Name your-email@example.org"
+    python settlements.py /mnt/DATA14TB/oracle/sec-fails --compare /mnt/DATA14TB/oracle/exits-2025
+    python terminal.py --earlier --download /mnt/DATA14TB/oracle/bridge
+    python terminal.py --earlier --verify /mnt/DATA14TB/oracle/bridge
+
+The final two commands use a separate Market History directory. The free window rolls forward and may no longer cover Dec 26, 2024. Preserve originals. Six sessions per issue include four additional December dates and two January overlap dates. The eight overlapping records matched the prior downloads byte for byte after splitting lines. Count 543 unique listed bars across the four cases. The preview accepts either archive file individually.
+
+Cross-source audit using decimal prices, threshold strictly greater than one cent. IRBT 20/153, NKLA 3/34, X 30/58 and HES 23/33 differed. No override or interpolation. Timing, price conventions and reporting differences need further investigation.
+
+### Remaining recovery review
+
+- [First Republic, FDIC fund 10543](https://www.fdic.gov/bank-failures/10543-first-republic-bank-san-francisco-ca-annual.pdf), Dec 31, 2025 unaudited net equity negative USD 16,145,307,386.
+- [Signature, FDIC fund 10540](https://www.fdic.gov/system/files/2024-08/10540-6-30-2024-balance-sheet.pdf), Jun 30, 2024 unaudited deficit USD 555,075,532.
+- Neither dated deficit proves the final amount paid per share. Require shareholder-specific distribution or final receivership evidence. [FDIC claims](https://closedbanks.fdic.gov/dividends/) remain separate.
+- [Clovis effective filing](https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm) confirms cancellation and no immediate distribution. The trustee could issue contingent rights for April 18, 2023 holders if residual value exceeded USD 250,000 after all claims were paid. Issuance, final proceeds and dates remain unverified. No recovery posted.
