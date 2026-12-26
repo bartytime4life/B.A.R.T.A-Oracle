@@ -1,0 +1,150 @@
+{
+  "reviewed": "2026-12-26",
+  "facts": {
+    "X": {
+      "source": "https://chartexchange.com/symbol/nyse-x/historical/",
+      "review": {
+        "2025-01-07": "exact",
+        "2025-01-10": "exact",
+        "2025-01-17": "exact",
+        "2025-01-29": "exact",
+        "2025-02-06": "exact",
+        "2025-02-12": "exact",
+        "2025-02-13": "exact",
+        "2025-02-14": "exact",
+        "2025-02-19": "exact",
+        "2025-02-24": "exact",
+        "2025-02-28": "exact",
+        "2025-03-03": "exact",
+        "2025-03-14": "exact",
+        "2025-03-28": "exact",
+        "2025-04-04": "exact",
+        "2025-04-08": "exact",
+        "2025-04-15": "exact",
+        "2025-04-17": "exact",
+        "2025-04-21": "exact",
+        "2025-04-24": "exact",
+        "2025-04-25": "exact",
+        "2025-05-02": "exact",
+        "2025-05-13": "exact",
+        "2025-05-14": "exact",
+        "2025-05-16": "exact",
+        "2025-05-23": "exact",
+        "2025-05-27": "exact",
+        "2025-06-02": "exact",
+        "2025-06-04": "exact",
+        "2025-06-13": "exact"
+      }
+    },
+    "IRBT": {
+      "source": "https://chartexchange.com/symbol/nasdaq-irbt/historical/",
+      "review": {
+        "2025-01-07": "exact",
+        "2025-01-24": "exact",
+        "2025-04-07": "exact",
+        "2025-04-09": "exact",
+        "2025-04-25": "exact",
+        "2025-05-16": "exact",
+        "2025-05-28": "exact",
+        "2025-10-17": "exact",
+        "2025-10-29": "exact",
+        "2025-10-30": "exact",
+        "2025-11-05": "exact",
+        "2025-11-06": "exact",
+        "2025-11-11": "exact",
+        "2025-11-19": "exact",
+        "2025-11-21": "exact",
+        "2025-11-24": "exact",
+        "2025-12-01": "exact",
+        "2025-12-08": "exact",
+        "2025-12-09": "exact",
+        "2025-12-19": "cent-rounded"
+      }
+    },
+    "HES": {
+      "source": "https://chartexchange.com/symbol/nyse-hes/historical/",
+      "review": {
+        "2025-01-14": "exact",
+        "2025-01-17": "exact",
+        "2025-01-27": "exact",
+        "2025-02-04": "exact",
+        "2025-02-06": "exact",
+        "2025-02-14": "exact",
+        "2025-02-21": "exact",
+        "2025-03-04": "exact",
+        "2025-03-19": "exact",
+        "2025-03-20": "exact",
+        "2025-04-14": "exact",
+        "2025-04-15": "exact",
+        "2025-04-17": "exact",
+        "2025-04-21": "exact",
+        "2025-04-24": "exact",
+        "2025-04-28": "exact",
+        "2025-05-05": "exact",
+        "2025-05-08": "exact",
+        "2025-05-15": "exact",
+        "2025-05-20": "exact",
+        "2025-06-25": "exact",
+        "2025-06-27": "exact",
+        "2025-07-10": "exact"
+      }
+    },
+    "NKLA": {
+      "source": "https://chartexchange.com/symbol/nasdaq-nkla/historical/",
+      "review": {
+        "2025-01-30": "cent-rounded",
+        "2025-01-31": "cent-rounded",
+        "2025-02-18": "cent-rounded"
+      }
+    }
+  },
+  "outcomes": {
+    "REVRQ": {
+      "name": "Revlon",
+      "effective": "2023-05-02",
+      "source": "https://www.finra.org/sites/default/files/2023-05/UPC-16-2023-%20REVRQ.pdf#page=1",
+      "note": "No distribution on legacy public equity. Intercompany interests excluded.",
+      "planCents": 0
+    },
+    "PRTYQ": {
+      "name": "Party City",
+      "effective": "2023-10-12",
+      "source": "https://www.finra.org/sites/default/files/2023-10/UPC-46-2023-PRTYQ.pdf#page=1",
+      "note": "Old interests cancelled without distribution. Start limited to the later issuer-reported OTC date.",
+      "planCents": 0
+    },
+    "PTRAQ": {
+      "name": "Proterra",
+      "effective": "2024-03-13",
+      "source": "https://www.finra.org/sites/default/files/2024-03/UPC-11-2024-%28PTRAQ%29.pdf#page=1",
+      "note": "TopCo equity cancelled without compensation.",
+      "planCents": 0
+    },
+    "WEWKQ": {
+      "name": "WeWork",
+      "effective": "2024-06-11",
+      "source": "https://www.finra.org/sites/default/files/2024-06/UPC-38-2024-WEWKQ%20WEWOQ.pdf#page=1",
+      "note": "Parent interests cancelled. The plan has an exception subject to stakeholder consent. Final recovery unverified.",
+      "planCents": null
+    },
+    "RADCQ": {
+      "name": "Rite Aid",
+      "effective": "2024-08-30",
+      "source": "https://www.finra.org/sites/default/files/2024-09/UPC-61-2024-RADCQ.pdf#page=1",
+      "note": "No recovery on existing equity. FINRA reports August 30 effectiveness and OCC cites September 3. Timing held for review.",
+      "planCents": 0
+    },
+    "CORZQ": {
+      "name": "Core Scientific",
+      "effective": "2024-01-23",
+      "source": "https://www.finra.org/sites/default/files/2024-01/UPC-03-2024%20CORZQ%20CRZWQ%20%28003%29.pdf#page=1",
+      "note": "Initial entitlement per former share before rounding. 0.10 new common shares, 0.253244 tranche 1 warrants and 0.211037 tranche 2 warrants. Subsequent distributions excluded. No cash equivalent assigned.",
+      "planCents": null,
+      "units": {
+        "CORZ": "0.10",
+        "CORZW": "0.253244",
+        "CORZZ": "0.211037"
+      }
+    }
+  }
+}

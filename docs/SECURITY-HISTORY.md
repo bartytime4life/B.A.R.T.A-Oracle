@@ -165,3 +165,33 @@ This update supersedes the sample counts above. The same 82 government archives 
 - Only compare matching price definitions for performance. Retain each source separately. An independent same-session official closing print with license and issue evidence is required before identifying a definitive discrepancy cause.
 
 [Stock Analysis](https://stockanalysis.com/terms-of-use/) excludes automated collection. Publicly visible quotes were not imported to fill gaps. The prior SEC fact and private Market History boundaries apply. No source is approved as a complete life-of-security OTC feed.
+
+## December 26 close review and added OTC histories
+
+This revision supersedes earlier counts. The same 82 SEC archives reproduce 2,955 balances, 2,738 usable prices, 2,275 before Dec 26, 2024 and 1,140 OTC references across twelve windows. Categories overlap. [SEC methodology](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) and [federal dataset entry](https://catalog.data.gov/dataset/fails-to-deliver-data) apply. No continuous lifetime coverage is implied. The longest additional window spans 35 consecutive reference sessions. No reorganization joins, inferred fills, price corrections, payout postings or strategy access.
+
+| OTC transition | Prices / expected | Longest run | Legacy equity evidence |
+|---|---:|---:|---|
+| [Revlon](https://infomemo.theocc.com/infomemos?number=51222) | 104 / 131 | 19 | [No distribution to public equity](https://www.finra.org/sites/default/files/2023-05/UPC-16-2023-%20REVRQ.pdf) |
+| [Party City](https://infomemo.theocc.com/infomemos?number=51793) | 66 / 166 | 15 | [Old interests cancelled without distribution](https://www.finra.org/sites/default/files/2023-10/UPC-46-2023-PRTYQ.pdf) |
+| [Proterra](https://infomemo.theocc.com/infomemos?number=53049) | 100 / 143 | 35 | [TopCo interests cancelled without compensation](https://www.finra.org/sites/default/files/2024-03/UPC-11-2024-%28PTRAQ%29.pdf) |
+| [WeWork](https://infomemo.theocc.com/infomemos?number=53516) | 74 / 147 | 14 | [Parent cancellation with exception](https://www.finra.org/sites/default/files/2024-06/UPC-38-2024-WEWKQ%20WEWOQ.pdf). Ultimate amount unknown. |
+| [Rite Aid](https://infomemo.theocc.com/infomemos?number=53383) | 107 / 219 | 14 | [No existing equity recovery](https://www.finra.org/sites/default/files/2024-09/UPC-61-2024-RADCQ.pdf). Stop before Aug 30, 2024. [OCC](https://infomemo.theocc.com/infomemos?number=55130) cites Sep 3. |
+| [Core Scientific](https://infomemo.theocc.com/infomemos?number=51705) | 115 / 264 | 14 | [Initial common and two warrant ratios](https://www.finra.org/sites/default/files/2024-01/UPC-03-2024%20CORZQ%20CRZWQ%20%28003%29.pdf). [OCC](https://infomemo.theocc.com/infomemos?number=57058) reports fractional conventions and a later distribution. No lifetime value assigned. |
+
+Party City starts Feb 14, 2023 per the [issuer](https://www.sec.gov/Archives/edgar/data/1592058/000095017024037962/ck0001592058-20221231.htm). The Jan 19 OCC transition alone does not establish trading in the intervening weeks. Core Scientific's old warrants are excluded. [Clovis unsecured note rights](https://www.finra.org/sites/default/files/2023-07/UPC-27-2023-CLVSQ.pdf) do not establish shareholder recovery. The Clovis, First Republic and Signature holds above remain in force.
+
+### Adjudication of the 76 differences
+
+For each original exception, compare the unadjusted Close on the inferred reference session with the SEC cents, never the later settlement date. ChartExchange public histories provided a second published reference. No ChartExchange feed or quotes are distributed. Review labels, dates and links are pinned in evidence/close-review.json. Original archives, exceptions and both measurement definitions remain intact.
+
+| History | Exact | Within half cent, excluding exact |
+|---|---:|---:|
+| [U.S. Steel](https://chartexchange.com/symbol/nyse-x/historical/) | 30 | 0 |
+| [Hess](https://chartexchange.com/symbol/nyse-hes/historical/) | 23 | 0 |
+| [iRobot](https://chartexchange.com/symbol/nasdaq-irbt/historical/) | 19 | 1 |
+| [Nikola](https://chartexchange.com/symbol/nasdaq-nkla/historical/) | 0 | 3 |
+
+All 76 are corroborated at cent precision for retrospective daily-close research. These checks do not license a new dataset, establish independent upstream feeds or verify an official auction execution. The regular-minute series is retained for its own definition. See [provider methodology](https://getmarkethistory.com/docs/auction-close) and [reference publisher policies](https://chartexchange.com/policies/).
+
+To replay against an authorized local reference file, append --references /private/closes.csv to the settlements.py command. Use UTF-8 with header symbol,session,close_usd and exactly the 76 original issue/date keys shown under Listed price comparison. Use ISO dates and positive unadjusted USD decimals. Half-cent ties, label changes, missing or duplicate records fail review. Rechecks never write prices, modify the pinned decisions or grant trading eligibility.
