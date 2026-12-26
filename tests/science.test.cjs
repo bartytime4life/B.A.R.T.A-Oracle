@@ -142,3 +142,13 @@ test("Split conserves value and pending cash survives a split", () => {
     [10000, 10000, 10000, 10000],
   );
 });
+
+test("NVIDIA post-split dividend uses the new share count", () => {
+  const { nvidia } = require("../web/science.js");
+  const path = equity(nvidia);
+  a.equal(path[2].shares, 10);
+  a.equal(path[3].due, 10);
+  a.equal(path[4].cash, 10);
+  a.equal(path[4].value, 123550);
+  a.equal(equity(nvidia, 3).at(-1).cash, 0);
+});

@@ -14,7 +14,8 @@ def convert(symbol, source, prices, actions):
     import re
     if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", symbol) or not 0 < len(source.strip()) <= 400:
         raise ValueError("Provide a symbol and source with usage rights.")
-    rows = {b["date"]: [b["date"], round(100*b["close"])] for b in _bars(prices.decode("utf-8-sig"))}
+    bars = _bars(prices.decode("utf-8-sig"))
+    rows = {b["date"]: [b["date"], round(100*b["close"])] for b in bars}
     if max(rows) > date.today().isoformat():
         raise ValueError("Future prices refused.")
     reader = csv.reader(io.StringIO(actions.decode("utf-8-sig")), strict=True)
@@ -32,7 +33,7 @@ def convert(symbol, source, prices, actions):
         rows[day].extend([value, pay or None, n, d])
     return dict(symbol=symbol, basis="raw USD cents", source=source,
                 inputSha256=[hashlib.sha256(x).hexdigest() for x in (prices, actions)],
-                rows=list(rows.values()))
+                bars=bars, rows=list(rows.values()))
 
 
 if __name__ == "__main__":

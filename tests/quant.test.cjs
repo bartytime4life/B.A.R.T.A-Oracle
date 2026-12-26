@@ -347,3 +347,61 @@ test("seed-42 development and final financial checkpoints agree with the methods
   close(trend.p, 0.014);
   close(trend.pHolm, 0.07);
 });
+
+function actions(data, events) {
+  return data.map((b, i) => [b.date, Math.round(b.close * 100), ...(events[i] || [])]);
+}
+test("Split then dividend preserves NAV and cash timing in strategy and benchmark", () => {
+  const data = fixture([100, 100, 50, 49, 49, 49]);
+  const rows = actions(data, { 2: [0, null, 2, 1], 3: [100, data[5].date] });
+  const cfg = { ...hold, initial: 1000 };
+  const { curve } = run(data, cfg, rows);
+  assert.deepEqual(
+    curve.map((r) => r.shares),
+    [0, 10, 20, 20, 20, 20],
+  );
+  assert.deepEqual(
+    curve.map((r) => r.cash),
+    [1000, 0, 0, 0, 0, 20],
+  );
+  assert.deepEqual(
+    curve.map((r) => r.receivable),
+    [0, 0, 0, 20, 20, 0],
+  );
+  assert.ok(curve.every((r) => r.equity === 1000));
+  close(run(data, { ...cfg, strategy: "cash" }, rows).metrics.benchmark, 0);
+  assert.deepEqual(run(data.slice(0, 4), cfg, rows.slice(0, 4)).curve, curve.slice(0, 4));
+});
+test("Ex-date buyer misses dividend, seller keeps claim until settlement", () => {
+  const data = fixture([100, 101, 102, 102, 100, 99, 99]);
+  const rows = actions(data, { 1: [100, data[2].date], 5: [100, data[6].date] });
+  const cfg = { ...hold, initial: 1020 };
+  assert.equal(run(data, cfg, rows).curve[2].paid, 0);
+  const { curve } = run(data, { ...cfg, strategy: "momentum", fast: 2, slow: 3 }, rows);
+  assert.equal(curve[4].shares, 10);
+  assert.equal(curve[5].shares, 0);
+  assert.equal(curve[5].receivable, 10);
+  assert.equal(curve[6].paid, 10);
+  assert.equal(curve[6].cash, 1000);
+});
+test("Reject fractional holdings, bad payment dates and inconsistent closes", () => {
+  const data = fixture([100, 100, 200]);
+  for (const fields of [
+    [0, null, 1, 2],
+    [100, "2023-02-30"],
+  ])
+    assert.throws(() => run(data, hold, actions(data, { 2: fields })));
+  const rows = actions(data, {});
+  rows[0][1]++;
+  assert.throws(() => run(data, hold, rows));
+});
+test("Economic momentum survives a split and validation respects the reserved window", () => {
+  const data = fixture([100, 101, 102, 52, 53, 54]);
+  const cfg = { ...hold, initial: 1020, strategy: "momentum", fast: 2, slow: 3 };
+  const r = run(data, cfg, actions(data, { 3: [0, null, 2, 1] }));
+  assert.equal(r.curve[4].shares, 19);
+  const rows = actions(bars, { 850: [0, null, 2, 1] });
+  assert.deepEqual(evaluate(bars, cfg, { rows, reveal: false }), evaluate(bars, cfg, { reveal: false }));
+  assert.deepEqual(robustness(bars, cfg, rows), robustness(bars, cfg));
+  assert.notDeepEqual(evaluate(bars, cfg, { rows }), evaluate(bars, cfg));
+});

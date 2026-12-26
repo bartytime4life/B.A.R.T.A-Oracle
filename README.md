@@ -1,6 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
-A local investment research workbench. **Research only.** Historical data covers Treasury yields and a selected Apple corporate-action window. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
+A local investment research workbench. **Research only.** Historical data covers Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
 
 ## Start here
 
@@ -59,4 +59,4 @@ python3 tests/ui_smoke.py
 
 Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. The included GitHub Actions definition is a proposed CI matrix, with no publishing step.
 
-The private GitHub source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds a separate historical replay, two Python checks and three JavaScript checks.
+The private GitHub source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.

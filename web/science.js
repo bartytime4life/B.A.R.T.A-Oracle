@@ -324,7 +324,19 @@
     return result;
   }
 
-  const api = { apple, equity, scenario, latency, grade, rateAudit };
+  const nvidia = {
+    symbol: "NVDA",
+    basis: "raw USD cents",
+    source: "NVIDIA Investor Relations · Yahoo Finance · checked 2026-12-26",
+    rows: [
+      ["2024-06-05", 122440],
+      ["2024-06-07", 120888],
+      ["2024-06-10", 12179, 0, null, 10, 1],
+      ["2024-06-11", 12091, 1, "2024-06-28"],
+      ["2024-06-28", 12354],
+    ],
+  };
+  const api = { nvidia, apple, equity, scenario, latency, grade, rateAudit };
   if (typeof module !== "undefined") module.exports = api;
   else root.Science = api;
 })(globalThis);

@@ -8,6 +8,7 @@ HEADER = b"date,dividend_cents,payment_date,new_shares,old_shares\n"
 class TestImport(unittest.TestCase):
     def test_join(self):
         r = convert("TEST", "Synthetic", PRICES, HEADER+b"2020-08-07,100,2020-08-13,1,1\n2020-08-13,0,,3,1")
+        self.assertEqual(r["bars"][1]["close"], 9)
         self.assertEqual(r["rows"][1], ["2020-08-07", 900, 100, "2020-08-13", 1, 1])
         self.assertEqual(r["rows"][2], ["2020-08-13", 300, 0, None, 3, 1])
         self.assertEqual(len(r["inputSha256"]), 2)
