@@ -215,7 +215,116 @@
     };
   }
 
-  const api = { scenario, latency, grade, rateAudit };
+  const apple = {
+    symbol: "AAPL",
+    basis: "raw USD cents",
+    source:
+      "Apple Investor Relations · StatMuse unadjusted closes · Yahoo Finance ex-date · checked 2026-12-26",
+    rows: [
+      ["2020-08-03", 43575],
+      ["2020-08-06", 45561],
+      ["2020-08-07", 44445, 82, "2020-08-13"],
+      ["2020-08-13", 46004],
+      ["2020-08-24", 50343],
+      ["2020-08-28", 49923],
+      ["2020-08-31", 12904, 0, null, 4, 1],
+    ],
+  };
+  function equity(data, start = 0, qty = 1) {
+    const check = (b, msg) => {
+      if (!b) throw Error(msg);
+    };
+    const integer = (v) => Number.isSafeInteger(v) && v > 0;
+    const day = (s) =>
+      typeof s === "string" &&
+      /^\d{4}-\d\d-\d\d$/.test(s) &&
+      Number.isFinite(Date.parse(s)) &&
+      new Date(s).toISOString().startsWith(s);
+    check(
+      data &&
+        typeof data.symbol === "string" &&
+        /^[A-Z][A-Z0-9.-]{0,11}$/.test(data.symbol) &&
+        data.basis === "raw USD cents" &&
+        typeof data.source === "string" &&
+        data.source.trim() &&
+        data.source.length <= 500,
+      "Supply a symbol, source and raw USD cents.",
+    );
+    const rows = data.rows;
+    check(
+      Array.isArray(rows) &&
+        rows.length >= 2 &&
+        rows.length <= 25000 &&
+        integer(qty) &&
+        qty <= 1000000 &&
+        Number.isInteger(start) &&
+        start >= 0 &&
+        start < rows.length,
+      "Check row count, start and quantity.",
+    );
+    let shares = qty,
+      cash = 0,
+      due = 0,
+      pending = new Map(),
+      initial = 0,
+      prev = "",
+      result = [];
+    const days = new Set(rows.map((r) => r?.[0]));
+    for (const [i, row] of rows.entries()) {
+      check(Array.isArray(row) && [2, 4, 6].includes(row.length), "Invalid price row.");
+      const [date, close, div = 0, pay = null, n = 1, d = 1] = row;
+      check(
+        day(date) &&
+          date > prev &&
+          integer(close) &&
+          integer(n) &&
+          integer(d) &&
+          date <= new Date().toISOString().slice(0, 10),
+        "Invalid date, order, price or ratio.",
+      );
+      check(
+        (div === 0 && pay === null) ||
+          (integer(div) && day(pay) && pay >= date && days.has(pay) && n === d),
+        "Require a payment row and separate split and ex dates.",
+      );
+      prev = date;
+      if (i < start) continue;
+      if (i === start) initial = shares * close;
+      else {
+        check(
+          Number.isSafeInteger(shares * n) && integer((shares * n) / d),
+          "Fractional or excessive position. Cash-in-lieu terms required.",
+        );
+        shares = (shares * n) / d;
+        if (div) {
+          const amount = shares * div;
+          due += amount;
+          pending.set(pay, (pending.get(pay) || 0) + amount);
+        }
+      }
+      const paid = pending.get(date) || 0;
+      cash += paid;
+      due -= paid;
+      const value = shares * close + cash + due;
+      check(integer(value), "Position exceeds exact cent limits.");
+      result.push({
+        date,
+        close,
+        shares,
+        cash,
+        due,
+        paid,
+        value,
+        change: value / initial - 1,
+        event: [n !== d ? `${n}:${d} split` : "", div ? "Ex-dividend" : "", paid ? "Paid" : ""]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    }
+    return result;
+  }
+
+  const api = { apple, equity, scenario, latency, grade, rateAudit };
   if (typeof module !== "undefined") module.exports = api;
   else root.Science = api;
 })(globalThis);

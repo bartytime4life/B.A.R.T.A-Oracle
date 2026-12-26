@@ -106,3 +106,39 @@ test("Annual audit agrees with independent frequency counts", () => {
   a.ok(Math.abs(x.brier - 0.2569873928869162) < 1e-10);
   a.ok(Math.abs(x.baseline - 0.2532249353218769) < 1e-10);
 });
+
+const { apple, equity } = require("../web/science.js");
+test("Apple entitlement, payment and split reconcile", () => {
+  const path = equity(apple);
+  a.equal(path[2].due, 82);
+  a.equal(path[2].cash, 0);
+  a.equal(path[3].cash, 82);
+  a.equal(path[3].due, 0);
+  a.equal(path.at(-1).shares, 4);
+  a.equal(path.at(-1).value, 51698);
+  a.equal(equity(apple, 2).at(-1).cash, 0);
+  a.equal(equity(apple, 6).at(-1).shares, 1);
+  a.equal(equity(apple, 1, 10).at(-1).value, 516980);
+});
+test("Reject adjusted, malformed and incomplete histories", () => {
+  a.throws(() => equity({ ...apple, basis: "adjusted" }));
+  for (const rows of [
+    apple.rows.slice().reverse(),
+    apple.rows.slice(0, 3),
+    [apple.rows[0], ["2020-08-04", 100, 0, null, 1, 3]],
+    [apple.rows[0], ["2020-08-04", 10.5]],
+  ])
+    a.throws(() => equity({ ...apple, rows }));
+});
+test("Split conserves value and pending cash survives a split", () => {
+  const rows = [
+    ["2020-01-02", 10000],
+    ["2020-01-03", 9900, 100, "2020-01-07"],
+    ["2020-01-06", 4950, 0, null, 2, 1],
+    ["2020-01-07", 4950],
+  ];
+  a.deepEqual(
+    equity({ ...apple, rows }).map((x) => x.value),
+    [10000, 10000, 10000, 10000],
+  );
+});
