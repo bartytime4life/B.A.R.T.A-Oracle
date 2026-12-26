@@ -204,3 +204,70 @@ test("Trading friction and quiet cash intervals reconcile", () => {
   a.ok(Math.abs(trial.total + 1 - 1.1 ** 2 * 0.998 ** 4) < 1e-12);
   a.throws(() => fx.simulate(events, 0, -5));
 });
+
+const life = require("../web/science.js");
+test("Suspension, filing knowledge, unknown recovery and total loss are distinct", () => {
+  const t = life.twitter;
+  a.equal(life.claim(t, "2022-10-27", 3).claim, null);
+  a.equal(life.claim(t, "2022-10-28", 3).claim, 16260);
+  for (const r of [{ known: "2022-10-29" }, { source: null }, { recovery: null }])
+    a.equal(life.claim({ ...t, ...r }, "2022-10-28", 3).state, "ABSTAIN");
+  a.equal(life.claim({ ...t, recovery: 0 }, "2022-10-28", 3).claim, 0);
+});
+test("As-of listing intervals separate reused symbols and deny ranking", () => {
+  const old = { symbol: "ABC", id: "old", start: "2010-01-01", end: "2012-01-01", recovery: null };
+  const fresh = { ...old, id: "new", start: "2012-01-01", end: "2013-01-01" };
+  const r = life.auditDead([old, fresh], "2012-01-01");
+  a.deepEqual(r.overlap, [{ id: "new", symbol: "ABC" }]);
+  a.equal(r.removed.length, 1);
+  a.equal(r.ranking, "DENY");
+  a.throws(() => life.auditDead([old, old], "2011-01-01"));
+  a.throws(() => life.auditDead([old], "2015-01-01"));
+});
+test("Half cents round once after multiplication in the holding and strategy ledgers", () => {
+  const rows = [
+    ["2020-01-02", 1000],
+    ["2020-01-03", 1000],
+    ["2020-01-06", 1000, 20.5, "2020-01-07"],
+    ["2020-01-07", 1000],
+  ];
+  const bars = rows.map(([date]) => ({ date, open: 10, low: 10, high: 10, close: 10, volume: 10000 }));
+  for (const [shares, cents] of [
+    [1, 21],
+    [2, 41],
+    [3, 62],
+  ]) {
+    a.equal(life.equity({ ...life.apple, rows }, 0, shares).at(-1).cash, cents);
+    const r = require("../web/quant.js").run(
+      bars,
+      { strategy: "hold", initial: 10 * shares, exposure: 1, bps: 0 },
+      rows,
+    );
+    a.equal(r.curve.at(-1).paid, cents / 100);
+  }
+});
+
+test("Terminal cash consideration replaces the shares and does not become cash", () => {
+  const tape = {
+    ...life.apple,
+    symbol: "TWTR",
+    issue: life.twitter.id,
+    exit: life.twitter,
+    rows: [
+      ["2022-10-26", 1000],
+      ["2022-10-27", 1200],
+    ],
+    source: "Artificial price fixture",
+  };
+  const last = life.equity(tape, 0, 2).at(-1);
+  a.deepEqual([last.shares, last.cash, last.due, last.value, last.close], [0, 0, 10840, 10840, null]);
+  for (const bad of [
+    { id: "other" },
+    { known: "2022-10-30" },
+    { recovery: null },
+    { lastSession: "2022-10-26" },
+  ])
+    a.throws(() => life.equity({ ...tape, exit: { ...life.twitter, ...bad } }));
+  const loss = life.equity({ ...tape, exit: { ...life.twitter, recovery: 0 } }).at(-1);
+  a.equal(loss.change, -1);
+});

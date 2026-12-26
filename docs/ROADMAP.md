@@ -2,6 +2,10 @@
 
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
+## U.S. stocks · December 26
+
+Verified locally • four continuous individual histories, 96 distributions, four splits, historical delisting audit and cash consideration replay. Blocked • representative stock-universe testing, missing historical constituent and recovery coverage. See [evidence and limitations](US-HISTORY.md).
+
 ## December 26 update
 
 Verified locally • [ECB history and regime comparison](REGIMES.md). Experimental • FX reference-rate strategies. Blocked • hosted CI billing, continuous licensed equity universe. Future work • currency interest differentials and new prospective observations. Live trading remains disabled.

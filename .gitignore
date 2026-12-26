@@ -12,3 +12,9 @@ backups/
 .private/
 *.bundle
 *.zip
+
+# Personal provider archives
+oracle-us-*.json
+*-eod.json
+*-div.json
+*-splits.json
