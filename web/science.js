@@ -452,6 +452,7 @@
       quant.validate(s.bars);
       if (
         s.symbol !== names[i] ||
+        s.issue !== ["0000320193-common","0000789019-common","0001018724-common","0001318605-common"][i] ||
         s.rows[0][0] !== "2015-01-02" ||
         s.rows.at(-1)[0] !== data.through ||
         s.bars.length !== s.rows.length ||

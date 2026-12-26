@@ -499,6 +499,60 @@ async function readDiscovery(file) {
   discoveryReceipt = `<p>Unverified local report · ${cell(checked)} · No promotion</p>` + content;
   discovery();
 }
+
+let evidenceIssue = "0000886158-common",
+  evidenceDay = "2023-09-29",
+  evidenceQty = 1;
+function issueEvidence(link) {
+  const data = globalThis.EquitAI.vintages,
+    identity = data.issues[evidenceIssue],
+    day = evidenceDay;
+  const filings = data.filings.filter(
+    (f) => f.cik === identity.cik && f.filed <= day && f.accepted.slice(0, 10) <= day,
+  );
+  const prices = data.prices.filter((p) => p.issue === evidenceIssue && p.filed <= day && p.date <= day);
+  const exit = data.outcomes.find((x) => x.issue === evidenceIssue && x.filed <= day && x.effective <= day);
+  const tape = pack?.stocks.find((x) => x.issue === evidenceIssue && x.symbol === identity.symbol);
+  const close = tape?.rows.find((r) => r[0] === day)?.[1];
+  const fmt = (n) => (n === undefined ? "Unavailable" : "$" + n.toLocaleString("en-US"));
+  const cents = (n) => "$" + (n / 100).toFixed(2);
+  return `<section class="card stack" id="issueEvidence">${heading("Security history", tag("End of day · US Eastern"))}
+ <p>Independent evidence reviewed ${data.checked}. Identities are retrospective. No automatic link to EquitAI scores.</p>
+ <form id="evidenceForm" class="fields"><label>Original common shares<select name="issue">${choose(
+   Object.entries(data.issues).map(([id, x]) => [id, x.symbol + " · " + id]),
+   evidenceIssue,
+ )}</select></label>
+ <label>Evidence cutoff<input type="date" name="day" required value="${day}"></label>
+ ${input("Eligible shares", "qty", evidenceQty, 1, 1000000)}<button>Review history</button></form>
+ <p>Issuer CIK ${identity.cik} · US composite FIGI ${identity.figi ? link("https://www.openfigi.com/id/" + identity.figi, identity.figi) : "unresolved"} · ${day}</p>
+ ${
+   filings.length
+     ? table(
+         ["Original filing", "Period", "Accepted ET", "Filed", "Assets · USD", "Liabilities · USD"],
+         filings.map((f) => [
+           link(f.primary, f.form + " · " + f.id),
+           f.period,
+           f.accepted,
+           f.filed,
+           fmt(f.usd["us-gaap:Assets"]),
+           fmt(f.usd["us-gaap:Liabilities"]),
+         ]),
+       )
+     : "<p>No reviewed filing available by this cutoff.</p>"
+ }
+ ${
+   prices.length
+     ? table(
+         ["Price source", "Session", "Reported price", "Filed"],
+         prices.map((p) => [link(p.source, p.kind), p.date, cents(p.cents), p.filed]),
+       )
+     : ""
+ }
+ ${tape ? `<p>Private daily close · ${esc(tape.source)} · ${close === undefined ? "No exact session" : cents(close)} · current vintage</p>` : "<p>Import a private daily archive in Equity history for AAPL, MSFT, AMZN or TSLA. Filing prices are isolated observations.</p>"}
+ ${exit ? `<p>${link(exit.source, exit.kind)} · effective ${exit.effective} · filed ${exit.filed}</p><p>${cents(exit.cents)} × ${evidenceQty} shares = ${cents(exit.cents * evidenceQty)} gross. No account settlement inferred.</p>` : "<p>Terminal proceeds unknown at this cutoff. No value imputed.</p>"}
+ </section>`;
+}
+
 function discovery() {
   const { audit: a, csv, attribution, source: url, licenseUrl, reviews } = globalThis.EquitAI;
   if (!scoreIndex) {
@@ -564,7 +618,7 @@ function discovery() {
        : ""
  }
  ${source(`${link(url, attribution)} · ${link(licenseUrl, "Terms")} · Original scores through ${scoreDay}. Oracle adds audit annotations. Income is excluded from the composite.`)}
- </section><section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
+ </section>${issueEvidence(link)}<section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
  <p>${a.blockers.map(esc).join(" · ")}. The publisher uses restated figures. Source filings cannot be tied to individual scores.</p>
  <p>Retrospective review · ${reviews.checked} · Eight SEC records. Timing compares calendar dates only. It cannot establish intraday availability.</p>
  ${table(
@@ -600,6 +654,7 @@ function discovery() {
     licenseUrl,
     audit: a,
     reviews,
+    vintageReview: { evidenceIssue, evidenceDay, evidenceQty, retrospective: globalThis.EquitAI.vintages },
     scoreSymbol,
     scoreDay,
     columns: csv.split("\n", 1)[0],
@@ -1860,6 +1915,15 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "evidenceForm":
+        if (!form.checkValidity() || !Object.hasOwn(globalThis.EquitAI.vintages.issues, p.issue))
+          throw Error("Invalid evidence request");
+        evidenceIssue = p.issue;
+        evidenceDay = p.day;
+        evidenceQty = Number(p.qty);
+        discovery();
+        $("#issueEvidence").scrollIntoView({ block: "center" });
+        return;
       case "scoreForm":
         if (!scoreIndex.has(p.symbol)) throw Error("Unknown symbol");
         scoreSymbol = p.symbol;
