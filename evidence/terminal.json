@@ -1,0 +1,30 @@
+{
+  "IRBT": {
+    "first": "2025-01-02",
+    "last": "2025-12-19",
+    "count": 243,
+    "drawdownPct": -96.2,
+    "sha256": "93dc756f3ad6e9ae7544caf486d651e409be7bed6d6ec73f0a54321edf52df80"
+  },
+  "NKLA": {
+    "first": "2025-01-02",
+    "last": "2025-02-25",
+    "count": 36,
+    "drawdownPct": -88.46,
+    "sha256": "51670e134285177d708f9963512cfa323e1c6793e4cc5776bd66eecf46dd14d1"
+  },
+  "X": {
+    "first": "2025-01-02",
+    "last": "2025-06-17",
+    "count": 114,
+    "drawdownPct": -13.34,
+    "sha256": "9aa26f507ecf3a6f23c7cb175541717bc27ea2d24ca5edd128110e310d10b96e"
+  },
+  "HES": {
+    "first": "2025-01-02",
+    "last": "2025-07-17",
+    "count": 134,
+    "drawdownPct": -21.65,
+    "sha256": "e48d4c9bc6226226fd127ab76cf281603d9d4bbe947bb9c2ea6db35e7316d5d9"
+  }
+}

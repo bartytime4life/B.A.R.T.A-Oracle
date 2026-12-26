@@ -64,3 +64,7 @@ python3 tests/ui_smoke.py
 Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. The included GitHub Actions definition is a proposed CI matrix, with no publishing step.
 
 The private GitHub source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.
+
+### Final listed sessions
+
+Data discovery includes four 2025 exits and 527 checked daily observations. See [private archive setup and coverage limits](docs/SECURITY-HISTORY.md#final-listed-sessions--reviewed-december-26-2026) to reproduce the analysis and view local charts. Only summary statistics ship with the preview. Live trading remains disabled.

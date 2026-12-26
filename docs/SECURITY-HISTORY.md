@@ -82,3 +82,25 @@ python daily_windows.py --verify /path/to/originals
 For optional offline reproduction, save the three unmodified SEC PDFs as well.pdf, wlt.pdf and dp1.pdf respectively. Verification checks the pinned hashes before using Poppler pdftotext with layout preservation. No Poppler dependency for the dashboard or normal CLI.
 
 [Clovis Oncology Table A](https://www.sec.gov/divisions/enforce/claims/docs/clovis-approved-distribution-plan-051921.pdf#page=30) supplies 61 cumulative averages. The separate audit models whole-cent closes and rounding to the nearest cent. On session n, the deviation of the difference between rounded cumulative sums from the actual close can be at most (n − 0.5) cents. Integer bounds therefore allow n minus one cents on either side. No average or inferred close enters a daily price window. The [July 2023 filing](https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm) states no distribution at that time. No final payout inferred. First Republic and Signature Bank also remain unresolved.
+
+## Final listed sessions · reviewed December 26, 2026
+
+[Market History data license](https://getmarkethistory.com/docs/terms) permits internal storage and analysis. Do not redistribute the bars. The repository ships only hashes, session counts, dates, peak-to-trough closing drawdowns and links to exit evidence in terminal.py. The [US stocks API](https://getmarkethistory.com/data/stocks/us/) has a rolling free window. Download before January 2027 if possible. No account, paid fallback or background traffic.
+
+From the repository run the following once, replacing the example path with a new private directory on the data drive. Keep the original bytes in private backups. Allow about two minutes. Requests are sequential with a 31 second pause. A provider error stops the batch. Completed files remain in place. Use a new directory for any retry after the provider's cooldown.
+
+    python terminal.py --download /mnt/DATA14TB/oracle/exits-2025
+    python terminal.py --verify /mnt/DATA14TB/oracle/exits-2025
+
+Open Data discovery → Final listed sessions. Select one original JSONL. SHA-256 must match a reviewed file exactly. Changed or truncated releases need a fresh review. Clearing the chart discards its in-memory series. Set ORACLE_TERMINAL to one verified path to include the chart in browser smoke tests.
+
+Two downloads matched byte for byte for each issue. All series start Jan 2, 2025. From each suspension date, step back to the preceding session using the US calendar including the Jan 9 closure. Require one regular consolidated daily bar for every session in order, New York midnight timestamp, consistent provider ID and alias, positive trade count and volume, valid OHLC and no gap markers. A matched hash establishes reproducibility within one provider, not independent confirmation of every price. Provider IDs are scoped to these windows. IRBTQ and NKLAQ are retrospective provider aliases for requests under IRBT and NKLA. Do not assign those aliases to historical orders.
+
+| Original issue | Sessions | Last listed observation | Treatment per eligible common share |
+|---|---:|---|---|
+| IRBT | 243 | Dec 19 | No recovery under plan. Reorganized shares are separate. |
+| NKLA | 36 | Feb 25 | [FINRA](https://www.finra.org/sites/default/files/2025-12/UPC-125-2025-NKLAQ.pdf) confirms no equity distribution. [OCC](https://infomemo.theocc.com/infomemos?number=58050) references a different date. No settlement timestamp assigned. |
+| X | 114 | Jun 17 | USD 55 gross cash |
+| HES | 134 | Jul 17 | 1.025 CVX shares. No fractional cash estimate. |
+
+Retrospective research only. No hypothetical bars during suspension, subsequent OTC history, verified broker receipts, dividend adjustments, new strategy inputs or ranking authority. Outcomes must never be projected backward to the last close. The earlier unresolved FRC, SBNY and Clovis cases stay open. The four cases are deliberately selected by outcome and cannot validate a strategy.

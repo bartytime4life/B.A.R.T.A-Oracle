@@ -580,6 +580,42 @@ function issueEvidence(link) {
  </section>`;
 }
 
+let privateTape = null;
+function terminalPanel(link) {
+  const cases = globalThis.EquitAI.terminal;
+  return `<section class="card stack" id="terminalPanel">${heading("Final listed sessions", tag(cases.reduce((n, x) => n + x.count, 0) + " observations"))}
+<p>January 2, 2025 through the last session before suspension. Drawdown measures the largest drop from an earlier closing peak within each window. Excludes distributions and OTC trading. Selected exits only · ranking disabled.</p>
+${table(
+  [
+    "Issue / feed alias",
+    "Sessions",
+    "Last close date",
+    "Suspended",
+    "Removed",
+    "Drawdown",
+    "Legacy common terms",
+    "Evidence",
+  ],
+  cases.map((x) => [
+    x.name + " · " + x.symbol + " / " + x.alias,
+    x.count,
+    x.last,
+    x.venue + " · " + x.suspension,
+    x.removal || "Unverified",
+    num(x.drawdownPct, 2) + "%",
+    x.outcome,
+    Object.entries(x.sources)
+      .map(([k, v]) => link(v, k))
+      .join(" "),
+  ]),
+)}
+${source(link("https://getmarkethistory.com/docs/terms", "Market History · terms") + " · consolidated regular sessions · reviewed Dec 26, 2026 · aliases may reflect later renames")}
+<p>For private charts run <code>python terminal.py --download ../private-exits</code> once from the repository while the free window covers 2025. Keep the originals. This view does not upload or save prices.</p>
+<form class="fields" id="tapeForm"><label>Original Market History file<input name="file" type="file" accept=".jsonl" required></label><button>Verify and chart</button></form>
+${privateTape ? heading(privateTape.name + " · USD", tag("Verified file")) + chart("tapeChart", "Daily close in dollars") + source("Market History · " + privateTape.first + " to " + privateTape.last + " · " + privateTape.count + " sessions") + `<form id="forgetTape"><button>Clear private chart</button></form>` : ""}
+</section>`;
+}
+
 let dailyIssue = "0000872821-WL";
 function dailyPanel(link) {
   const { windows, clovis } = globalThis.EquitAI;
@@ -677,7 +713,7 @@ function discovery() {
        : ""
  }
  ${source(`${link(url, attribution)} · ${link(licenseUrl, "Terms")} · Original scores through ${scoreDay}. Oracle adds audit annotations. Income is excluded from the composite.`)}
- </section>${dailyPanel(link)}<section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
+ </section>${terminalPanel(link)}${dailyPanel(link)}<section class="card" id="attrition">${heading("Survivorship check", tag("Ranking denied", "gold"))}
  <p>Retrospective comparison · ${scoreDay} to ${a.end} · EquitAI</p>
  ${table(["Starting tickers", "Still present at end", "Absent at end", "Gap then return"], [[cohort.original, cohort.presentAtEnd, cohort.absentAtEnd, cohort.gapThenReturn]])}
  <p>Filtering for final membership would drop ${num((100 * cohort.absentAtEnd) / cohort.original, 1)}% of the starting cohort. Gaps can overlap either group. Tickers may be reused. Absence alone establishes neither delisting nor loss.</p></section>${issueEvidence(link)}<section class="card">${heading("Evidence gaps", tag("Backtests blocked", "gold"))}
@@ -702,6 +738,14 @@ function discovery() {
  </section></div>`;
   const w = globalThis.EquitAI.windows.find((x) => x.issue === dailyIssue);
   redraw = () => {
+    if (privateTape)
+      plot(
+        "tapeChart",
+        privateTape.rows.map((r) => r.timestamp.slice(0, 10)),
+        [{ data: privateTape.rows.map((r) => r.close), label: "Close" }],
+        (v) => "$" + num(v, 2),
+        240,
+      );
     plot(
       "dailyChart",
       w.rows.map((r) => r[0]),
@@ -1988,6 +2032,33 @@ document.addEventListener("submit", (e) => {
     p = Object.fromEntries(new FormData(form));
   guard(async () => {
     switch (form.id) {
+      case "forgetTape":
+        privateTape = null;
+        discovery();
+        $("#terminalPanel").scrollIntoView();
+        return;
+      case "tapeForm": {
+        if (!p.file?.size || p.file.size > 300000) throw Error("Select an original daily file");
+        const raw = await p.file.arrayBuffer();
+        if (!crypto.subtle) throw Error("Open on localhost or in a secure browser context");
+        const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", raw)), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
+        const match = globalThis.EquitAI.terminal.find((x) => x.sha256 === digest);
+        if (!match) throw Error("Unknown or changed archive. Chart import denied.");
+        if (!form.isConnected) return;
+        privateTape = {
+          ...match,
+          rows: new TextDecoder()
+            .decode(raw)
+            .trim()
+            .split("\n")
+            .map((line) => JSON.parse(line)),
+        };
+        discovery();
+        $("#tapeChart").scrollIntoView({ block: "center" });
+        return;
+      }
       case "windowForm":
         if (!globalThis.EquitAI.windows.some((x) => x.issue === p.window)) throw Error("Invalid window");
         dailyIssue = p.window;

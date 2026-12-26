@@ -203,6 +203,13 @@ def exercise(p, url, online, screenshots=None):
         expect(p.locator('main')).to_contain_text('survivor sample')
         expect(p.locator('#equity')).to_be_visible()
     go('discovery')
+    expect(p.locator('#terminalPanel')).to_contain_text('527 observations')
+    if os.getenv('ORACLE_TERMINAL'):
+        p.locator('#tapeForm input').set_input_files(os.environ['ORACLE_TERMINAL'])
+        p.click('#tapeForm button')
+        expect(p.locator('#tapeChart svg')).to_be_visible()
+        p.click('#forgetTape button')
+        expect(p.locator('#tapeChart')).to_have_count(0)
     expect(p.locator('#scorePath svg')).to_be_visible()
     expect(p.locator('#dailyChart svg')).to_be_visible()
     expect(p.locator('#dailyPanel')).to_contain_text('62 sessions')
