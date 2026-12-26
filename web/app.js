@@ -1207,6 +1207,53 @@ function orderPreview(p) {
   );
 }
 
+let pack = null,
+  auditDate = "2012-01-03",
+  exitDate = "2022-10-28",
+  exitUnits = 1;
+function catalogPanel() {
+  const tw = Science.twitter,
+    claim = Science.claim(tw, exitDate, exitUnits);
+  const audit = pack ? Science.auditDead(pack.delisted, auditDate) : null;
+  return `<section class="card stack">${heading("U.S. stock archive", tag("Rankings disabled", "gold"))}
+ <form class="fields" id="stockLoad"><label>Local history file<input type="file" name="file" accept=".json" required></label><button>Validate and load</button></form>
+ ${
+   pack
+     ? `<div class="row">${pack.stocks.map((s, i) => button("issue:" + i, s.symbol, s === stock ? "primary" : "")).join("")}</div>
+ <p>Private import · ${pack.stocks[0].rows.length} sessions per stock · 2015-01-02 through ${esc(pack.through)}. Four surviving companies. No market-wide inference.</p>
+ <details><summary>Model transformations and file receipts</summary>
+ ${table(
+   ["Stock", "Ex-dates", "Splits", "Bars rounded", "Volume floors"],
+   pack.stocks.map((s) => [
+     s.symbol,
+     ...["dividends", "splits", "roundedBars", "volumeFloors"].map((k) => esc(s[k])),
+   ]),
+ )}
+ <p>Raw OHLC converted to cents. Unadjusted cash dividends are rounded once per position. Historical share volume is estimated by reversing later split factors and rounding down. Keep all exports private.</p>
+ ${table(
+   ["Source file", "Operator-supplied SHA-256"],
+   Object.entries(pack.sha256).map(([k, v]) => [esc(k), esc(v)]),
+ )}
+ </details>`
+     : `<p>Load a private archive from <code>us_history.py</code> or one security from <code>equities.py</code>. Built-in Apple and NVIDIA examples contain selected closes only.</p>
+ <details><summary>Build a local archive</summary><p>From the source folder run <code>python us_history.py /path/to/new-folder</code> with a new directory on your data drive. Select the generated oracle-us JSON file above. This optional download uses public EODHD and Alpha Vantage examples for private research.</p></details>`
+ }
+ </section><section class="card stack">${heading("Survivorship audit", tag("Incomplete universe", "gold"))}
+ ${
+   audit
+     ? `<form id="auditDate" class="fields"><label>Historical date<input type="date" required name="asOf" min="1978-05-01" max="2014-07-10" value="${auditDate}"></label><button>Inspect cohort</button></form>
+ <p>Of ${pack.delisted.length} stocks in the July 2014 Alpha Vantage delisted sample, ${audit.overlap.length} had reported listing intervals covering this date. ${audit.removed.length} had already exited. The remainder had not yet listed. Future delisting status cannot be used to pick stocks.</p>
+ <details><summary>Symbols in overlapping intervals</summary><p>${audit.overlap.map((r) => esc(r.symbol)).join(" · ") || "None"}</p></details>
+ <p>Missing contemporaneous roster, price paths and recovery evidence. No zero returns or automatic deletions.</p>`
+     : `<p>Today's tickers omit past failures and acquisitions. A private archive adds an audit of historical listing intervals. Missing outcomes remain unknown.</p>`
+ }
+ <h3>Delisting case · Twitter common stock</h3>
+ <form class="fields" id="terminal"><label>As of close<input type="date" required name="asOf" min="2013-11-07" max="${safeToday()}" value="${exitDate}"></label>${input("Eligible shares", "qty", exitUnits, 1, 1000000)}<button>Check entitlement</button></form>
+ ${claim.claim === null ? "<p>Before suspension. No exit claim shown.</p>" : `<p>Gross claim · <b>${usd(claim.claim / 100)}</b> · $54.20 per eligible share. Trading suspended October 28, 2022. The removal notice specified November 8. Receipt of funds is unverified. No cash is credited.</p>`}
+ <a href="${tw.source}" target="_blank" rel="noopener noreferrer">NYSE notice filed with the SEC · October 28, 2022 ↗</a>
+ </section>`;
+}
+
 let stock = Science.apple,
   entry = 0,
   units = 1;
@@ -1220,31 +1267,33 @@ function stocks() {
       "Historical closes · No broker connection",
       tag(stock.symbol + " · USD", "glow"),
     ) +
-    `<div class="gridy"><section class="card stack"><form id="stockForm" class="fields"><label>Buy at close<select name="entry">${choose(
+    `<div class="gridy">${catalogPanel()}<section class="card stack"><form id="stockForm" class="fields"><label>Buy at close<select name="entry">${choose(
       stock.rows.map((r, i) => [i, r[0]]),
       entry,
     )}</select></label>${input("Initial shares", "units", units, 1, 1000000)}<button class="primary">Replay holding</button></form>
-  <div class="row">${button("resetStock", "Apple")}${button("nvda", "NVIDIA")}${stock.bars ? button("sendLab", "Open in strategy lab", "primary") : ""}</div>
+  <div class="row">${button("resetStock", "Apple")}${button("nvda", "NVIDIA")}${stock.bars && !stock.exit ? button("sendLab", "Open in strategy lab", "primary") : ""}</div>
   <p>${stock === Science.nvidia ? 'NVIDIA · Five selected closes. The 10-for-1 split preceded the one-cent dividend on each new share. <a target="_blank" rel="noopener" href="https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2025">Issuer announcement ↗</a> · <a target="_blank" rel="noopener" href="https://finance.yahoo.com/quote/NVDA/history/">Price history ↗</a>' : stock === Science.apple ? "Seven selected Apple observations. The $0.82 dividend went ex on August 7 and paid August 13. Trading on a 4-for-1 basis began August 31." : "Operator import · Verify all prices and actions independently."} Buying at the ex-date close misses the dividend. Cash stays uninvested.</p></section>
   <div class="metrics">${metric("Starting value", money(path[0].value), path[0].date)}${metric("Ending shares", num(last.shares, 0), "After splits")}${metric("Dividends paid", money(last.cash), "Gross cash")}${metric("Holding return", pct(last.change), "Before fees and taxes", tone(last.change))}</div>
-  <section class="card">${heading("Holding value", tag(money(last.value), "glow"))}${chart("stockChart", "Value including accrued dividends at observed closes")}${source(esc(stock.source) + " · " + path[0].date + " – " + last.date + " · Equally spaced observations")}
+  <section class="card">${heading("Holding value", tag(money(last.value), "glow"))}${path.length > 60 ? "<p>Daily path · table shows endpoints and corporate actions only.</p>" : ""}${chart("stockChart", "Value including accrued dividends at observed closes")}${source(esc(stock.source) + " · " + path[0].date + " – " + last.date + (stock.exit ? " · Exit terms: " + esc(stock.exit.source) : " · Equally spaced observations"))}
   ${table(
     ["Date", "Raw close", "Event", "Shares", "Due", "Paid today", "Cash", "Total"],
-    path.map((x) => [
-      x.date,
-      money(x.close),
-      x.event,
-      x.shares,
-      money(x.due),
-      money(x.paid),
-      money(x.cash),
-      money(x.value),
-    ]),
+    path
+      .filter((x, i) => path.length <= 60 || i === 0 || i === path.length - 1 || x.event || x.paid)
+      .map((x) => [
+        x.date,
+        money(x.close),
+        x.event,
+        x.shares,
+        money(x.due),
+        money(x.paid),
+        money(x.cash),
+        money(x.value),
+      ]),
   )}</section>
   <section class="card stack"><h2>Evidence and imports</h2>
   ${stock === Science.apple ? `<div class="row"><a href="https://www.apple.com/newsroom/2020/07/apple-reports-third-quarter-results/" target="_blank" rel="noopener">Apple announcement ↗</a><a href="https://www.statmuse.com/money/ask/apple-stock-price-june-2020-to-aug-2020-unadjusted" target="_blank" rel="noopener">Unadjusted prices ↗</a><a href="https://finance.yahoo.com/quote/AAPL/history/" target="_blank" rel="noopener">Ex-date history ↗</a></div>` : ""}
   <p>Load an authorized JSON series in memory. Each row uses date, raw close in cents, dividend cents on ex-date, payment date, split numerator and denominator. Use the example for optional columns. Adjusted data would double count actions. Use equities.py to include daily OHLCV for strategy testing. The selected examples contain closes only.</p>
-  <div class="row">${button("exampleStock", "Download example")}</div><form class="fields" id="stockLoad"><label>Historical JSON<input type="file" name="file" accept=".json" required></label><button>Validate and load</button></form></section></div>`;
+  <div class="row">${button("exampleStock", "Download example")}</div></section></div>`;
   redraw = () =>
     plot(
       "stockChart",
@@ -1448,9 +1497,16 @@ async function action(code) {
     if (a === "heat" || a === "tenor") window.scrollTo(0, 0);
     return;
   }
+  if (a === "issue") {
+    stock = pack.stocks[+v];
+    entry = 0;
+    units = 1;
+    return stocks();
+  }
   if (a === "exampleStock") return download(Science.apple, "AAPL-actions.json");
   if (a === "sendLab") {
     if (forecast) throw Error("Settle the pending prediction first.");
+    if (stock.exit) throw Error("Terminal histories are holding-replay only.");
     Q.validate(stock.bars);
     if (
       stock.rows.length !== stock.bars.length ||
@@ -1464,7 +1520,7 @@ async function action(code) {
       v.toString(16).padStart(2, "0"),
     ).join("");
     dataset = {
-      name: stock.symbol + " · actions",
+      name: stock.symbol + (pack?.stocks.includes(stock) ? " · survivor sample" : " · actions"),
       id: "equity-" + digest,
       source: stock.source,
       asOf: stock.bars.at(-1).date,
@@ -1671,11 +1727,27 @@ document.addEventListener("submit", (e) => {
       case "regimeForm":
         fx = { code: p.code, period: p.period, rule: Number(p.rule), bps: Number(p.bps) };
         return regimes();
+      case "auditDate":
+        Science.auditDead(pack.delisted, p.asOf);
+        auditDate = p.asOf;
+        return stocks();
+      case "terminal":
+        Science.claim(Science.twitter, p.asOf, +p.qty);
+        exitDate = p.asOf;
+        exitUnits = +p.qty;
+        return stocks();
       case "stockLoad": {
         if (p.file.size > 8388608) throw Error("Limit 8 MiB");
         const data = JSON.parse(await p.file.text());
-        Science.equity(data);
-        stock = data;
+        if (data.format === "oracle-us-1") {
+          Science.validatePack(data, Q);
+          pack = data;
+          stock = data.stocks[0];
+        } else {
+          Science.equity(data);
+          pack = null;
+          stock = data;
+        }
         entry = 0;
         units = 1;
         return stocks();

@@ -284,7 +284,12 @@
       );
       check(
         (div === 0 && pay === null) ||
-          (integer(div) && day(pay) && pay >= date && days.has(pay) && n === d),
+          (typeof div === "number" &&
+            integer(div * 2) &&
+            day(pay) &&
+            pay >= date &&
+            days.has(pay) &&
+            n === d),
         "Require a payment row and separate split and ex dates.",
       );
       prev = date;
@@ -297,7 +302,7 @@
         );
         shares = (shares * n) / d;
         if (div) {
-          const amount = shares * div;
+          const amount = Number((BigInt(shares) * BigInt(2 * div) + 1n) / 2n);
           due += amount;
           pending.set(pay, (pending.get(pay) || 0) + amount);
         }
@@ -321,6 +326,40 @@
           .join(" · "),
       });
     }
+    if (data.exit !== undefined) {
+      const exit = data.exit;
+      const last = result.at(-1);
+      check(
+        exit &&
+          typeof data.issue === "string" &&
+          data.issue.trim() &&
+          data.issue === exit.id &&
+          data.symbol === exit.symbol &&
+          exit.lastSession === last.date &&
+          validDate(exit.end) &&
+          exit.end > last.date &&
+          exit.end <= new Date().toISOString().slice(0, 10),
+        "Check issue identity and final trading session.",
+      );
+      const outcome = claim(exit, exit.end, shares);
+      check(
+        outcome.claim !== null,
+        "ABSTAIN · missing or late terminal recovery evidence. No terminal return.",
+      );
+      const value = cash + due + outcome.claim;
+      check(Number.isSafeInteger(value), "Terminal value exceeds exact cents.");
+      result.push({
+        date: exit.end,
+        close: null,
+        shares: 0,
+        cash,
+        due: due + outcome.claim,
+        paid: 0,
+        value,
+        change: value / initial - 1,
+        event: "Exit claim · uncollected",
+      });
+    }
     return result;
   }
 
@@ -336,7 +375,111 @@
       ["2024-06-28", 12354],
     ],
   };
-  const api = { nvidia, apple, equity, scenario, latency, grade, rateAudit };
+  // Historical removal is not a sale. A cash claim is never buying power.
+  const twitter = Object.freeze({
+    symbol: "TWTR",
+    id: "0001418091-common",
+    start: "2013-11-07",
+    lastSession: "2022-10-27",
+    end: "2022-10-28",
+    removal: "2022-11-08",
+    known: "2022-10-28",
+    recovery: 5420,
+    source: "https://www.sec.gov/Archives/edgar/data/876661/000087666122000890/ruleprovisionnotice.htm",
+  });
+  const validDate = (s) =>
+    typeof s === "string" &&
+    /^\d{4}-\d\d-\d\d$/.test(s) &&
+    Number.isFinite(Date.parse(s)) &&
+    new Date(s).toISOString().slice(0, 10) === s;
+  function claim(issue, asOf, qty) {
+    if (!validDate(asOf) || !validDate(issue.end) || !Number.isSafeInteger(qty) || qty <= 0)
+      throw Error("Invalid exit query");
+    if (asOf < issue.end) return { state: "BEFORE EXIT", claim: null };
+    if (
+      !validDate(issue.known) ||
+      asOf < issue.known ||
+      typeof issue.source !== "string" ||
+      !issue.source.trim() ||
+      !Number.isSafeInteger(issue.recovery) ||
+      issue.recovery < 0
+    )
+      return { state: "ABSTAIN", claim: null };
+    const amount = issue.recovery * qty;
+    if (!Number.isSafeInteger(amount)) throw Error("Unsafe amount");
+    return { state: "GROSS CLAIM", claim: amount };
+  }
+  function auditDead(records, asOf) {
+    if (!validDate(asOf) || asOf > "2014-07-10" || !Array.isArray(records) || !records.length)
+      throw Error("Check archive date.");
+    const ids = new Set(),
+      overlap = [],
+      removed = [];
+    for (const r of records) {
+      if (
+        !r ||
+        typeof r.id !== "string" ||
+        !r.id ||
+        ids.has(r.id) ||
+        typeof r.symbol !== "string" ||
+        !validDate(r.start) ||
+        !validDate(r.end) ||
+        r.end < r.start ||
+        r.end > "2014-07-10" ||
+        r.recovery !== null
+      )
+        throw Error("Invalid or duplicate historical listing.");
+      ids.add(r.id);
+      if (r.start <= asOf) (asOf < r.end ? overlap : removed).push({ id: r.id, symbol: r.symbol });
+    }
+    return { overlap, removed, ranking: "DENY" };
+  }
+  function validatePack(data, quant) {
+    const names = ["AAPL", "MSFT", "AMZN", "TSLA"];
+    if (
+      data.scope !== "survivor-examples" ||
+      data.stocks?.length !== 4 ||
+      data.delisted?.length !== 428 ||
+      !validDate(data.through) ||
+      !data.sha256 ||
+      Object.keys(data.sha256).length !== 13 ||
+      Object.values(data.sha256).some((x) => typeof x !== "string" || !/^[a-f0-9]{64}$/.test(x))
+    )
+      throw Error("Incomplete private research pack.");
+    auditDead(data.delisted, "2014-07-10");
+    for (const [i, s] of data.stocks.entries()) {
+      equity(s);
+      quant.validate(s.bars);
+      if (
+        s.symbol !== names[i] ||
+        s.rows[0][0] !== "2015-01-02" ||
+        s.rows.at(-1)[0] !== data.through ||
+        s.bars.length !== s.rows.length ||
+        s.rows.length !== data.stocks[0].rows.length ||
+        s.rows.some(
+          (r, j) =>
+            r[0] !== data.stocks[0].rows[j][0] ||
+            s.bars[j].date !== r[0] ||
+            Math.round(100 * s.bars[j].close) !== r[1],
+        )
+      )
+        throw Error("Mismatched equity calendar or raw price.");
+    }
+  }
+
+  const api = {
+    twitter,
+    claim,
+    auditDead,
+    validatePack,
+    nvidia,
+    apple,
+    equity,
+    scenario,
+    latency,
+    grade,
+    rateAudit,
+  };
   if (typeof module !== "undefined") module.exports = api;
   else root.Science = api;
 })(globalThis);

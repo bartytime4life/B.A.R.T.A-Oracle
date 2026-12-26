@@ -150,7 +150,8 @@
       if (
         date !== b.date ||
         close !== Math.round(b.close * 100) ||
-        ![n, d, div].every(Number.isSafeInteger) ||
+        typeof div !== "number" ||
+        ![n, d, div * 2].every(Number.isSafeInteger) ||
         n <= 0 ||
         d <= 0 ||
         div < 0 ||
@@ -183,8 +184,9 @@
       levels.push(level(b.close));
       openUp.push(
         i > 0 &&
-          BigInt(Math.round(b.open * 100)) * BigInt(b.n ?? 1) + BigInt(b.div ?? 0) * BigInt(b.d ?? 1) >
-            BigInt(Math.round(prior.open * 100)) * BigInt(b.d ?? 1),
+          2n * BigInt(Math.round(b.open * 100)) * BigInt(b.n ?? 1) +
+            BigInt(2 * (b.div ?? 0)) * BigInt(b.d ?? 1) >
+            2n * BigInt(Math.round(prior.open * 100)) * BigInt(b.d ?? 1),
       );
       if (!Number.isFinite(levels[i]) || levels[i] <= 0) throw Error("Unrepresentable adjusted price.");
     }
@@ -289,7 +291,7 @@
         shares = integer(integer(shares * n) / d);
         if (opening) target = Math.floor(integer(target * n) / d);
       }
-      const entitled = integer(shares * (b.div || 0));
+      const entitled = integer(Number((BigInt(shares) * BigInt(2 * (b.div || 0)) + 1n) / 2n));
       if (entitled) {
         pending.set(b.pay, integer((pending.get(b.pay) || 0) + entitled));
         due = integer(due + entitled);
@@ -622,5 +624,5 @@
     return { start, end, n, family, costs };
   }
 
-  return { version: "1.1.0", strategies, defaults, demo, validate, run, evaluate, robustness };
+  return { version: "1.2.0", strategies, defaults, demo, validate, run, evaluate, robustness };
 });

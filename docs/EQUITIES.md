@@ -1,5 +1,7 @@
 # Historical equity replay
 
+See [U.S. history](US-HISTORY.md) for the multi-stock adapter, half-cent dividend treatment and terminal holding schema.
+
 In Equity history, select a close and share count. Replay uses whole shares, exact integer USD cents and no financing, costs, reinvestment or taxes. The series has selected dates, so its lines do not imply uninterrupted daily coverage. The example buys one share for $435.75 at the August 3, 2020 close. On August 7 an eligible holder accrues 82 cents. The August 13 payment transfers that receivable to cash. On August 31 one share becomes four. At $129.04 each, the four shares plus cash equal $516.98. An August 7 close buyer receives no dividend. This is an accounting check on historical observations, with no order or recommendation.
 
 Evidence checked December 26, 2026
