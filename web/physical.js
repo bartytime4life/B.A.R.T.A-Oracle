@@ -103,6 +103,35 @@ function financingPanel(link,money) {
   </section></div>`;
 }
 
+function qualityPanel(link){
+  const d=globalThis.EquitAI.assetQuality;
+  const ratio=(a,b)=>a+" / "+(a+b);
+  const labels={loss:"Net losses up",late:"Problem assets up",both:"Both up",both10:"Both up ≥10 bp"};
+  const cells=Object.entries(labels).map(([key,label])=>{
+    const a=d.scores[key],m=d.matched[key];
+    return [label,ratio(a.tp,a.fn),ratio(a.fp,a.tn),a.missing,ratio(m.fp,m.tn)];
+  });
+  const change=pair=>{
+    if(!pair)return "Unavailable";
+    const delta=pair[0]-pair[1];
+    return (pair[1]/100).toFixed(2)+"% → "+(pair[0]/100).toFixed(2)+"% ("+(delta>0?"+":"")+delta+" bp)";
+  };
+  const reports=rows=>table(["Lender","Annual filing","Net loss rate","Problem measure","Problem rate","365-day outcome"],
+    rows.map(r=>[esc(r.name),link(r.report.url,r.report.filed),change(r.loss),esc(r.kind),change(r.late),esc(r.label)]));
+  return `<section id="assetQuality" class="card stack">
+    ${heading("Do problem loans give earlier warning?",tag(d.verdict,"gold"))}
+    <p>Problem asset rates rose before all three Chapter 11 cases. They also rose in 18 of 35 comparison filings. FINOVA’s write-off rate fell as nonaccruing assets rose.</p>
+    ${table(["Year-over-year rule","Detected","False alerts","Missing","False alerts · same filings"],cells)}
+    <p>The last column compares all rules on the same 22 non-event filings. Two acquisitions are excluded. A 10 basis point rise equals 0.10 percentage points. That threshold is exploratory.</p>
+    ${reports(d.rows.filter(r=>r.label==="Chapter 11"))}
+    ${source("SEC annual filings · 1999–2025 · 49 reports from eight selected lenders · definitions vary by issuer")}
+    <details><summary>Inspect all 49 filings and missing rates</summary>
+      <p>Prior → current within each filing. Delinquency, nonaccrual and nonperformance are different measures. A missing rate never counts as zero. Repeated reports from a selected sample cannot establish default probabilities.</p>
+      ${reports(d.rows)}
+    </details>
+  </section>`;
+}
+
 function distressPanel(link){
   const d=globalThis.EquitAI.distressStudy, [strict,loose]=d.scores;
   const ratio=(a,b)=>a+" / "+(a+b);
@@ -237,7 +266,7 @@ function physical() {
   const rows=Object.keys(labels).map(k=>[labels[k],errors[k]===null?"—":num(errors[k]*100,2)+" pp",
     errors[k]===null?"—":num((errors.persistence-errors[k])*100,2)+" pp"]);
   exportData={researchOnly:true,tradeEligible:false,sourceSha256:data.sha256,reviewed:data.reviewed,
-    distressStudy:globalThis.EquitAI.distressStudy, returnStudy:globalThis.EquitAI.returnStudy, creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
+    assetQuality:globalThis.EquitAI.assetQuality, distressStudy:globalThis.EquitAI.distressStudy, returnStudy:globalThis.EquitAI.returnStudy, creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
     obligationsCents:data.contracts[year],filters:data.awardFilter,sources:data.sources};
   main.innerHTML=title("Physical economy","Freight research · US carriers · reviewed "+data.reviewed,
     button("export",ico("download")+" Export study"))+
@@ -263,6 +292,7 @@ function physical() {
     </section></div>
     ${fleetPanel(ticker,series,link)}
     ${financingPanel(link,money)}
+    ${qualityPanel(link)}
     ${distressPanel(link)}
     ${returnPanel(link)}
     ${creditPanel(link)}
