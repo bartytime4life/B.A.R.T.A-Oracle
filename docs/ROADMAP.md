@@ -6,7 +6,7 @@
 |---|---|---|
 | 13 · Population lab | [PR #42](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/42) merged | [Selection bias diagnosis](POPULATION.md) |
 | 14 · Recovery replay | [PR #43](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/43) | [Protocol](CHRONOLOGY-DESIGN.md) · [Methods and results](CHRONOLOGY.md) |
-| 15 · Missing outcomes | Proposed | Review 461 unknown outcomes, starting with 94 Form 15 or 25 leads. Keep filing events separate from cash-flow labels and shareholder proceeds. |
+| 15 · Missing outcomes | [Tracker #47](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/47) | [Ghost registry](GHOST.md) · 28 corroborated Q1 results, 433 unresolved. Research only. |
 
 The Phase 14 [tested build](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/cc21ce166cffde3dbf11fe17c46faed876c7dddf) passed 246 tests each on Python 3.12 and 3.13 and 51 Node tests locally. See the [PR checks](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/43/checks) for current hosted results. Research remains **ABSTAIN**.
 
@@ -196,3 +196,7 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 ## Recovery replay · Phase 30C-2B-14
 
 [Chronological reconstruction](CHRONOLOGY.md) freezes first signals, preserves unknowns, separates historical results from as-of features and adds original filing header validation. Rejected for promotion. Both bootstrap intervals cross zero and missing outcomes permit either sign. Next resolve direct Q1 statement coverage and corporate exits among unlabelled cases before more modelling. Preserve v11 and the 2016+ seal.
+
+## Phase 15 · forensic review
+
+The [v13 study](GHOST.md) adds a retrospective layer without changing historical signals. Reject promotion. The interval still crosses zero. Next prioritize the 112 documents without a unique eligible direct cash-flow fact and 43 submissions that failed the single-instance check. Review actual statement scope and unit evidence. Keep unconfirmed shareholder settlements unknown and the 2016+ holdout sealed.
