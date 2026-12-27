@@ -669,17 +669,29 @@ function gapReport() {
   issues.sort((a, b) => (a.missing ?? Infinity) - (b.missing ?? Infinity) ||
     b.longest - a.longest || (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
   return {
+    ...(horizonOTC === "60" ? { originalSeven: globalThis.EquitAI.otcReview } : {}),
     schema: "oracle-otc-coverage-1", horizon: Number(horizonOTC), settlementSha256,
     reviewed: closeReview.reviewed, source: "https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data",
     scope: "Retrospective SEC prior-close references on a US exchange calendar proxy. No trading or backtests.",
     gapDefinitions: {
-      absent: "No eligible reference. January 8, 2025 is excluded because the following settlement dates are ambiguous.",
+      absent: "No eligible reference. The January 9, 2025 settlement is mapped to January 8. January 10 is excluded.",
       withheld: "Settlement row retained without a usable price.",
       short: "The reviewed period is shorter than the requested interval.",
     },
     method: "Earliest interval with fewest missing sessions. Ranges cover only that interval. Complete windows overlap.",
     issues,
   };
+}
+function otcChecks(link) {
+  const { cases, calendar, holiday, reviewed, scope } = globalThis.EquitAI.otcReview;
+  return `<details id="sevenChecks"><summary>Spirit and Proterra · seven original gaps · one SEC reference restored</summary>
+<p>${link(calendar, "NSCC notice A9538")} confirms settlement continued during the January 9 market closure. January 8 has a cent-level reference. January 10 contributes no duplicate.</p>
+${table(["Issue", "Session", "SEC prior close", "Settlement checked", "Review", "Public comparisons"],
+    cases.map(x => [x.symbol, x.reference, x.secCents === null ? "Open" : usd(x.secCents / 100),
+      x.settlementChecked ? link(x.archive, x.settlementChecked) : link(holiday, "Oct 9 · no settlement"), x.status,
+      Object.entries(x.comparisons).map(([label, url]) => link(url, label)).join(" · ")]))}
+${source(reviewed + " · " + esc(scope))}
+<p>Select 60 sessions in Compare OTC histories to include these checks in the gap report.</p></details>`;
 }
 function gapPanel(link) {
   const report = gapReport();
@@ -690,7 +702,7 @@ function gapPanel(link) {
     [5,20,60,120].map(n => [n, n + " sessions"]), horizon)}</select></label>
 <button>Compare</button>${button("gapExport", "Export gap report")}</form>
 <p id="gapCounts">${count("covered")} covered · ${count("gaps")} interrupted · ${count("short")} too short. Select a symbol to inspect all runs and gaps.</p>
-<p>Counts cover the entire review period. Absent means no eligible reference, including January 8, 2025 due to settlement timing. Withheld means a record lacks a usable price. The last two columns show the earliest interval with the fewest gaps. Overlapping windows share observations. Use this comparison only to locate missing evidence.</p>
+<p>Counts cover the entire review period. Absent means no eligible reference. Withheld means a record lacks a usable price. The last two columns show the earliest interval with the fewest gaps. Overlapping windows share observations. Use this comparison only to locate missing evidence.</p>
 ${table(["Issue", "Priced", "Absent", "Withheld", "Longest run", "Complete windows", "Closest interval", "Missing"],
     issues.map(x => [button("gapIssue:" + x.symbol, x.symbol), x.priced, x.absent, x.withheld,
       x.longest, x.completeWindows, x.status === "short" ? "Too short" : x.first + " – " + x.last, x.missing ?? "—"]))}
@@ -706,6 +718,7 @@ function settlementPanel(link) {
   return `<section class="card stack" id="settlementPanel">
 ${heading("Earlier prices & OTC evidence", tag("Retrospective only", "gold"))}
 <p>SEC settlement files report the prior day's close when available. The reference session is inferred from the US calendar. No record means no observation. An outstanding fail balance measures unsettled shares, not trading volume or shareholder proceeds.</p>
+${otcChecks(link)}
 ${gapPanel(link)}
 <form id="settleForm" class="fields"><label>Issue and market<select name="issue">${choose(
     Object.entries(data).map(([s, v]) => [

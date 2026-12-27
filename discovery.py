@@ -146,7 +146,7 @@ def bundle():
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
     data = dict(closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
-                settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
+                otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
