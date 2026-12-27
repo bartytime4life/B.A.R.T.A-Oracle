@@ -280,5 +280,8 @@ if __name__=="__main__":
             result=watch(data,symbol,args.as_of,((args.archive or args.submissions)/(symbol+"sub")).read_bytes())
         else:
             result=review(data,symbol,args.as_of)
+        if result.get("pending"):
+            from preservation import reconcile
+            result=reconcile(result)
         results.append(result)
     print(canonical(results))

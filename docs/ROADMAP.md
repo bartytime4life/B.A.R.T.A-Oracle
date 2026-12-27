@@ -85,3 +85,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — 148 primary-document screens, four targeted notes, two plan exhibits, three operating recoveries, fixed FY22 cohort and offline metadata replay.
 - Experimental — topic changes and warning comparisons. No rule selected.
 - Open — complete exhibit adjudication, reconcile Royal Caribbean reporting vintages, add date-matched survivors and failed issuers, reserve a new evaluation cohort, test calibration and shareholder returns. Local AI validation and management claims tracking remain future work.
+
+## Capital review
+
+- Implemented — event classifications for 148 primaries, 226 linked HTML exhibit screens, six petition histories and four operating comparisons. No automatic contract clearance.
+- Rejected for promotion — annual cash-decline screens underperformed in the tested window.
+- Next — assemble issuer-independent, filing-date price windows including failed companies, verify dividend and exit coverage, then reserve an unexamined period before testing.
