@@ -95,3 +95,7 @@ The [November 2026 archive expansion](docs/SECURITY-HISTORY.md#november-2026-arc
 In Data discovery → Earlier prices & OTC evidence, expand **Compare OTC histories**. Choose 5, 20, 60 or 120 consecutive reference sessions and select Compare. Select a ticker to inspect its runs or export a JSON gap report for all 22 symbols. [Read the coverage audit](docs/SECURITY-HISTORY.md#otc-window-audit) before interpreting the counts.
 
 [Review the seven Spirit and Proterra gaps](docs/SECURITY-HISTORY.md#seven-original-otc-gaps-reviewed-december-26-2026). The January 9 settlement correction brings OTC coverage to 1,961 references. Six of the seven target dates remain open.
+
+### Quarterly watch
+
+Open **Quarterly watch** to compare dated credit disclosures for Yellow, J.B. Hunt, Spirit Airlines and Proterra. Select a filing to replay the information available by that day and export a review. See [quarterly monitoring](docs/QUARTERLY.md) for the local SEC queue, calculations and coverage limits.

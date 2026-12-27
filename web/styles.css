@@ -1058,3 +1058,12 @@ dialog::backdrop {
 .radarInputs output {float:right;color:var(--accent)}
 .radarInputs input {display:block;width:100%;padding:0}
 @media(max-width:660px){.radarStats{grid-template-columns:1fr}.radarBars{grid-template-columns:repeat(3,1fr)}.radarBar{grid-template-rows:1fr 75px auto}}
+
+#qw, #qw .card {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#qw :is(.columns > *,label,.row){min-width:0}
+.qwSeries {display:grid;gap:12px}
+.qwSeries>div {display:grid;grid-template-columns:80px 1fr 72px;align-items:center;gap:10px;font-size:12px;font-variant-numeric:tabular-nums}
+.qwSeries span {color:var(--muted)}
+.qwSeries strong {text-align:right}
+.qwSeries>div>div {background:var(--layer);border-radius:4px;overflow:hidden}
+.qwSeries i {display:block;height:12px;border-radius:4px}

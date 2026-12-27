@@ -202,6 +202,19 @@ def exercise(p, url, online, screenshots=None):
         p.locator('#test button').click()
         expect(p.locator('main')).to_contain_text('survivor sample')
         expect(p.locator('#equity')).to_be_visible()
+    go('quarterly')
+    expect(p.locator('#qw')).to_contain_text('$125.4m')
+    expect(p.locator('#qw')).not_to_contain_text('Waiver changes')
+    p.select_option('#qwDay','2023-07-10')
+    expect(p.locator('#qw')).to_contain_text('Waiver changes')
+    p.select_option('#qwDay','2023-08-14')
+    expect(p.locator('#qw')).to_contain_text('No prepetition countdown')
+    p.select_option('#qwName','SAVE')
+    expect(p.locator('#qw')).to_contain_text('2024-12-23')
+    p.select_option('#qwDay','2024-08-01')
+    expect(p.locator('#qw')).not_to_contain_text('2024-12-23')
+    p.select_option('#qwName','JBHT')
+    expect(p.locator('#qw')).to_contain_text('$918.1m')
     go('radar')
     expect(p.locator('#radarLab')).to_contain_text('$6.7m')
     p.locator("#radarLab summary").filter(has_text="Reveal subsequent").click()
@@ -403,7 +416,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('main')).to_contain_text('<b>probe</b>')
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','discovery','council','data','journal','desk']:
+        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()

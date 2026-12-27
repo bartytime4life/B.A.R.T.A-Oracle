@@ -73,3 +73,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 3. **Research validity.** Freeze the protocol, benchmark, after-cost return, risk budget, test family, minimum detectable effect and final horizon before collecting new data. Preserve failed and excluded attempts with reasons. Require independent code and data replication, a sensitivity report, calibration and uncertainty. An inconclusive comparison leaves the simpler benchmark in place. Do not infer alpha from this fixture.
 4. **Operational rehearsal.** Require zero duplicate fills under retries, zero trades after stop and zero unresolved accounting differences. Test partial fills, disconnections, stale and conflicting quotes, broker outages, shutdown and reconciliation before paper connectivity. Stop on the first unexplained difference. Preserve evidence and restore a verified previous build to a separate directory.
 5. **Human acceptance.** Confirm the owner can identify source, timestamp, downside, costs, assumptions and reasons to abstain without reading source code. Record time to complete a first comparison and inspect a rejection. Validate keyboard-only access, screen-reader output, tablet and actual phone browsers. No connected finance measurements or financial recommendations are included in this evaluation.
+
+## Quarterly credit monitoring
+
+- Implemented for review — four issuer histories, dated amendments, capacity and covenant changes, deadline windows, offline export and an opt-in submissions check.
+- Experimental — Yellow's net capacity proxy. Require direct borrowing-base certificates and comparable definitions before interpreting a decline as collateral deterioration.
+- Pending — adjudicate unmatched filings, capture additional matched survivors, validate against subsequent credit events and measure lead times and false alarms. No promotion or trading.
