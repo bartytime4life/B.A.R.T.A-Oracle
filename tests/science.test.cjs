@@ -283,3 +283,22 @@ test("Reject silent survivor imports, reused symbols and invented terminal payme
     a.throws(() => check({symbol:"TWTR",issue:life.twitter.id,exit:{...life.twitter,...patch}}));
   a.throws(() => check({symbol:"OTHER",issue:life.twitter.id}));
 });
+
+test("Physical economy restricts predictors to preceding annual observations", () => {
+  const {freightExperiment} = require("../web/physical.js");
+  const {companies,trade} = require("../evidence/physical.json");
+  for (const {rows} of Object.values(companies)) {
+    const run = freightExperiment(rows,trade,"Canada");
+    a.equal(run.verdict,"ABSTAIN");
+    a.equal(run.periods.length,6);
+    a.equal(run.periods[0].estimates.fleet,
+      ((rows[1].revenue/rows[0].revenue-1)+(rows[1].units/rows[0].units-1))/2);
+    a.equal(freightExperiment(rows.slice(0,2),trade,"Canada").errors.fleet,null);
+    const changed = structuredClone(rows);
+    changed.at(-1).revenue *= 2;
+    a.deepEqual(freightExperiment(changed,trade,"Canada").periods.at(-1).estimates,
+                run.periods.at(-1).estimates);
+    a.throws(()=>freightExperiment(rows.slice().reverse(),trade,"China"));
+    a.throws(()=>freightExperiment(rows,{},"Canada"));
+  }
+});

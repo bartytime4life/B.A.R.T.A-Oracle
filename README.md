@@ -4,6 +4,7 @@ A local investment research workbench. **Research only.** Historical data includ
 See [continuous U.S. stock imports and delisting controls](docs/US-HISTORY.md) for the optional private archive.
 See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, source search and filing and delisting checks.
 See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original SEC figures, private daily prices and exit outcomes.
+See [Physical economy](docs/PHYSICAL-ECONOMY.md) for carrier histories, trade flows, federal contracts and revenue experiments.
 
 
 ## Start here

@@ -145,7 +145,8 @@ def bundle():
              removal=x["removal"], suspended=x["suspended"], source=x["url"]) for x in evidence["exits"]]
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
-    data = dict(closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    from physical import release as physical_release
+    data = dict(physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,

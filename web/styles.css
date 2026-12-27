@@ -1021,3 +1021,14 @@ dialog::backdrop {
 #notice {
   pointer-events: none;
 }
+#physical .econChain {
+  display: grid;
+  border-left: 2px solid var(--accent);
+  gap: 6px;
+  padding: 12px 16px;
+  background: var(--tint);
+  border-radius: 0 10px 10px 0;
+}
+#physical .value {font-size:clamp(19px,2vw,28px)}
+#physical .source {overflow-wrap:anywhere;display:block}
+#physical details summary {cursor:pointer}
