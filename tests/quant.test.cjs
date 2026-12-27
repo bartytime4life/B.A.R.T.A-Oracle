@@ -405,3 +405,26 @@ test("Economic momentum survives a split and validation respects the reserved wi
   assert.deepEqual(robustness(bars, cfg, rows), robustness(bars, cfg));
   assert.notDeepEqual(evaluate(bars, cfg, { rows }), evaluate(bars, cfg));
 });
+
+const {liquidityScenario,radarFields}=require("../web/radar.js");
+const defaults=Object.fromEntries(Object.entries(radarFields).map(([k,v])=>[k,v[4]]));
+const liquidityFixture={cash:1000,cfo:-100,capex:200,current:200,long:800,facility:500,revenue:36500,schedule:[800]};
+test("Liquidity bridge excludes unavailable sources and handles missing data",()=>{
+  const base=liquidityScenario(liquidityFixture,defaults);
+  assert.equal(base.months,40);
+  assert.equal(base.gap,100);
+  assert.equal(base.draw,0);
+  assert.equal(liquidityScenario({...liquidityFixture,schedule:[null]},defaults).gap,null);
+  assert.equal(liquidityScenario({...liquidityFixture,cash:null},defaults).state,"ABSTAIN");
+  assert.equal(liquidityScenario({...liquidityFixture,facility:null},{...defaults,draw:10}).state,"ABSTAIN");
+  assert.throws(()=>liquidityScenario(liquidityFixture,{...defaults,roll:110}));
+});
+test("Simultaneous funding shocks use post-decline collections and signed cash",()=>{
+  const x=liquidityScenario(liquidityFixture,{...defaults,roll:50,draw:100,haircut:20,rate:500,delay:10,sales:20,defaults:1,costs:2});
+  assert.equal(x.sales,2190);
+  assert.equal(x.interest,25);
+  assert.equal(x.draw,400);
+  assert.equal(x.delay,800);
+  assert.equal(x.principal,400);
+  assert.equal(x.balance,1000+400-800-300-2190-25-365-730-400);
+});
