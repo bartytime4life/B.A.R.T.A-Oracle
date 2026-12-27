@@ -1,6 +1,6 @@
 # Physical economy · freight pilot
 
-Open **Intelligence → Physical economy** in Oracle. Switch issuer, fiscal year and trade partner. The year controls the inspection window. The experiment uses all completed pairs and the SAFER card stays at its dated snapshot. Export study saves the inputs and model comparisons locally. No refresh, inference service, scheduler or brokerage runs on page load.
+Open **Intelligence → Physical economy** in Oracle. Switch issuer, fiscal year and trade partner. The year controls the inspection window. The experiment uses completed pairs through the selected year and the SAFER card stays at its dated snapshot. Export study saves the inputs and model comparisons locally. No refresh, inference service, scheduler or brokerage runs on page load.
 
 ## What does fleet growth tell us?
 
@@ -36,11 +36,11 @@ python physical.py "$DATA14TB/oracle/fleet" --census "$AUTHORIZED_CSV" --observe
 
 Refresh uses fixed public endpoints, throttling, redirect refusal and byte limits. After successful extraction, candidate.json is saved before the revision check. A changed input stops promotion even when numbers agree. Compare source digests, schema, values and dates. Review manually curated snapshots and relationships separately. Require a reviewed PR to update evidence/physical.json and its PIN. The original automated panel replay digest is `1eeb702370043151bb07a7ca386b981d940580f7f377e959c73e0f446bab8e60`. It excludes manual fields and the retrieval clock.
 
-For optional FMCSA imports use an authorized Company Census CSV with DOT_NUMBER, LEGAL_NAME, POWER_UNITS, TOTAL_DRIVERS, MCS150_DATE and STATUS_CODE. Observation date is YYYY-MM-DD. The private fleet.sqlite3 journal is separate from the display. Keep raw files access-controlled. Only approved carrier totals, dates and provenance enter the journal. A repeated or stale form is weak evidence of change. Never backfill an earlier date from a current snapshot.
+For optional FMCSA imports use an authorized Company Census CSV with DOT_NUMBER, LEGAL_NAME, POWER_UNITS, TOTAL_DRIVERS, MCS150_DATE and STATUS_CODE. Observation date is YYYY-MM-DD. The [fleet monitor](FLEET.md) reads fleet.sqlite3 from the local app home. Keep raw files access-controlled. Only approved carrier totals, dates and provenance enter the journal. A repeated or stale form is weak evidence of change. Never backfill an earlier date from a current snapshot.
 
 ## Next validation gates
 
 1. Archive successive authorized carrier releases and review identity changes, stale reports and missing carriers. Add failed and acquired peers before generalizing. Keep unresolved OTC prices missing.
 2. Test operational divergence against later margins. Require dated, genuinely available vintages for imports, contracts and Kansas crop pressure before predictive use. Review Kansas Frontier Matrix licensing and publication holds separately.
 3. Treat [Capital Group’s active equity discussion](https://www.capitalgroup.com/advisor/investments/equities/active-us-equity-outcomes.html) as a hypothesis source. Compare rolling net total returns, downside capture and drawdowns against risk-matched passive alternatives including closed funds, expenses and benchmark definitions. Block performance claims without licensed histories and independent replication.
-4. Defer UCC, manifests, AIS, remote sensing, job postings and location feeds until access, retention, privacy and historical coverage are documented. No person-level tracking. Local Qwen and Shake & Bake reviews may explain cited facts only after qualification. No model promotion or trading.
+4. Expand UCC beyond the Colorado pilot only after a separate review. Defer manifests, AIS, remote sensing, job postings and location feeds until access, retention, privacy and historical coverage are documented. No person-level tracking. Local Qwen and Shake & Bake reviews may explain cited facts only after qualification. No model promotion or trading.

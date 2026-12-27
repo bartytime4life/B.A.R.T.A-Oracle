@@ -167,7 +167,10 @@ class Handler(BaseHTTPRequestHandler):
             if len(data) != length:
                 raise ValueError("Incomplete request.")
             action, payload = _parse(data)
-            if action == "interpret":
+            if action == "fleetReport" and payload == {}:
+                from fleet_watch import report
+                result = report(self.server.fleet_home)
+            elif action == "interpret":
                 from council import interpret
                 result = interpret(payload)
             elif action in LocalPaper.ACTIONS:
@@ -196,6 +199,7 @@ class OracleServer(ThreadingHTTPServer):
             self.origin = f"http://{self.authority}"
             self.token = secrets.token_hex(32)
             self.launch_url = f"{self.origin}/#{self.token}"
+            self.fleet_home = Path(home).expanduser()
             self.core = Core(Path(home).expanduser() / "oracle.sqlite3", LAB_PRICE)
             self.paper = LocalPaper(self.core, LAB_PRICE)
         except Exception:

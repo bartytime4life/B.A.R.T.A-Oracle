@@ -1032,3 +1032,6 @@ dialog::backdrop {
 #physical .value {font-size:clamp(19px,2vw,28px)}
 #physical .source {overflow-wrap:anywhere;display:block}
 #physical details summary {cursor:pointer}
+#fleetMonitor {grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere}
+#fleetMonitor details {min-width:0}
+#fleetMonitor summary {margin-bottom:12px}
