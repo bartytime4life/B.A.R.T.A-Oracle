@@ -2,6 +2,10 @@
 
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
+## Distress radar · December 26
+
+[Release 25](LIQUIDITY.md) adds a historical principal schedule, cash stress controls, 74 operating-company observations, 36 lender observations and postpetition evidence. Local tests cover the pinned study and both dashboard modes. Experimental only. Rejected as a mandatory rule · falling lender cash coverage. Blocked · incomplete debt schedules, too few independent defaults and hosted runner access. Next · reconcile quarterly facilities and covenants in failed and surviving companies before testing a new holdout. Live operation remains disabled.
+
 ## U.S. stocks · December 26
 
 Verified locally • four continuous individual histories, 96 distributions, four splits, historical delisting audit and cash consideration replay. Blocked • representative stock-universe testing, missing historical constituent and recovery coverage. See [evidence and limitations](US-HISTORY.md).
