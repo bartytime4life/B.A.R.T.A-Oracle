@@ -121,3 +121,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [SQLite v2 and release replay](INFLATION-RATES.md), 258 CPI editions and 82,799 date-only observations.
 - Withheld — five inconsistent release clocks. Rate snapshots remain retrospective.
 - Future — FOMC announcement and effective dates, rate vintage verification, refinancing stress and preregistered research. Live trading disabled.
+
+## Phase 30C-2B-4/5 · December 27
+
+- Built and verified locally — [Fed and refinancing](POLICY.md), 214 calendar entries, 61 target changes, 23 principal schedules, offline dashboard and SQLite v3.
+- Experimental — replacement costs and funding gaps. Rejected — automatic policy pass-through to corporate debt.
+- Investigate — nine missing or ambiguous schedules, subsequent payments and original rate vintages. No promotion or trading. Keep January 2016 onward reserved.
