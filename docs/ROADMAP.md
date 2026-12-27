@@ -158,3 +158,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [Quarter bridge](RECONSTRUCTION.md), v8 source receipts, original study retention, 2,344 SQL arithmetic comparisons and restore.
 - Experimental — [158 provisional leads](RECONSTRUCTION-RESULTS.md). The 2014 sensitivity did worse than the unconditional baseline. ABSTAIN.
 - Next — independently crosswalk 168 taxonomy changes, investigate 84 out-of-tolerance lines and adjudicate 49 debt cases. Keep H, 2016+ and execution locked.
+
+## Phase 30C-2B-11
+
+- Verified locally — [accounting proof](ACCOUNTING.md), dependency restoration, v9 restore, source receipts, taxonomy fingerprints, independent HTML scan and six line reconciliations.
+- Experimental — 101 matching and 67 conditional mappings. No independently approved additions. Hold H, 2016+ and trading closed.
+- Next — audit the remaining 78 line discrepancies and 49 debt cases. Prioritize issuers with a restated comparative, a direct standalone amount, or a disclosed change of reporting perimeter. Expand the direct control set before forecasting.
