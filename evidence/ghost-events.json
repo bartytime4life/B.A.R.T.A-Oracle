@@ -1,0 +1,206 @@
+{
+  "20232": {
+    "acc": "0001437749-15-004484",
+    "eligibleCents": 282,
+    "eventDate": "2015-03-09",
+    "kind": "Completed merger or acquisition"
+  },
+  "32878": {
+    "acc": "0001193125-12-367749",
+    "eligibleCents": null,
+    "eventDate": "2012-02-14",
+    "kind": "Chapter 11 petition"
+  },
+  "42542": {
+    "acc": "0001193125-12-328867",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "57055": {
+    "acc": "0001437749-12-008586",
+    "eligibleCents": null,
+    "eventDate": "2012-08-06",
+    "kind": "Chapter 11 petition"
+  },
+  "719164": {
+    "acc": "0000913849-14-000246",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "728303": {
+    "acc": "0001193125-15-296289",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "804055": {
+    "acc": "0001341004-10-001684",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "810829": {
+    "acc": "0001193125-12-261926",
+    "eligibleCents": 345,
+    "eventDate": "2012-06-06",
+    "kind": "Completed merger or acquisition"
+  },
+  "814361": {
+    "acc": "0001104659-11-051470",
+    "eligibleCents": null,
+    "eventDate": "2011-09-13",
+    "kind": "Completed merger or acquisition"
+  },
+  "828750": {
+    "acc": "0000950123-11-059911",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "858803": {
+    "acc": "0001193125-15-008886",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "869986": {
+    "acc": "0001437749-15-009726",
+    "eligibleCents": null,
+    "eventDate": "2015-05-08",
+    "kind": "Completed merger or acquisition"
+  },
+  "880177": {
+    "acc": "0000880177-14-000171",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "892907": {
+    "acc": "0001193125-14-314781",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "895663": {
+    "acc": "0001193125-11-327509",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "922204": {
+    "acc": "0001193125-12-290959",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "930553": {
+    "acc": "0001193125-12-261683",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1003214": {
+    "acc": "0001193125-15-087452",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1005010": {
+    "acc": "0000950103-14-003960",
+    "eligibleCents": null,
+    "eventDate": "2014-05-29",
+    "kind": "Completed merger or acquisition"
+  },
+  "1024520": {
+    "acc": "0001193125-12-332358",
+    "eligibleCents": null,
+    "eventDate": "2012-08-02",
+    "kind": "Completed merger or acquisition"
+  },
+  "1097264": {
+    "acc": "0001193125-12-381132",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1103390": {
+    "acc": "0001193125-12-279607",
+    "eligibleCents": 3200,
+    "eventDate": "2012-06-19",
+    "kind": "Completed merger or acquisition"
+  },
+  "1105055": {
+    "acc": "0001104659-12-065379",
+    "eligibleCents": null,
+    "eventDate": "2011-11-07",
+    "kind": "Pre-existing Chapter 11"
+  },
+  "1107332": {
+    "acc": "0001193125-14-430046",
+    "eligibleCents": null,
+    "eventDate": "2014-11-10",
+    "kind": "Chapter 11 petition"
+  },
+  "1127342": {
+    "acc": "0001127342-13-000026",
+    "eligibleCents": null,
+    "eventDate": "2013-04-01",
+    "kind": "Chapter 11 petition"
+  },
+  "1227930": {
+    "acc": "0001193125-15-162607",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1332602": {
+    "acc": "0001193125-13-022311",
+    "eligibleCents": 1600,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1354217": {
+    "acc": "0000950123-15-003061",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1362491": {
+    "acc": "0001193125-13-154150",
+    "eligibleCents": null,
+    "eventDate": "2013-04-12",
+    "kind": "Completed merger or acquisition"
+  },
+  "1364100": {
+    "acc": "0001364100-15-000023",
+    "eligibleCents": null,
+    "eventDate": "2015-03-03",
+    "kind": "Chapter 11 petition"
+  },
+  "1401923": {
+    "acc": "0001193125-13-088005",
+    "eligibleCents": null,
+    "eventDate": "2013-03-01",
+    "kind": "Completed merger or acquisition"
+  },
+  "1418862": {
+    "acc": "0001193125-15-019457",
+    "eligibleCents": null,
+    "eventDate": "2014-11-09",
+    "kind": "Chapter 11 petition"
+  },
+  "1432754": {
+    "acc": "0001144204-15-031707",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  },
+  "1497246": {
+    "acc": "0001548123-12-000278",
+    "eligibleCents": null,
+    "eventDate": null,
+    "kind": "Completed merger or acquisition"
+  }
+}
