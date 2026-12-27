@@ -225,6 +225,12 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#creditTest summary').first.click()
     expect(p.locator('#creditTest details').first).to_contain_text('2019')
     expect(p.locator('#creditTest')).to_contain_text('17.26')
+    expect(p.locator('#returnStudy')).to_contain_text('REJECT')
+    p.locator('#returnStudy summary').click()
+    expect(p.locator('#returnStudy details')).to_contain_text('2014')
+    p.locator('#historicalUcc summary').click()
+    expect(p.locator('#historicalUcc details')).to_contain_text('20135162830')
+    expect(p.locator('#failedCases')).to_contain_text('Hertz')
     snap('physical')
     click('economy:JBHT')
     click('economy:2019')
@@ -240,6 +246,8 @@ def exercise(p, url, online, screenshots=None):
         assert len(output['fleet']['events']) == 2
     else:
         assert output['fleet'] is None
+    assert output['returnStudy']['verdict']=='REJECT'
+    assert output['returnStudy']['failed']['yrc']['recovery'] is None
     assert output['creditStudy']['verdict']=='ABSTAIN'
     assert len(output['creditStudy']['issuers']['CAT']['earnings']['tests'])==7
     assert output['financing']['colorado']['mentioned']==98

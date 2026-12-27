@@ -103,6 +103,56 @@ function financingPanel(link,money) {
   </section></div>`;
 }
 
+function returnPanel(link){
+  const d=globalThis.EquitAI.returnStudy, t=d.test, base=t.scores.find(s=>s.bps===10);
+  const apr=v=>pct(v**(1/t.observations.length)-1,2);
+  const tables=Object.entries(d.schedules).map(([key,s])=>{
+    const dates=s.records.map(r=>r.day).sort();
+    return [link(d.sources[key].url,key==="yrc"?"YRC Worldwide":"Casella Waste"),s.accepted.slice(0,10),
+      dates[0],dates.at(-1),s.records.length,s.hold.length];
+  });
+  const states=[...new Set(Object.values(d.schedules).flatMap(s=>Object.keys(s.counts)))].sort();
+  const failures=Object.entries(d.failed).flatMap(([key,f])=>f.cases.map(r=>[
+    link(d.sources[key+"bk"].url,key==="yrc"?"Yellow / YRC":"Hertz"),f.petition,
+    link(r.filing,r.known.slice(0,10)),r.prior==null?"Review":usd(r.prior/1e6,1)+"m",usd(r.current/1e6,1)+"m",
+    r.year,...[r.entry,r.exit].map(m=>link(d.sources[m.source].url,usd(m.cents/100,2))),pct(r.priceNet,2)
+  ]));
+  const path=(data,color)=>'<polyline fill="none" stroke="var(--'+color+')" stroke-width="3" points="'+
+    [1,...data].map((v,i)=>(45+47*i)+','+(205-26*v)).join(" ")+'"/>';
+  return `<section class="card stack" id="returnStudy">
+    ${heading("Does financing growth predict returns?",tag(d.verdict,"gold"))}
+    <p>2014–2025 · compare Caterpillar and PACCAR each December using the last complete pair of annual reports. Hold the faster-growing finance arm’s parent for one calendar year. Dividends reinvested.</p>
+    <div class="columns equal"><div>
+    <div class="row"><span style="color:var(--accent)">Financing rule</span><span style="color:var(--blue)">Equal weights</span> · growth of $100</div>
+    <svg viewBox="0 0 635 238" role="img" aria-label="Value of a hypothetical $100 at 10 basis points per side. Annual values in the table." width="100%" font-size="12" fill="var(--muted)">
+    ${[1,2,3,4,5,6,7].map(i=>'<path d="M40 '+(205-26*i)+'H618" stroke="var(--line)"/><text x="2" y="'+(209-26*i)+'">$'+100*i+'</text>').join("")}
+    ${[2013,2015,2017,2019,2021,2023,2025].map(y=>'<text text-anchor="middle" x="'+(45+47*(y-2013))+'" y="227">'+y+'</text>').join("")}
+    ${path(base.equal.path,"blue")}${path(base.active.path,"accent")}</svg>
+    ${source("SEC 10-K total return tables · through Dec 2025 · assumed 10 bp per side")}
+    </div><div>${lines([["Financing rule",apr(base.active.wealth)],["Equal weights",apr(base.equal.wealth)],["Correct picks",t.wins+" / "+t.observations.length],["Switches",t.switches]])}
+    <p>Annualized after modeled costs. Of ${num(t.paths,0)} possible annual sequences, ${num(t.atLeast,0)} matched or beat the rule. This comparison uses two selected survivors. It cannot establish a market-wide edge.</p></div></div>
+    ${table(["Cost per side","Financing rule","Annual 50/50","Hold 50/50","S&P 500 proxy"],t.scores.map(s=>[s.bps+" bp",apr(s.active.wealth),apr(s.equal.wealth),apr(s.hold),apr(s.index)]))}
+    <p>One basis point is 0.01%. Entry, changes in holdings and final sale incur costs. Taxes, fund expenses and execution constraints are excluded.</p>
+    <details><summary>Inspect financing growth, gross returns and net balances</summary>
+    ${table(["Year","CAT growth","PCAR growth","Pick","CAT return","PCAR return","Rule · $100","Equal · $100"],t.observations.map((r,i)=>[r.year,pct(r.signals.CAT,2),pct(r.signals.PCAR,2),r.pick,...["CAT","PCAR"].map(k=>link(d.sources[k+r.inputs[k].report].url,pct(r.factors[k]-1,2))),usd(100*base.active.path[i],2),usd(100*base.equal.path[i],2)]))}
+    </details>${source("Financing growth uses same-report comparative figures from two fiscal years before each return year. SEC · reviewed "+d.asOf)}
+    </section><section class="card stack" id="historicalUcc">
+    ${heading("Historical UCC schedules",tag("Exhibit samples"))}
+    ${table(["SEC exhibit","Disclosed UTC","Earliest","Latest","Included","Held"],tables)}
+    <p>YRC includes original UCC rows. Casella includes selected Caterpillar Financial and Deere Credit filings. These are historical disclosures with different coverage. No filing counts enter the return model.</p>
+    <details><summary>Explore jurisdictions and dates</summary>
+    ${table(["Jurisdiction","YRC","Casella"],states.map(k=>[k,d.schedules.yrc.counts[k]??"—",d.schedules.other.counts[k]??"—"]))}
+    <p>Delaware 20135162830 is held because its stated filing date follows the search cutoff. Open the SEC exhibits above or export the study for the included identifiers.</p></details>
+    ${source("SEC loan agreement schedules · YRC 2014 and Casella 2016 · reviewed "+d.asOf)}</section>
+    <section class="card stack" id="failedCases">
+    ${heading("Bankruptcy cases",tag("Separate borrower test"))}
+    <p>Capital lease obligations incurred by borrowers measure a different activity from lender receivables. Compare these five outcomes separately. Price changes include 10 bp each way and omit distributions, rights and recoveries.</p>
+    ${table(["Company","Chapter 11","Signal filed","Prior leases","Leases","Year","Start","End","Net price change"],failures)}
+    <p>Yellow’s 2012 report has a nonstandard prior period. Hertz’s 2020 price is a bankruptcy-year observation. Neither series establishes final shareholder recovery or realistic trading liquidity.</p>
+    ${source("SEC annual reports, proxy statements and bankruptcy notices · reviewed "+d.asOf)}
+    </section>`;
+}
+
 function creditPanel(link) {
   const d=globalThis.EquitAI.creditStudy;
   const markets=[["co","Colorado"],["ct","Connecticut"],["or","Oregon"]];
@@ -165,7 +215,7 @@ function physical() {
   const rows=Object.keys(labels).map(k=>[labels[k],errors[k]===null?"—":num(errors[k]*100,2)+" pp",
     errors[k]===null?"—":num((errors.persistence-errors[k])*100,2)+" pp"]);
   exportData={researchOnly:true,tradeEligible:false,sourceSha256:data.sha256,reviewed:data.reviewed,
-    creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
+    returnStudy:globalThis.EquitAI.returnStudy, creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
     obligationsCents:data.contracts[year],filters:data.awardFilter,sources:data.sources};
   main.innerHTML=title("Physical economy","Freight research · US carriers · reviewed "+data.reviewed,
     button("export",ico("download")+" Export study"))+
@@ -191,6 +241,7 @@ function physical() {
     </section></div>
     ${fleetPanel(ticker,series,link)}
     ${financingPanel(link,money)}
+    ${returnPanel(link)}
     ${creditPanel(link)}
     <section class="card stack">${heading("Filing timeline",tag("Original accessions"))}
     ${table(["Annual report","Accepted UTC","Tractors","Revenue","Operating cash","Capital spending","Margin"],series.slice().reverse().map(r=>[filing(r),r.accepted.slice(0,10),num(r.units,0),money(r.revenue),money(r.cash),money(r.capital),pct(r.income/r.revenue,1)]))}
