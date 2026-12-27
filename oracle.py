@@ -17,6 +17,7 @@ from adapters import LocalPaper
 from discovery import bundle
 from fx_history import read as read_ecb
 from core import Core
+from kalshi import KalshiReader, Unavailable as KalshiUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
 LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
@@ -25,6 +26,7 @@ BODY_LIMIT = 8 * 1024 * 1024
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/kalshi.js": "kalshi.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
     "/surveillance.js": "surveillance.js",
@@ -185,7 +187,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(data) != length:
                 raise ValueError("Incomplete request.")
             action, payload = _parse(data)
-            if action == "fleetReport" and payload == {}:
+            if action == "kalshi":
+                result = self.server.kalshi.read(payload)
+            elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
             elif action == "interpret":
@@ -198,6 +202,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, result)
         except (ConnectionError, TimeoutError):
             return
+        except KalshiUnavailable as exc:
+            self._error(503, str(exc))
         except ValueError as exc:
             self._error(400, str(exc))
         except Exception as exc:
@@ -218,6 +224,7 @@ class OracleServer(ThreadingHTTPServer):
             self.token = secrets.token_hex(32)
             self.launch_url = f"{self.origin}/#{self.token}"
             self.fleet_home = Path(home).expanduser()
+            self.kalshi = KalshiReader()
             self.core = Core(Path(home).expanduser() / "oracle.sqlite3", LAB_PRICE)
             self.paper = LocalPaper(self.core, LAB_PRICE)
         except Exception:

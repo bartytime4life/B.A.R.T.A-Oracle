@@ -14,6 +14,10 @@ The Phase 14 [tested build](https://github.com/bartytime4life/B.A.R.T.A-Oracle/c
 
 Push each meaningful milestone to its review branch as work proceeds. For experiments, commit the protocol before fitting and the population receipt before linking outcomes. Keep code, tests, methods and permitted evidence receipts together. Verify the remote commit and report local tests separately from hosted CI. Keep large databases, private records, credentials and restricted source files outside Git. Update this log when a milestone lands or a blocker changes. Merging requires owner authorization.
 
+### Kalshi market viewer · 27 December 2026
+
+The [read-only viewer](KALSHI.md) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. No exchange data enters research experiments, paper accounting or backups. Account access and execution remain disabled.
+
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
 ## Distress radar · December 26

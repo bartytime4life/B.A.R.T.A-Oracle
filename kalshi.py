@@ -1,0 +1,200 @@
+"""On-demand public Kalshi snapshots for the local operator. No account or order API."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from decimal import Decimal
+from http.client import HTTPException
+import json
+import re
+import threading
+from time import monotonic
+from urllib import error, parse, request
+
+MARKETS = "https://external-api-read.kalshi.com/trade-api/v2/markets"
+PAGE_SIZE = 500
+MAX_PAGES = 3
+MAX_BYTES = 2 * 1024 * 1024
+DEPTH = 5
+DOLLAR = 10_000  # Prices in $0.0001 units. Never round to a whole cent.
+SERIES = re.compile(r"[A-Z0-9][A-Z0-9_-]{0,63}")
+TICKER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
+
+
+class Unavailable(Exception):
+    """Only fixed, operator-safe messages cross the loopback API."""
+
+
+class _NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _check(condition):
+    if not condition:
+        raise Unavailable("Unexpected Kalshi data. Discarded the snapshot.")
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    _check(len(obj) == len(pairs))
+    return obj
+
+
+def _get(url: str) -> dict:
+    req = request.Request(url, method="GET", headers={
+        "Accept": "application/json", "User-Agent": "BARTA-Oracle/1.0"})
+    with request.build_opener(_NoRedirect()).open(req, timeout=8) as response:
+        _check(response.status == 200 and response.geturl() == url and
+               response.headers.get_content_type() == "application/json")
+        data = response.read(MAX_BYTES + 1)
+    _check(0 < len(data) <= MAX_BYTES)
+    obj = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
+    _check(type(obj) is dict)
+    return obj
+
+
+def _price(value) -> int:
+    _check(isinstance(value, str) and re.fullmatch(r"[01](?:\.[0-9]{1,4})?", value))
+    units = int(Decimal(value) * DOLLAR)
+    _check(0 <= units <= DOLLAR)
+    return units
+
+
+def _quantity(value) -> str:
+    _check(isinstance(value, str) and re.fullmatch(r"[0-9]{1,20}(?:\.[0-9]{1,2})?", value))
+    return value
+
+
+def _text(value, limit=512) -> str:
+    _check(isinstance(value, str) and len(value) <= limit)
+    return value
+
+
+def _side(row: dict, side: str) -> int | None:
+    opposite = "ask" if side == "bid" else "bid"
+    price = _price(row[f"yes_{side}_dollars"])
+    _check(price + _price(row[f"no_{opposite}_dollars"]) == DOLLAR)
+    # The market list uses 0/1 with zero size for absent levels.
+    size = row.get(f"yes_{side}_size_fp")
+    if size is not None and not Decimal(_quantity(size)):
+        return None
+    return price if 0 < price < DOLLAR else None
+
+
+def _market(row: dict, series: str) -> dict:
+    _check(type(row) is dict and row.get("market_type") == "binary"
+           and row.get("status") == "active" and _price(row["notional_value_dollars"]) == DOLLAR)
+    ticker, event = _text(row["ticker"]), _text(row["event_ticker"])
+    _check(TICKER.fullmatch(ticker) and TICKER.fullmatch(event)
+           and event.startswith(series + "-") and ticker.startswith(event + "-"))
+    close = datetime.fromisoformat(_text(row["close_time"]).replace("Z", "+00:00"))
+    _check(close.tzinfo is not None)
+    bid, ask = _side(row, "bid"), _side(row, "ask")
+    _check(bid is None or ask is None or bid < ask)
+    return {
+        "ticker": ticker, "event": event, "close": close.astimezone(timezone.utc).isoformat(),
+        "title": _text(row.get("title", "")), "label": _text(row.get("yes_sub_title", "")),
+        "primary": _text(row.get("rules_primary", ""), 8192),
+        "secondary": _text(row.get("rules_secondary", ""), 8192),
+        "bid": bid, "ask": ask, "volume24h": _quantity(row["volume_24h_fp"]),
+        "openInterest": _quantity(row["open_interest_fp"]),
+    }
+
+
+def _listing(series: str) -> dict:
+    params = {"series_ticker": series, "status": "open", "limit": PAGE_SIZE}
+    markets, cursors = {}, set()
+    for _ in range(MAX_PAGES):
+        page = _get(MARKETS + "?" + parse.urlencode(params))
+        rows = page["markets"]
+        _check(type(rows) is list and len(rows) <= PAGE_SIZE)
+        for row in rows:
+            market = _market(row, series)
+            ticker = market["ticker"]
+            _check(ticker not in markets or markets[ticker] == market)
+            markets[ticker] = market
+        cursor = _text(page["cursor"], 2048)
+        if not cursor:
+            break
+        _check(cursor not in cursors and rows)
+        cursors.add(cursor)
+        params["cursor"] = cursor
+    now = _now()
+    # A cached "open" listing can still contain contracts past scheduled close.
+    active = [m for m in markets.values() if datetime.fromisoformat(m["close"]) > now]
+    active.sort(key=lambda m: (m["close"], m["event"], m["ticker"]))
+    return {"series": series, "markets": active, "partial": bool(cursor),
+            "excluded": len(markets) - len(active), "received": now.isoformat()}
+
+
+def _levels(rows) -> list:
+    _check(type(rows) is list and len(rows) <= DEPTH)
+    bids = []
+    for pair in rows:
+        _check(type(pair) is list and len(pair) == 2)
+        price, size = _price(pair[0]), _quantity(pair[1])
+        _check(0 < price < DOLLAR and Decimal(size) > 0 and
+               (not bids or price > bids[-1][0]))
+        bids.append([price, size])
+    return bids[::-1]
+
+
+def _book(ticker: str) -> dict:
+    data = _get(f"{MARKETS}/{ticker}/orderbook?depth={DEPTH}")["orderbook_fp"]
+    _check(type(data) is dict)
+    yes, no = _levels(data["yes_dollars"]), _levels(data["no_dollars"])
+    _check(not yes or not no or yes[0][0] + no[0][0] < DOLLAR)
+    return {"ticker": ticker, "yes": yes, "no": no, "received": _now().isoformat()}
+
+
+class KalshiReader:
+    """One request at a time per server. Never retry in the background."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._next = 0.0
+        self._backoff = 2
+
+    def read(self, payload: dict) -> dict:
+        if payload.get("optIn") is not True:
+            raise ValueError("Explicit Kalshi request required.")
+        if set(payload) == {"series", "optIn"}:
+            key, pattern, fetch = "series", SERIES, _listing
+        elif set(payload) == {"ticker", "optIn"}:
+            key, pattern, fetch = "ticker", TICKER, _book
+        else:
+            raise ValueError("Choose one Kalshi series or contract.")
+        value = payload[key]
+        if not isinstance(value, str) or not pattern.fullmatch(value):
+            raise ValueError("Invalid Kalshi ticker.")
+        if not self._lock.acquire(blocking=False):
+            raise Unavailable("A Kalshi request is already in progress.")
+        try:
+            if monotonic() < self._next:
+                raise Unavailable("Please wait before requesting another Kalshi snapshot.")
+            try:
+                result = fetch(value)
+            except error.HTTPError as exc:
+                exc.close()
+                if exc.code == 429 or 500 <= exc.code < 600:
+                    self._pause()
+                if exc.code == 429:
+                    raise Unavailable("Kalshi rate limit reached. Wait before retrying.") from None
+                raise Unavailable(f"Kalshi returned HTTP {exc.code}. No data loaded.") from None
+            except (OSError, HTTPException):
+                self._pause()
+                raise Unavailable("Could not reach Kalshi. Check the connection and try later.") from None
+            except (KeyError, ValueError, TypeError, OverflowError, RecursionError):
+                raise Unavailable("Invalid Kalshi response. Discarded the snapshot.") from None
+            self._backoff = 2
+            return result
+        finally:
+            self._lock.release()
+
+    def _pause(self):
+        self._next = monotonic() + self._backoff
+        self._backoff = min(self._backoff * 2, 60)
