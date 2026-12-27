@@ -127,3 +127,5 @@ Open **Event timing** to replay SEC acceptance, compare delayed entries and meas
 ## Inflation and interest rates
 
 [Phase 30C-2B · CPI editions, retrospective curves and SQLite v2](docs/INFLATION-RATES.md).
+
+[Phase 30C-2B-4/5 · Federal Reserve timeline, corporate refinancing stress and SQLite v3](docs/POLICY.md).
