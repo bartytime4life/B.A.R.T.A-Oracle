@@ -145,6 +145,55 @@
         "CORZW": "0.253244",
         "CORZZ": "0.211037"
       }
+    },
+    "AUDAQ": {
+      "name": "Audacy",
+      "source": "https://www.finra.org/sites/default/files/2024-09/UPC-68-2024-AUDAQ.pdf",
+      "note": "Old parent equity cancelled without distribution. Later settlement balances excluded.",
+      "planCents": 0,
+      "effective": "2024-09-30"
+    },
+    "SICPQ": {
+      "name": "Silvergate Capital",
+      "source": "https://www.finra.org/sites/default/files/2026-03/UPC-34-2026%20SICPQ%20%26%20SICLQ.pdf",
+      "note": "Allowed common interests reinstated in the reorganized company. No cash value inferred.",
+      "planCents": null,
+      "effective": "2026-03-31"
+    },
+    "YELLQ": {
+      "name": "Yellow",
+      "source": "https://document.epiq11.com/document/getdocumentbycode?docId=4530862&projectCode=YRC&source=DM#page=23",
+      "note": "Class 8 receives conditional liquidating trust interests. Any remaining proceeds depend on senior claims and interest. Cash recovery unknown.",
+      "planCents": null,
+      "effective": "2026-07-01"
+    },
+    "SRNEQ": {
+      "name": "Sorrento Therapeutics",
+      "source": "https://infomemo.theocc.com/infomemos?number=54463",
+      "note": "Ticker reverted to SRNE. Symbol change only. No payout or successor history inferred.",
+      "planCents": null,
+      "effective": "2024-04-15"
+    },
+    "ENDPQ": {
+      "name": "Endo International",
+      "source": "https://www.finra.org/sites/default/files/2024-04/UPC-19-2024%20Endo%20International.pdf",
+      "note": "Plan effective. The creditor allocation does not establish ordinary shareholder proceeds.",
+      "planCents": null,
+      "effective": "2024-04-23"
+    },
+    "GOLLQ": {
+      "name": "GOL · American depositary shares",
+      "source": "https://www.sec.gov/Archives/edgar/data/1291733/000121390025051755/ea024491401ex99-t3a3_gol.htm",
+      "note": "Plan effective. Depositary-share conversion and proceeds unresolved.",
+      "planCents": null,
+      "effective": "2025-06-06"
+    },
+    "BIGGQ": {
+      "name": "Big Lots",
+      "source": "https://www.sec.gov/Archives/edgar/data/768835/000076883525000014/big-20250530.htm",
+      "note": "Review stops at the May 30 filing period. No exit date or final distribution established.",
+      "planCents": null,
+      "reviewThrough": "2025-05-30"
     }
   }
 }

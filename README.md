@@ -78,3 +78,5 @@ Open Data discovery → Earlier prices & OTC evidence. [Review the 82 source arc
 Data discovery → Earlier prices & OTC evidence lets you select a symbol, chart one uninterrupted period and inspect missing dates. [Coverage and listed price conventions](docs/SECURITY-HISTORY.md#otc-coverage-and-closing-conventions--december-26-2026) document the six OTC issues and the 278 matched reference dates.
 
 The [December close review](docs/SECURITY-HISTORY.md#december-26-close-review-and-added-otc-histories) expands the OTC view to twelve legacy symbols. All 76 listed-price exceptions have a dated secondary check. The original last-minute bars and inferred prior closes remain separate.
+
+The [November 2026 archive expansion](docs/SECURITY-HISTORY.md#november-2026-archive-expansion) brings the total to 1,881 OTC references across 19 symbols from 102 SEC archives. Gaps remain visible. Run `python auctions.py` to list the 76 sessions awaiting official closing prints. Live trading stays disabled.

@@ -21,6 +21,13 @@ FILE = Path(__file__).resolve().parent / "evidence" / "settlements.json"
 # Reviewed issue fingerprint, inclusive reference session window, OTC memo if applicable.
 # Exclude suspension gaps, new BBBY, pre-split NKLA and post-cancellation balances.
 ISSUES = {
+    "ENDPQ": ("1a58dbc1d00ed789b561b1e8", "2022-09-01", "2024-04-22", 50936),
+    "SRNEQ": ("0aafa70b64a2879b6981ecee", "2023-02-23", "2024-04-12", 51992),
+    "YELLQ": ("b7ba8c9115d3949474585389", "2023-08-16", "2026-06-30", "https://investors.myyellow.com/stock-information"),
+    "AUDAQ": ("f6fbb3664b9edd8fea0f8f1f", "2024-01-09", "2024-09-27", "https://www.sec.gov/Archives/edgar/data/1067837/000162828024036469/aud-20240630.htm"),
+    "GOLLQ": ("d8118a3929d6842eb5ce9e9d", "2024-01-29", "2025-06-05", 54016),
+    "BIGGQ": ("1206a9fcccc83c072355ded6", "2024-09-10", "2025-05-30", 55162),
+    "SICPQ": ("a8eda5261ec4c98e69f57dec", "2024-09-19", "2026-03-30", 55210),
     "CORZQ": ("c45561b04475101df5a344e3", "2023-01-03", "2024-01-22", 51705),
     "REVRQ": ("77e9cc2af6aed920350a65c6", "2022-10-21", "2023-05-01", 51222),
     "PRTYQ": ("de9844a58ba43c71f563a773", "2023-02-14", "2023-10-11", 51793),
@@ -33,7 +40,7 @@ ISSUES = {
     "NKLA": ("d4e4f5abac2f05592f5560e3", "2024-06-24", "2025-02-25", None),
     "NKLAQ": ("d4e4f5abac2f05592f5560e3", "2025-02-26", "2025-12-11", 56113),
     "FRC": ("25cb7c7c51b99a524529f46c", "2022-09-01", "2023-04-28", None),
-    "FRCB": ("25cb7c7c51b99a524529f46c", "2023-05-03", "2026-01-30", 52352),
+    "FRCB": ("25cb7c7c51b99a524529f46c", "2023-05-03", "2026-11-30", 52352),
     "CLVSQ": ("3daa6013823f6d5e9f52fd34", "2022-12-21", "2023-07-07", 51627),
     "BBBY": ("ea583dbe840cb2b5e4ec2940", "2022-09-01", "2023-05-02", None),
     "BBBYQ": ("ea583dbe840cb2b5e4ec2940", "2023-05-03", "2023-09-28", 52354),
@@ -43,10 +50,10 @@ ISSUES = {
     "SIVB": ("ab642e77081fa468dace0399", "2022-09-01", "2023-03-09", None),
     "SBNY": ("c50992d4f5d6ffea797317d2", "2022-09-01", "2023-03-10", None),
 }
-DAYS = list(sessions("2026-01-30"))
+DAYS = list(sessions("2026-11-30"))
 PREV = dict(zip(DAYS[1:], DAYS))
 PARTS = [f"{y}{m:02}{h}" for y in range(2022, 2027) for m in range(1,13)
-         if 202209 <= y*100+m <= 202601 for h in "ab"]
+         if 202209 <= y*100+m <= 202611 for h in "ab"]
 MAX = 5_000_000
 
 
@@ -88,6 +95,13 @@ def parse(raw, part):
         yield symbol, [day, cents, int(qty), part]
 
 
+def archive_url(part):
+    if part not in PARTS:
+        raise ValueError("Unknown SEC source")
+    base = BASE.replace("/data/", "/data/other/") if part.startswith("202605") else BASE
+    return base + part + ".zip"
+
+
 def compile_sample(folder, contact=None, pins=None):
     result = dict(archives={}, series={s: [] for s in ISSUES})
     seen = set()
@@ -96,7 +110,7 @@ def compile_sample(folder, contact=None, pins=None):
         fetch = contact and not path.exists()
         if fetch:
             time.sleep(1)
-            request = Request(BASE+part+".zip", headers={"User-Agent":"Oracle Research "+contact})
+            request = Request(archive_url(part), headers={"User-Agent":"Oracle Research "+contact})
             with build_opener(RefuseRedirect()).open(request, timeout=45) as response:
                 raw = response.read(MAX+1)
         else:
@@ -221,7 +235,7 @@ def reference_targets():
 
 def close_review():
     raw = FILE.with_name("close-review.json").read_bytes()
-    if sha256(raw).hexdigest() != "6b4d6a3fc9df5b99d7e4e2e4bc3592e30cba0faa852fa05567d8556737252691":
+    if sha256(raw).hexdigest() != "b10ba94e8a152a0d5f39148fe551d147fe2f2dfe53efd61d1e7d3d9e63f2d7a0":
         raise ValueError("Changed closing evidence")
     review = json.loads(raw)
     labels = {(s, d): status for s, item in review["facts"].items()
@@ -230,7 +244,10 @@ def close_review():
             not set(labels.values()) <= {"exact", "cent-rounded"}):
         raise ValueError("Review no longer covers the exception set")
     for s, outcome in review["outcomes"].items():
-        if ISSUES[s][2] >= outcome["effective"]:
+        if "reviewThrough" in outcome:
+            if ISSUES[s][2] != outcome["reviewThrough"] or outcome["planCents"] is not None:
+                raise ValueError("Unresolved review boundary")
+        elif ISSUES[s][2] >= outcome["effective"]:
             raise ValueError("Window includes an exit or successor")
     return review
 
@@ -261,7 +278,7 @@ def recheck(path):
 
 
 
-PIN = "d87c3c2d46d6079c5bb9b9eaf71c28dea296360cbf3ab739963a68ad0cbabfbe"
+PIN = "ba180e236b80e19c2b0e61c0bac6f22841665f93e2df8eb51308e0e3972fd524"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
