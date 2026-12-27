@@ -20,7 +20,7 @@ function payroll() {
     }).join("");
     exportData=audit?{mode:"retrospective",...d}:{mode:"first prints",asOf:r.released,threeMonth:total,tradeEligible:false,
       prints:seen.map(t=>({...t,receipt:d.receipts[t.source]}))};
-    main.innerHTML=title("Payroll replay","Financial weather · US labor market",button("export",ico("download")+" Export evidence"))+
+    main.innerHTML=title("Payroll replay","Phase 30C-1 · frozen baseline · see Economic vintages for reviewed corrections",button("export",ico("download")+" Export evidence"))+
     `<div class="gridy" id="payLab"><section class="card stack">
     <div class="split"><div class="row"><button id="payPrev" ${i===0?"disabled":""}>← Earlier</button>
     <label>Archived release · UTC<select id="payDate">${choose(prints.map((t,j)=>[j,t.released.slice(0,16).replace("T"," ")]),i)}</select></label>

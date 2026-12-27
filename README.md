@@ -119,3 +119,7 @@ Open **Event timing** to replay SEC acceptance, compare delayed entries and meas
 ## Payroll replay
 
 [Phase 30C-1 · first estimates, revisions and as-of controls](docs/PAYROLL.md). Historical research only.
+
+## Economic vintages
+
+[Phase 30C-2A · SQLite reconstruction, original and as-known payroll releases](docs/ECONOMIC-VINTAGES.md).

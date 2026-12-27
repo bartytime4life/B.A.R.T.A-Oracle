@@ -109,3 +109,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [BLS payroll history](PAYROLL.md), 439 complete revision triples, 89 corroborated release clocks and independent SQL counts.
 - Pending review — four correction notices, missing 2003 revisions, distribution latency and later estimate timestamps.
 - Future — wider vintages, credit and inflation replay, preregistered forward tests. No model or trading authorization.
+
+## Phase 30C-2A · economic vintage database
+
+- Verified locally — [payroll releases](ECONOMIC-VINTAGES.md), 279/279 target stages and 774/783 extended stages. Original baseline preserved.
+- Pending evidence — three early discrepancies, three replacement stages and three 2003 redesign gaps.
+- Next — original CPI releases with release clocks and revision controls. Keep January 2016 onward reserved. No model or trading promotion.

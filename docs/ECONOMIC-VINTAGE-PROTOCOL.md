@@ -1,0 +1,7 @@
+# 30C-2A · release reconstruction · 2026-12-27
+
+Engineering and descriptive validation only. Prior payroll study and individual archive examples inspected. No strategy scoring, parameter selection, predictive tests, live signals or model training. Reserve January 2016 onward. Do not use market outcomes.
+
+Primary target is all three BLS CES all-employee, total nonfarm seasonally adjusted monthly changes for January 2008 through September 2015. Extend toward January 1994 wherever original releases survive. Verify the embargo date and time on each release and align observations from explicit report titles. Use the reported monthly changes or differences between adjacent seasonally adjusted levels from that same report. Require agreement with the BLS revision ledger. Do not infer missing data from publication cadence, later levels or annual benchmarks. Quarantine unresolved conflicts, incomplete clocks and unreviewed correction scope. Preserve the original conservative Phase 30C-1 release.
+
+Report coverage by estimate number and incomplete triples. Compare negative versus nonnegative three-month sums of first estimates against the latest sample estimates actually released at each new first print. Require consecutive months, all relevant stages and no filling. Count disagreements descriptively. No financial inference from overlapping observations. Exclude annual benchmark revisions from this definition of as-known. Test release boundaries, revision isolation, ingestion cutoff, reserved interval, source tampering and offline reconstruction.
