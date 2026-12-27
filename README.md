@@ -1,5 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
+See [Statement lab](docs/STATEMENT16.md) for the v14 cash bridges, issuer discontinuities and filing lag test.
 See [Financial ghost registry](docs/GHOST.md) for the 461-case investigation, recovered operating cash flow, separate event register and offline v13 rebuild.
 See [Recovery replay](docs/CHRONOLOGY.md) for v12, chronological selection, filing investigation and prediction uncertainty.
 See [Population lab](docs/POPULATION.md) for v11, the expanded cash-flow experiment and a selection bias warning.

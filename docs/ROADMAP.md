@@ -1,5 +1,9 @@
 # Oracle architecture and living roadmap
 
+## Phase 30C-2B-16 · Local review
+
+[Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. Hosted checks pending publication.
+
 ## Research progress · 27 December 2026
 
 | Phase | GitHub checkpoint | Evidence |

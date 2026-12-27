@@ -34,6 +34,7 @@ STATIC = {
     "/allocation.js": "allocation.js",
     "/payroll.js": "payroll.js",
     "/economic.js": "economic.js",
+    "/statement16.js": "statement16.js",
     "/ghost.js": "ghost.js",
     "/chronology.js": "chronology.js",
     "/population.js": "population.js",
