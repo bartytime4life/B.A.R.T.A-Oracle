@@ -1038,6 +1038,6 @@ dialog::backdrop {
 #stateCredit, #creditTest {grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere}
 #creditTest details {min-width:0}
 #creditTest summary {margin-bottom:10px}
-#returnStudy, #historicalUcc, #failedCases {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
-#returnStudy details, #historicalUcc details, #returnStudy .columns > div {min-width:0}
-#returnStudy summary, #historicalUcc summary {margin-bottom:10px}
+#distressStudy, #returnStudy, #historicalUcc, #failedCases {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#distressStudy details, #returnStudy details, #historicalUcc details, #returnStudy .columns > div {min-width:0}
+#distressStudy summary, #returnStudy summary, #historicalUcc summary {margin-bottom:10px}

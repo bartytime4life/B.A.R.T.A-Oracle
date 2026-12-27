@@ -225,6 +225,10 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#creditTest summary').first.click()
     expect(p.locator('#creditTest details').first).to_contain_text('2019')
     expect(p.locator('#creditTest')).to_contain_text('17.26')
+    expect(p.locator('#distressStudy')).to_contain_text('ABSTAIN')
+    p.locator('#distressStudy summary').click()
+    expect(p.locator('#distressStudy details')).to_contain_text('PACCAR Financial')
+    p.locator('#distressStudy summary').click()
     expect(p.locator('#returnStudy')).to_contain_text('REJECT')
     p.locator('#returnStudy summary').click()
     expect(p.locator('#returnStudy details')).to_contain_text('2014')
@@ -246,6 +250,8 @@ def exercise(p, url, online, screenshots=None):
         assert len(output['fleet']['events']) == 2
     else:
         assert output['fleet'] is None
+    assert output['distressStudy']['tradeEligible'] is False
+    assert output['distressStudy']['scores'][0]['fn']==3
     assert output['returnStudy']['verdict']=='REJECT'
     assert output['returnStudy']['failed']['yrc']['recovery'] is None
     assert output['creditStudy']['verdict']=='ABSTAIN'
