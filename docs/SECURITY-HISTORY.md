@@ -248,3 +248,21 @@ The December 26, 2026 snapshot has 5,218 symbol-sessions inside the 22 reviewed 
 The dashboard counts overlapping windows. For each horizon, cumulative missing counts give the gap count at every possible start. The earliest minimum wins ties. Short periods have no candidate or missing count. The export includes the SHA-256 of evidence/settlements.json, the horizon and missing ranges clipped to each chosen interval. Full-period counts and longest runs stay separate. Inspect the symbol for all gaps. No private tapes, account data or price rows are included.
 
 For example, SAVEQ lacks December 12, January 8 and January 22 in its November 19, 2024 through February 18, 2025 interval. Independently verify any missing price and reuse rights before considering a revision. Picking the most complete interval introduces selection bias. These comparisons prioritize source research only. No fills, strategy inputs or order permissions result.
+
+### Seven original OTC gaps reviewed December 26, 2026
+
+This correction supersedes the January 8 exclusion above. [NSCC A9538](https://www.dtcc.com/Globals/PDFs/2025/January/03/a9538) documents an open settlement system during the January 9 equity closure. The [SEC methodology](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) identifies the price as the previous day's close. The pinned [January file](https://www.sec.gov/files/data/fails-deliver-data/cnsfails202501a.zip) supports a January 8 SAVEQ reference of 50 cents. January 10 remains excluded. The frozen listed comparison stays unchanged.
+
+| Issue | Reference session | Evidence check | Decision |
+|---|---|---|---|
+| SAVEQ | 2024-12-12 | Dec 13 file date, conflicting public displays | Open |
+| SAVEQ | 2025-01-08 | Jan 9 settlement, two displays consistent at cent precision | SEC reference only |
+| SAVEQ | 2025-01-22 | Jan 23 file date, displays agree, upstream independence unknown | Open |
+| PTRAQ | 2023-10-06 | [Oct 9 had no settlement](https://www.dtcc.com/-/media/Files/pdf/2023/9/13/a9338.pdf). Oct 10 references Oct 9. | Open |
+| PTRAQ | 2023-10-13 | Oct 16 file date, single display | Open |
+| PTRAQ | 2023-10-19 | Oct 20 file date, single display | Open |
+| PTRAQ | 2023-11-09 | Nov 10 file date, single display | Open |
+
+Comparison links are in Data discovery → Earlier prices & OTC evidence. The 60-session export preserves the original seven questions, settlement archive hashes and current decisions. No third-party quote tables or sub-cent vendor prices are included. [ChartExchange](https://chartexchange.com/policies/) provides no clear dataset reuse grant and [Quiver](https://www.quiverquant.com/termsofservice/) restricts storage and republication. The [SEC permissions FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions) describes government-created content. Treat these isolated SEC facts as retrospective references only.
+
+Across the four eligible January 9 OTC records, SAVEQ, BIGGQ and TCSGQ add prices. FRCB adds a withheld record. Totals are 3,867 balances, 3,559 usable references, 1,961 OTC prices, 308 withheld and 2,949 absent proxy sessions in the OTC review. Five-session coverage rises to 22 symbols. The 20, 60 and 120-session totals are unchanged. No price was carried forward, averaged or inferred from a percentage change.

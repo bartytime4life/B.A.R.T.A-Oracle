@@ -30,7 +30,7 @@ class SettlementEvidence(unittest.TestCase):
                     prices += 1
                     otc += bool(memo)
                     earlier += ref < "2024-12-26"
-        self.assertEqual((prices, otc, missing, earlier), (3556, 1958, 307, 2874))
+        self.assertEqual((prices, otc, missing, earlier), (3559, 1961, 308, 2874))
 
     def sample(self, price="1.02", id_="test", day="20260121"):
         stream = BytesIO()
@@ -80,7 +80,7 @@ class SettlementEvidence(unittest.TestCase):
         self.assertEqual(longest, dict(FRCB=67, BBBYQ=85, IRBTQ=11, SAVEQ=33, NKLAQ=13, CLVSQ=14,
                                        REVRQ=19, PRTYQ=15, PTRAQ=35, WEWKQ=14, RADCQ=14, CORZQ=14,
                                        ENDPQ=25, SRNEQ=7, YELLQ=21, AUDAQ=10, GOLLQ=11, BIGGQ=10, SICPQ=10,
-                                       JOANQ=10, EXPRQ=8, TCSGQ=4))
+                                       JOANQ=10, EXPRQ=8, TCSGQ=5))
 
     def test_bad_reference_sequence(self):
         rows = s.dashboard()["IRBTQ"]["rows"]
@@ -104,7 +104,7 @@ class SettlementEvidence(unittest.TestCase):
 
     def test_spirit_old_common_only(self):
         rows = s.dashboard()["SAVEQ"]["rows"]
-        self.assertEqual((rows[0][0], rows[-1][0], len(rows)), ("2024-11-19", "2025-03-11", 72))
+        self.assertEqual((rows[0][0], rows[-1][0], len(rows)), ("2024-11-19", "2025-03-11", 73))
 
     def test_review_and_legacy_distributions(self):
         doc = s.close_review()
@@ -186,3 +186,36 @@ class SettlementEvidence(unittest.TestCase):
                 s.window_audit([], [], n)
         with self.assertRaises(ValueError):
             s.window_audit(["a"], [], 1)
+
+    def test_settlement_only_date_and_seven_price_checks(self):
+        self.assertNotIn("2025-01-09", s.DAYS)
+        for symbol, group in s.dashboard().items():
+            self.assertFalse(any(r[1] == "2025-01-10" for r in group["rows"]))
+            for ref, day, _, _, part in group["rows"]:
+                if day == "2025-01-09":
+                    self.assertTrue(group["memo"])
+                    self.assertEqual((ref, part), ("2025-01-08", "202501a"))
+        cases = s.otc_review()["cases"]
+        self.assertEqual(len(cases), 7)
+        self.assertEqual([(x["symbol"], x["reference"], x["secCents"]) for x in cases
+                          if x["secCents"] is not None], [("SAVEQ", "2025-01-08", 50)])
+        for symbol, missing in [("SAVEQ", 2), ("PTRAQ", 4)]:
+            window = s.dashboard()[symbol]["coverage"]["windows"]["60"]
+            self.assertEqual(window["missing"], missing)
+            self.assertEqual([x["reference"] for x in cases
+                              if x["symbol"] == symbol and x["secCents"] is None],
+                             [gap["first"] for gap in window["ranges"]])
+        self.assertEqual(cases[0]["status"], "Conflict")
+        self.assertEqual([x["reference"] for x in cases if not x["settlementChecked"]], ["2023-10-06"])
+
+    def test_stale_seven_case_review_rejected(self):
+        data = s.dashboard()
+        with patch.object(s, "dashboard", return_value=data):
+            row = next(r for r in data["SAVEQ"]["rows"] if r[0] == "2025-01-08")
+            row[2] = 51
+            with self.assertRaises(ValueError):
+                s.otc_review()
+            row[2] = 50
+            data["PTRAQ"]["rows"].append(["2023-10-06", "2023-10-09", 7, 1, "202310a"])
+            with self.assertRaises(ValueError):
+                s.otc_review()

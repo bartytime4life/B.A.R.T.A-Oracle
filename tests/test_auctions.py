@@ -56,7 +56,7 @@ class AuctionTests(unittest.TestCase):
     def test_old_equity_notice_dates_are_distinct_from_price_cutoffs(self):
         outcomes = settlements.close_review()["outcomes"]
         groups = settlements.dashboard()
-        for symbol, count in {"JOANQ": 11, "EXPRQ": 57, "TCSGQ": 9}.items():
+        for symbol, count in {"JOANQ": 11, "EXPRQ": 57, "TCSGQ": 10}.items():
             outcome = outcomes[symbol]
             self.assertEqual(outcome["planCents"], 0)
             self.assertLessEqual(outcome["effective"], outcome["noticeDate"])

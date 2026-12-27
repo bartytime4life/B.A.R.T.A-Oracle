@@ -55,6 +55,9 @@ ISSUES = {
 }
 DAYS = list(sessions("2026-11-30"))
 PREV = dict(zip(DAYS[1:], DAYS))
+# NSCC A9538. Jan 9 was a settlement day, never an equity trading session.
+# Keep the listed comparison cohort frozen and exclude ambiguous Jan 10 repeats.
+PREV["2025-01-09"] = "2025-01-08"
 PARTS = [f"{y}{m:02}{h}" for y in range(2022, 2027) for m in range(1,13)
          if 202209 <= y*100+m <= 202611 for h in "ab"]
 MAX = 5_000_000
@@ -75,12 +78,12 @@ def parse(raw, part):
         if len(fields) < 3 or fields[2] not in ISSUES:
             continue
         stamp, identity, symbol, qty, _, price = fields
-        fingerprint, start, end, _ = ISSUES[symbol]
+        fingerprint, start, end, otc = ISSUES[symbol]
         if sha256(identity.encode()).hexdigest()[:24] != fingerprint:
             continue
         day = date.fromisoformat(stamp).isoformat()
-        if day in ("2025-01-09", "2025-01-10"):
-            continue  # settlement-only Jan 9 and ambiguous next-day reference
+        if day == "2025-01-10" or (day == "2025-01-09" and not otc):
+            continue
         if day not in PREV or not stamp.startswith(part[:6]):
             raise ValueError(f"Check settlement calendar {part} {day}")
         if not start <= PREV[day] <= end:
@@ -215,6 +218,46 @@ def dashboard():
     return result
 
 
+def otc_review():
+    """Frozen PR 16 questions. External comparisons never supply prices."""
+    data = dashboard()
+    release_hashes = release()["archives"]
+    checks = [
+        ("SAVEQ", "2024-12-12", "Conflict"),
+        ("SAVEQ", "2025-01-08", "SEC cent reference"),
+        ("SAVEQ", "2025-01-22", "Two displays agree"),
+        ("PTRAQ", "2023-10-06", "Single display"),
+        ("PTRAQ", "2023-10-13", "Single display"),
+        ("PTRAQ", "2023-10-19", "Single display"),
+        ("PTRAQ", "2023-11-09", "Single display"),
+    ]
+    reviewed = []
+    for symbol, ref, status in checks:
+        group = data[symbol]
+        window = group["coverage"]["windows"]["60"]
+        if not window["first"] <= ref <= window["last"]:
+            raise ValueError("Review interval changed")
+        day = "2025-01-09" if ref == "2025-01-08" else DAYS[DAYS.index(ref)+1]
+        part = day[:7].replace("-", "") + ("a" if day[8:] <= "15" else "b")
+        rows = [row for row in group["rows"] if row[0] == ref]
+        if status == "SEC cent reference":
+            if len(rows) != 1 or rows[0][1:3] != [day, 50] or rows[0][4] != part:
+                raise ValueError("Recheck SEC precision and date")
+        elif rows:
+            raise ValueError("Reassess previously absent reference")
+        links = {"ChartExchange": f"https://chartexchange.com/symbol/otc-{symbol.lower()}/historical/"}
+        if symbol == "SAVEQ":
+            links["Quiver"] = "https://www.quiverquant.com/stock/SAVEQ/historical-prices/"
+        reviewed.append(dict(symbol=symbol, reference=ref, status=status, comparisons=links,
+                             settlementChecked=None if day == "2023-10-09" else day,
+                             archive=archive_url(part),
+                             archiveSha256=release_hashes[part], secCents=rows[0][2] if rows else None))
+    return dict(reviewed="2026-12-26", cases=reviewed,
+                holiday="https://www.dtcc.com/-/media/Files/pdf/2023/9/13/a9338.pdf",
+                calendar="https://www.dtcc.com/Globals/PDFs/2025/January/03/a9538",
+                scope="SEC cents only. Display comparisons may share feeds. No vendor storage rights inferred.")
+
+
 def classify(last_minute, sec_cents):
     """Inclusive rounding envelope. Compatibility does not identify an auction print."""
     diff = abs(Decimal(last_minute) * 100 - sec_cents)
@@ -317,7 +360,7 @@ def recheck(path):
 
 
 
-PIN = "41684f43019bf8f092de6955d10705fcaf6147be130193e8e193c85ba043d802"
+PIN = "975faf425757db07d131f1df14b4a1de5ae1aaac2d2168dd079a51e58f2eda92"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)

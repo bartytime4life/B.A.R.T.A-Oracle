@@ -205,6 +205,10 @@ def exercise(p, url, online, screenshots=None):
     go('discovery')
     expect(p.locator('#terminalPanel')).to_contain_text('527 observations')
     expect(p.locator('#settlementPanel')).to_contain_text('IRBTQ · 19 prices')
+    p.click('#sevenChecks summary')
+    expect(p.locator('#sevenChecks tbody tr')).to_have_count(7)
+    expect(p.locator('#sevenChecks tbody')).to_contain_text('$0.50')
+    expect(p.locator('#sevenChecks tbody tr').filter(has_text='Open')).to_have_count(6)
     p.click('#gapPanel summary')
     expect(p.locator('#gapCounts')).to_contain_text('6 covered · 16 interrupted · 0 too short')
     p.select_option('#gapForm select','60')
@@ -215,7 +219,8 @@ def exercise(p, url, online, screenshots=None):
     report=json.loads(gaps.value.path().read_text())
     assert report['horizon']==60 and len(report['issues'])==22
     assert len(report['settlementSha256'])==64 and all('rows' not in x for x in report['issues'])
-    assert sum(i['priced'] for i in report['issues'])==1958
+    assert sum(i['priced'] for i in report['issues'])==1961
+    assert len(report['originalSeven']['cases'])==7
     click('gapIssue:JOANQ')
     expect(p.locator('#settleForm select')).to_have_value('JOANQ')
     expect(p.locator('#planOutcome')).to_contain_text('cancelled without recovery')
@@ -249,7 +254,8 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#auditCloses').locator('a').filter(has_text='cent-rounded')).to_have_count(4)
     expect(p.locator('#auditCloses').locator('a').filter(has_text='exact')).to_have_count(72)
     p.locator('#settlementRows summary').click()
-    expect(p.locator('#settlementRows tbody tr')).to_have_count(449)
+    expect(p.locator('#settlementRows tbody tr')).to_have_count(450)
+    expect(p.locator('#settlementRows tbody tr').filter(has_text='2025-01-09')).to_contain_text('Withheld')
     if os.getenv('ORACLE_TERMINAL'):
         p.locator('#tapeForm input').set_input_files(os.environ['ORACLE_TERMINAL'])
         p.click('#tapeForm button')
