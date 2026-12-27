@@ -1,0 +1,7 @@
+# Phase 15 · missing outcome protocol
+
+Preserve the v12 roster, original assignments, timestamps, 350–380 day gap and strict acceptance cutoffs (training before 2014, evaluation before 2016). No later membership tests. Keep original labels immutable. Review all 461 unresolved first signals. Start with the 94 Form 15/25 headers and document findings separately from fiscal outcomes.
+
+Require a unique original same-CIK Q1 10-Q in the date window and compatible next fiscal year. Verify direct unrestricted-scope US GAAP operating cash flow in USD against original filing contexts and units. Require a single consistent consolidated value and a duration of 77–105 days ending on the report date. Withhold unresolved signs, scale, scope, alternate concepts, fiscal-year changes and conflicting evidence. No imputation. Disappearing reports, delisting filings and corporate events never substitute for CFO. Distinguish event dates, acceptance and shareholder entitlements. No post-cutoff event evidence. Historical training and evaluation are development only.
+
+For sensitivity, compare the unchanged 613-case model and frequency against refits after verified additions only. Evaluate identical original 377 pairs, then all newly scoreable evaluation rows. Retain 0.5 and original training prevalence thresholds. Report cluster intervals, calibration and extreme missing-label assignments. No tuning. No model promotion, live trading or access to sealed years. Preserve failed searches. Keep raw sources private.
