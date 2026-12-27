@@ -115,3 +115,7 @@ Open **Event timing** to replay SEC acceptance, compare delayed entries and meas
 ## Allocation lab
 
 [Phase 30 historical comparison, evidence and replication](docs/ALLOCATION.md) · exploratory only · ABSTAIN.
+
+## Payroll replay
+
+[Phase 30C-1 · first estimates, revisions and as-of controls](docs/PAYROLL.md). Historical research only.
