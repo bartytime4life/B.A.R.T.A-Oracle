@@ -10,6 +10,59 @@ from build_preview import build
 from test_kalshi import book, listing, market
 
 
+def check_private_view(browser):
+    # Substitute the reader before the server starts. Never use operator files.
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.BalanceReader") as reader, \
+            OracleServer(Path(tmp), kalshi_balance=True) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            read = reader.return_value.read
+            read.return_value = dict(available="123.4500", portfolio="1.0075",
+                                     updated=None, received="2025-01-02T12:00:00+00:00")
+            p = browser.new_page(viewport={"width": 390, "height": 850})
+            p.set_default_timeout(4000)
+            p.clock.install()
+            p.goto(server.launch_url)
+            expect(p.locator("#ksReadBalance")).to_be_visible()
+            expect(p.locator('#top [data-action="export"]')).to_have_count(0)
+            read.assert_not_called()
+            p.click("#ksReadBalance")
+            box = p.locator("#ksAmounts")
+            expect(box).to_contain_text("123.45")
+            expect(box).to_contain_text("1.0075")
+            read.assert_called_once_with({"optIn": True})
+            for width in [390, 1360]:
+                p.set_viewport_size({"width": width, "height": 850})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            p.clock.fast_forward(61000)
+            expect(box).to_have_text("")
+            p.click("#ksReadBalance")
+            expect(box).to_contain_text("123.45")
+            p.click("#ksHideBalance")
+            expect(box).to_have_text("")
+            delayed = []
+            p.route("**/api", lambda route: delayed.append(route), times=1)
+            p.click("#ksReadBalance")
+            expect(p.locator("#ksReadBalance")).to_be_disabled()
+            p.click("#ksHideBalance")
+            with p.expect_response("**/api"):
+                delayed[0].fulfill(json=read.return_value)
+            expect(p.locator("#ksReadBalance")).to_be_enabled()
+            expect(box).to_have_text("")
+            p.click("#ksReadBalance")
+            expect(box).to_contain_text("123.45")
+            p.click('[data-action="go:journal"]')
+            expect(p.locator("main h1")).to_contain_text("Decision journal")
+            expect(p.locator("body")).not_to_contain_text("123.45")
+            p.click('[data-action="go:kalshi"]')
+            expect(box).to_have_text("")
+            assert read.call_count == 3
+            p.close()
+            print("PASS opt-in balance, synthetic reader")
+        finally:
+            server.shutdown()
+
+
 def check_kalshi(p, go, online, check_size):
     def markets():
         return listing(market(title="<b>Synthetic</b>", close_time="2099-01-01T12:00:00Z"),
@@ -17,6 +70,7 @@ def check_kalshi(p, go, online, check_size):
 
     with patch("kalshi._get") as get:
         go("kalshi")
+        expect(p.locator("#ksReadBalance")).to_have_count(0)
         expect(p.locator('#top [data-action="export"]')).to_have_count(0)
         if not online:
             expect(p.locator("main")).to_contain_text("Offline preview")
@@ -614,6 +668,7 @@ if __name__=='__main__':
         threading.Thread(target=s.serve_forever,daemon=True).start()
         try:
             b=pw.chromium.launch(executable_path=os.getenv('ORACLE_TEST_BROWSER') or None)
+            check_private_view(b)
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')
             for online,url in [(True,s.launch_url),(False,preview.as_uri())]:

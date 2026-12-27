@@ -18,3 +18,10 @@ oracle-us-*.json
 *-eod.json
 *-div.json
 *-splits.json
+
+# Local credentials belong outside the repository.
+*.pem
+*.key
+*.key-id.txt
+key-id.txt
+.barta-oracle-kalshi/

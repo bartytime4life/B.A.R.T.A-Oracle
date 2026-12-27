@@ -33,6 +33,7 @@ function kalshiMarkets() {
     second: "2-digit", timeZone: "America/Chicago", timeZoneName: "short",
   });
   const when = value => clock.format(new Date(value));
+  if (document.body.dataset.kalshiBalance === "yes") setupBalanceView(when);
   const cents = units => units == null ? "—" : (units / 100).toFixed(2).replace(/\.?0+$/, "") + "¢";
   const quantity = value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ",").replace(/\.00$/, "");
   const failure = err => `<p role="alert" class="note red">${esc(err.message)}</p>`;
@@ -41,7 +42,7 @@ function kalshiMarkets() {
     custom.disabled = Boolean(preset.value);
     custom.parentElement.hidden = custom.disabled;
     load.textContent = "Load markets";
-    result.innerHTML = `<div class="note">Choose a series to compare Yes bids, asks and spreads. Select a contract to see its rules and request up to five bid levels per side. No account access, orders or saved quotes.</div>`;
+    result.innerHTML = `<div class="note">Choose a series to compare Yes bids, asks and spreads. Select a contract to see its rules and request up to five bid levels per side. Market queries use no credentials.</div>`;
   }
   preset.onchange = reset;
   custom.oninput = reset;
@@ -160,3 +161,57 @@ function kalshiMarkets() {
     }
   };
 }
+
+// Only present when the operator starts an explicitly enabled local session.
+function setupBalanceView(when) {
+  $("#kalshiView").insertAdjacentHTML("afterbegin", `
+    <section id="ksAccount" class="card stack">
+      <div class="split">
+        <div><div class="eyebrow">Production · Real funds</div><h2>Private balance</h2></div>
+        <div class="row"><button type="button" id="ksHideBalance" hidden>Hide</button>
+          <button type="button" id="ksReadBalance" class="primary">Show balance</button></div>
+      </div>
+      <p>Each click sends one signed request to Kalshi. Confirm your key is read-only before continuing.
+        Amounts clear after 60 seconds or when you leave this view. No orders or transfers.</p>
+      <div id="ksAmounts" hidden></div>
+    </section>`);
+  const read = $("#ksReadBalance"), hide = $("#ksHideBalance"), box = $("#ksAmounts");
+  let version = 0, timer;
+  function clear() {
+    version++;
+    clearTimeout(timer);
+    box.replaceChildren();
+    box.hidden = hide.hidden = true;
+    read.textContent = "Show balance";
+  }
+  hide.onclick = clear;
+  read.onclick = async () => {
+    clear();
+    const current = version;
+    const active = () => current === version && box.isConnected && !document.hidden;
+    read.disabled = true;
+    box.hidden = hide.hidden = false;
+    box.textContent = "Checking Kalshi…";
+    try {
+      const data = await api("kalshiBalance", { optIn: true });
+      if (!active()) return;
+      const amount = s => esc(s.replace(/^(-?)([0-9]+)(\.[0-9]{2})0*$/, "$1$2$3"));
+      const updated = data.updated ? when(data.updated) : "Unavailable";
+      box.innerHTML = `<div class="ksQuotes">
+        <div><small>Available balance · USD</small><b>${amount(data.available)}</b></div>
+        <div><small>Portfolio value · USD</small><b>${amount(data.portfolio)}</b></div>
+        </div><p>Balance updated · ${updated}<br>Received · ${when(data.received)}</p>`;
+      read.textContent = "Refresh balance";
+      timer = setTimeout(clear, 60000);
+    } catch (err) {
+      if (active()) box.innerHTML = `<p role="alert" class="red">${esc(err.message)}</p>`;
+    } finally {
+      read.disabled = false;
+    }
+  };
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) document.getElementById("ksHideBalance")?.click();
+});
+window.addEventListener("pagehide", () => document.getElementById("ksHideBalance")?.click());

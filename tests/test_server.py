@@ -140,6 +140,31 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(get.call_count, 3)
         self.assertEqual(self.api("status"), before)
 
+    @patch("kalshi.BalanceReader._request")
+    def test_private_balance_requires_launch_flag_session_and_one_click(self, read):
+        before = self.api("status")
+        self.api("kalshiBalance", 403, optIn=True)
+        self.assertNotIn(b"data-kalshi-balance", self.request("GET", "/")[2])
+        self.service.balance = oracle.BalanceReader()
+        self.assertIn(b"data-kalshi-balance", self.request("GET", "/")[2])
+        body = b'{"action":"kalshiBalance","payload":{"optIn":true}}'
+        for key in ("X-Oracle-Session", "Origin"):
+            headers = self.headers.copy()
+            del headers[key]
+            self.assertEqual(self.request("POST", "/api", body, headers)[0], 403)
+        self.api("kalshiBalance", 400, optIn=1)
+        self.api("kalshiBalance", 400, optIn=True, url="https://example.invalid")
+        self.api("kalshiBalance", 400, optIn=True, side="buy")
+        read.assert_not_called()
+        read.return_value = {"available": "111.0001", "portfolio": "22.2222",
+                             "updated": None, "received": "2025-01-01T00:00:00+00:00"}
+        self.assertEqual(self.api("kalshiBalance", optIn=True), read.return_value)
+        read.assert_called_once_with()
+        self.assertEqual(before, self.api("status"))
+        self.assertNotIn("111.0001", json.dumps(self.api("events")))
+        for path in ("/kalshi.key", "/kalshi.key-id.txt", "/kalshi_balance.py"):
+            self.assertEqual(self.request("GET", path)[0], 404)
+
     def test_only_interpret_calls_optional_model(self):
         fake = types.ModuleType("council")
         fake.interpret = Mock(return_value={"state": "ABSTAIN"})

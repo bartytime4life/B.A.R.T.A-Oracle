@@ -1,4 +1,4 @@
-"""On-demand public Kalshi snapshots for the local operator. No account or order API."""
+"""On-demand Kalshi public snapshots and an isolated opt-in balance reader. No orders."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -198,3 +198,58 @@ class KalshiReader:
     def _pause(self):
         self._next = monotonic() + self._backoff
         self._backoff = min(self._backoff * 2, 60)
+
+
+class BalanceReader:
+    """Opt-in Linux reader. Only the short-lived helper opens the private files."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def read(self, payload: dict) -> dict:
+        if set(payload) != {"optIn"} or payload["optIn"] is not True:
+            raise ValueError("Confirm one read-only production balance request.")
+        if not self._lock.acquire(blocking=False):
+            raise Unavailable("A balance check is already in progress.")
+        try:
+            if monotonic() < self._next:
+                raise Unavailable("Please wait before another balance check.")
+            self._next = monotonic() + 2
+            return self._request()
+        finally:
+            self._lock.release()
+
+    def _request(self) -> dict:
+        import os
+        from pathlib import Path
+        import subprocess
+        import sys
+        from kalshi_balance import ERRORS
+
+        helper = Path(__file__).resolve().with_name("kalshi_balance.py")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-I", "-B", str(helper), "--snapshot"],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False,
+                env={"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8"})
+            if proc.returncode:
+                code = proc.stderr.decode("ascii").strip()
+                if code == "limit":
+                    self._next = monotonic() + 60
+                raise Unavailable(ERRORS.get(code, ERRORS["failed"]))
+            result = json.loads(proc.stdout, object_pairs_hook=_unique)
+            if (type(result) is not dict or set(result) != {"available", "portfolio", "updated", "received"}
+                    or any(not isinstance(result[k], str) or
+                           not re.fullmatch(r"-?[0-9]{1,18}\.[0-9]{2,4}", result[k])
+                           for k in ("available", "portfolio"))):
+                raise Unavailable(ERRORS["response"])
+            for k in ("updated", "received"):
+                if k == "updated" and result[k] is None:
+                    continue
+                dt = datetime.fromisoformat(result[k])
+                if dt.tzinfo != timezone.utc or dt.isoformat() != result[k]:
+                    raise Unavailable(ERRORS["response"])
+            return result
+        except (subprocess.SubprocessError, OSError, ValueError, TypeError, RecursionError):
+            raise Unavailable(ERRORS["failed"]) from None
