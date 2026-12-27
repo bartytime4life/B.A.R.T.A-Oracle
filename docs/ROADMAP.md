@@ -115,3 +115,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [payroll releases](ECONOMIC-VINTAGES.md), 279/279 target stages and 774/783 extended stages. Original baseline preserved.
 - Pending evidence — three early discrepancies, three replacement stages and three 2003 redesign gaps.
 - Next — original CPI releases with release clocks and revision controls. Keep January 2016 onward reserved. No model or trading promotion.
+
+## Phase 30C-2B · CPI and rates
+
+- Verified locally — [SQLite v2 and release replay](INFLATION-RATES.md), 258 CPI editions and 82,799 date-only observations.
+- Withheld — five inconsistent release clocks. Rate snapshots remain retrospective.
+- Future — FOMC announcement and effective dates, rate vintage verification, refinancing stress and preregistered research. Live trading disabled.
