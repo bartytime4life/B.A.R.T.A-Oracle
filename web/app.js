@@ -597,7 +597,7 @@ function otcPanel(group, link) {
       : "";
   return `${heading("OTC reference sessions", tag(count + " of " + expected + " priced"))}
 ${spirit}
-${outcome ? `<p id="planOutcome">${esc(outcome.name)} · ${link(outcome.source, "FINRA plan notice")} · ${outcome.effective} · ${esc(outcome.note)}</p>` : ""}
+${outcome ? `<p id="planOutcome">${esc(outcome.name)} · ${link(outcome.source, "Evidence")} · ${outcome.effective || "Reviewed through " + outcome.reviewThrough} · ${esc(outcome.note)}</p>` : ""}
 <p>${spans[0].first} to ${spans.at(-1).last} · ${expected - count} gaps or withheld sessions. Runs use a US exchange calendar proxy. They cannot establish trades or execution prices.</p>
 <form class="fields" id="runForm"><label>Uninterrupted observations<select name="run">${choose(
     runs.map((x, i) => [String(i), x.first + " – " + x.last + " · " + x.count + " sessions"]),
@@ -617,6 +617,15 @@ ${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-
       ]),
   )}</details>`;
 }
+function secArchive(part) {
+  return (
+    "https://www.sec.gov/files/data/" +
+    (part.startsWith("202605") ? "other/" : "") +
+    "fails-deliver-data/cnsfails" +
+    part +
+    ".zip"
+  );
+}
 function auditPanel(link) {
   const cases = Object.entries(globalThis.EquitAI.comparison);
   const facts = globalThis.EquitAI.closeReview.facts;
@@ -627,7 +636,7 @@ ${table(
   ["Listed issue", "Matched", "Exact", "Up to ½¢", "Over ½¢ to 1¢", "Over 1¢"],
   cases.map(([s, x]) => [s, x.overlap, x.equal, x.withinHalfCent, x.withinCent, x.overOneCent]),
 )}
-<p>ChartExchange close review · Dec 26, 2026 · 72 exact matches and 4 matches after cent rounding against the SEC. Source feeds may overlap. Official auction prices remain unverified.</p>
+<p>ChartExchange close review · Dec 26, 2026 · 72 exact matches and 4 matches after cent rounding against the SEC. Source feeds may overlap. Official auction prints verified · 0 of 76. The daily close comparison cannot certify an auction. Run <code>python auctions.py</code> for the missing sessions and required venues.</p>
 ${table(
   ["Issue", "Reference date", "Settlement", "SEC file · over 1¢", "SEC prior close", "ChartExchange check"],
   cases.flatMap(([s, x]) =>
@@ -635,7 +644,7 @@ ${table(
       s,
       d,
       b,
-      link("https://www.sec.gov/files/data/fails-deliver-data/cnsfails" + p + ".zip", p),
+      link(secArchive(p), p),
       "$" + (data[s].rows.find((r) => r[0] === d)[2] / 100).toFixed(2),
       link(facts[s].source, facts[s].review[d]),
     ]),
@@ -664,7 +673,7 @@ ${heading("Earlier prices & OTC evidence", tag("Retrospective only", "gold"))}
     settlementIssue,
   )}</select></label><button>Inspect records</button></form>
 ${heading(settlementIssue + " · " + priced.length + " prices", tag(rows.length - priced.length + " withheld"))}
-<p>${memo ? link("https://infomemo.theocc.com/infomemos?number=" + memo, "OTC symbol notice") + " · " : ""}${rows[0][0]} to ${rows.at(-1)[0]} · Prices may differ from other sources. Missing or penny-level quotes are withheld. Delayed publication prevents same-day use.</p>
+<p>${memo ? link(typeof memo === "string" ? memo : "https://infomemo.theocc.com/infomemos?number=" + memo, "OTC symbol evidence") + " · " : ""}${rows[0][0]} to ${rows.at(-1)[0]} · Prices may differ from other sources. Missing or penny-level quotes are withheld. Delayed publication prevents same-day use.</p>
 ${otcPanel(data[settlementIssue], link)}
 <details id="settlementRows"><summary>Inspect settlement dates and source files · newest first</summary>
 ${table(
@@ -677,11 +686,11 @@ ${table(
       d,
       c === null ? "Withheld" : "$" + (c / 100).toFixed(2),
       n.toLocaleString("en-US"),
-      link("https://www.sec.gov/files/data/fails-deliver-data/cnsfails" + p + ".zip", p),
+      link(secArchive(p), p),
     ]),
 )}
 </details>
-${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC methodology") + " · * inferred date · Sep 2022 – Jan 2026 archives · reviewed Dec 26, 2026")}
+${source(link("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data", "SEC methodology") + " · * inferred date · Sep 2022 – Nov 2026 archives · reviewed Dec 26, 2026")}
 ${auditPanel(link)}
 <p>Recovery review · ${link("https://closedbanks.fdic.gov/dividends/", "First Republic and Signature Bank")} have no verified final common payout in this review. ${link("https://www.sec.gov/Archives/edgar/data/1466301/000119312523185076/d514612d8k.htm", "Clovis")} reported no distribution at cancellation. Its trustee could issue contingent rights to April 18, 2023 holders if over $250,000 remained after full payment of creditors and claims. Issuance and ultimate recovery remain unverified.</p></section>`;
 }

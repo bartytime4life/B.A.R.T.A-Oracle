@@ -12,7 +12,7 @@ class SettlementEvidence(unittest.TestCase):
     def test_release(self):
         data = s.release()
         self.assertEqual(sorted(data["archives"]), s.PARTS)
-        self.assertEqual(len(s.PARTS), 82)
+        self.assertEqual(len(s.PARTS), 102)
         prices = otc = missing = earlier = 0
         for symbol, group in s.dashboard().items():
             _, start, end, memo = s.ISSUES[symbol]
@@ -30,7 +30,7 @@ class SettlementEvidence(unittest.TestCase):
                     prices += 1
                     otc += bool(memo)
                     earlier += ref < "2024-12-26"
-        self.assertEqual((prices, otc, missing, earlier), (2738, 1140, 217, 2275))
+        self.assertEqual((prices, otc, missing, earlier), (3479, 1881, 276, 2806))
 
     def sample(self, price="1.02", id_="test", day="20260121"):
         stream = BytesIO()
@@ -78,7 +78,8 @@ class SettlementEvidence(unittest.TestCase):
                 lengths.append(len(rows))
             longest[symbol] = max(lengths)
         self.assertEqual(longest, dict(FRCB=67, BBBYQ=85, IRBTQ=11, SAVEQ=33, NKLAQ=13, CLVSQ=14,
-                                       REVRQ=19, PRTYQ=15, PTRAQ=35, WEWKQ=14, RADCQ=14, CORZQ=14))
+                                       REVRQ=19, PRTYQ=15, PTRAQ=35, WEWKQ=14, RADCQ=14, CORZQ=14,
+                                       ENDPQ=25, SRNEQ=7, YELLQ=21, AUDAQ=10, GOLLQ=11, BIGGQ=10, SICPQ=10))
 
     def test_bad_reference_sequence(self):
         rows = s.dashboard()["IRBTQ"]["rows"]
@@ -107,12 +108,16 @@ class SettlementEvidence(unittest.TestCase):
     def test_review_and_legacy_distributions(self):
         doc = s.close_review()
         outcomes = doc["outcomes"]
-        self.assertEqual(sum(x["planCents"] == 0 for x in outcomes.values()), 4)
+        self.assertEqual(sum(x["planCents"] == 0 for x in outcomes.values()), 5)
         self.assertIsNone(outcomes["WEWKQ"]["planCents"])
         self.assertIsNone(outcomes["CORZQ"]["planCents"])
         self.assertEqual(outcomes["CORZQ"]["units"]["CORZZ"], "0.211037")
         for symbol, outcome in outcomes.items():
-            self.assertLess(s.dashboard()[symbol]["rows"][-1][0], outcome["effective"])
+            last = s.dashboard()[symbol]["rows"][-1][0]
+            if "reviewThrough" in outcome:
+                self.assertLessEqual(last, outcome["reviewThrough"])
+            else:
+                self.assertLess(last, outcome["effective"])
         self.assertEqual(len(s.reference_targets()), 76)
 
     def test_reference_replay_is_strict(self):

@@ -195,3 +195,27 @@ For each original exception, compare the unadjusted Close on the inferred refere
 All 76 are corroborated at cent precision for retrospective daily-close research. These checks do not license a new dataset, establish independent upstream feeds or verify an official auction execution. The regular-minute series is retained for its own definition. See [provider methodology](https://getmarkethistory.com/docs/auction-close) and [reference publisher policies](https://chartexchange.com/policies/).
 
 To replay against an authorized local reference file, append --references /private/closes.csv to the settlements.py command. Use UTF-8 with header symbol,session,close_usd and exactly the 76 original issue/date keys shown under Listed price comparison. Use ISO dates and positive unadjusted USD decimals. Half-cent ties, label changes, missing or duplicate records fail review. Rechecks never write prices, modify the pinned decisions or grant trading eligibility.
+
+## November 2026 archive expansion
+
+This snapshot supersedes prior totals. Run `python settlements.py /private/sec --compare /private/tapes` with the pinned [SEC archives](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) and the authorized local tapes described above. September 2022 through November 2026 covers 102 half-month files. Of 3,755 balances, 276 have no usable reference. Of 3,479 usable references, 2,806 predate December 26, 2024 and 1,881 cover 19 OTC symbols. These subsets overlap. Keep inputs private. The federal data review covers this limited research extract only.
+
+Each missing or withheld reference breaks continuity. Expected sessions use the exchange calendar proxy. A previous-session reference associated with a settlement failure cannot establish an OTC execution or availability on that date. The seven additions contribute 741 references.
+
+| Legacy symbol | Observed / expected | Longest run | Window or recovery evidence |
+|---|---:|---:|---|
+| ENDPQ | 112 / 411 | 25 | [OCC 50936](https://infomemo.theocc.com/infomemos?number=50936) predates archive start. Creditor treatment leaves equity unresolved. |
+| SRNEQ | 104 / 286 | 7 | [OCC 51992](https://infomemo.theocc.com/infomemos?number=51992) to the April 2024 ticker reversion. |
+| YELLQ | 117 / 720 | 21 | [Issuer](https://investors.myyellow.com/stock-information) through June 30 before [plan effectiveness](https://document.epiq11.com/document/getdocumentsbydocket/?docketId=1255777&docketNumber=9219&projectCode=YRC&source=DM). Class 8 residual cash depends on senior claims. |
+| AUDAQ | 63 / 182 | 10 | [Issuer disclosure](https://www.sec.gov/Archives/edgar/data/1067837/000162828024036469/aud-20240630.htm). September 30, 2024 cancellation without distribution overrides later settlement activity. |
+| GOLLQ | 72 / 340 | 11 | [OCC 54016](https://infomemo.theocc.com/infomemos?number=54016). No assumed ADS conversion. |
+| BIGGQ | 67 / 181 | 10 | [OCC 55162](https://infomemo.theocc.com/infomemos?number=55162). May 30, 2025 is a review boundary only. |
+| SICPQ | 206 / 382 | 10 | [OCC 55210](https://infomemo.theocc.com/infomemos?number=55210). Reinstated common interests have no assigned cash value here. |
+
+See evidence/close-review.json for plan links. Unknown proceeds stay null, including unresolved bank, WeWork and Clovis cases. No portfolio postings.
+
+### Official closing print review
+
+Run `python auctions.py` for the 53 NYSE and 23 Nasdaq exceptions. No authenticated auction prints were obtained. Neither the [NYSE display](https://www.nyse.com/nyse-auction-data) nor a secondary daily close establishes an execution for these cases.
+
+For an authorized local export run `python auctions.py /private/normalized.jsonl`. Use UTF-8 JSON Lines up to 256000 bytes. Supply original symbol, day (YYYY-MM-DD), price (unadjusted USD decimal), size (positive integer shares), venue (XNYS or XNAS), condition (closing_print) and printed_at (ISO UTC with Z). Map only documented auction executions. Keep original records, rights and condition mapping for separate inspection. This 2025 full-session screen accepts 16:00 to before 16:15 Eastern. Investigate delayed prints separately. The digest and comparisons support manual review only. Even exact matches cannot authenticate the source, change official verification status or enable trading.
