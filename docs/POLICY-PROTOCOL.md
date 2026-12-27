@@ -1,0 +1,4 @@
+# 30C-2B-4/5 descriptive protocol
+Freeze before computing scenarios. Board historical calendars 1994–2015, linked statements with independent dates, separate policy levels. No estimates of surprises or causal responses. Suppress later releases.
+Screen December year ends 2011–14 for the existing transportation archive (AA, CAR, DAL, JBLU, UAL, SAVE, ODFL, YELL). Use original 10-K through 2015 only. Require six unique same-accession principal buckets and check against the filing. Report exclusions. No outcome selection or survivorship claims.
+Stress first-year scheduled principal at assumed replacement fractions and signed changes in benchmark and credit spread versus retiring financing. Annualized incremental cost only on replaced amount. No inference of actual funding, default or issuer repricing from Fed decisions. No outcome study, strategy tuning or access to the January 2016 onward holdout.
