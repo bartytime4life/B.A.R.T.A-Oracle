@@ -27,3 +27,21 @@ if __name__=="__main__":
             name=raw.decode()
             scan(name,git("show",":"+name))
     print("Staged privacy checks passed. Review the full patch before publishing.")
+
+
+def inspect_range(base,head):
+    """Inspect each intervening commit, including content removed later."""
+    identity="bartytime4life <203533328+bartytime4life"+"@users.noreply.github.com>"
+    if not all(re.fullmatch("[0-9a-f]{40}",x) for x in (base,head)) or base=="0"*40:
+        raise ValueError("expected a verified parent and head")
+    git("merge-base","--is-ancestor",base,head)
+    commits=git("rev-list",base+".."+head).decode().splitlines()
+    for commit in commits:
+        meta=git("show","-s","--format=%an <%ae>%n%cn <%ce>",commit).decode().splitlines()
+        if meta!=[identity,identity]:
+            raise ValueError("unapproved author or committer")
+        scan("message",git("show","-s","--format=%B",commit))
+        for name in git("diff","--no-renames","--diff-filter=ACMT","--name-only","-z",commit+"^",commit).split(b"\0"):
+            if name:
+                scan(name.decode(),git("show",commit+":"+name.decode()))
+    return len(commits)
