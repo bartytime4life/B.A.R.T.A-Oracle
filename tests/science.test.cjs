@@ -277,7 +277,7 @@ test("Reject silent survivor imports, reused symbols and invented terminal payme
   const check = data => life.reviewImport(data, registry);
   check({symbol:"TWTR",issue:life.twitter.id,exit:life.twitter,rows:[["2022-10-27",1200]]});
   check({symbol:"AAPL"});
-  for (const symbol of ["ENDP","ENDPQ","SRNE","SRNEQ","YELL","YELLQ","AUD","AUDAQ","GOL","GOLLQ","BIG","BIGGQ","SICP","SICPQ","REV","REVRQ","PRTY","PRTYQ","PTRA","PTRAQ","WE","WEWKQ","RAD","RADCQ","CORZ","CORZQ","CORZW","CORZZ","SAVE","SAVEQ","FRCB","SIVBQ","IRBT","IRBTQ","NKLA","NKLAQ","X","HES","SIVB","SBNY","FRC","BBBYQ","JCP","CHK","ATVI","TWTR","CERN","TIF"])
+  for (const symbol of ["JOAN","JOANQ","EXPR","EXPRQ","TCS","TCSG","TCSGQ","ENDP","ENDPQ","SRNE","SRNEQ","YELL","YELLQ","AUD","AUDAQ","GOL","GOLLQ","BIG","BIGGQ","SICP","SICPQ","REV","REVRQ","PRTY","PRTYQ","PTRA","PTRAQ","WE","WEWKQ","RAD","RADCQ","CORZ","CORZQ","CORZW","CORZZ","SAVE","SAVEQ","FRCB","SIVBQ","IRBT","IRBTQ","NKLA","NKLAQ","X","HES","SIVB","SBNY","FRC","BBBYQ","JCP","CHK","ATVI","TWTR","CERN","TIF"])
     a.throws(() => check({symbol,issue:"another"}));
   for (const patch of [{recovery:0},{known:"2022-01-01"},{source:"unverified"}])
     a.throws(() => check({symbol:"TWTR",issue:life.twitter.id,exit:{...life.twitter,...patch}}));

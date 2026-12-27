@@ -21,6 +21,9 @@ FILE = Path(__file__).resolve().parent / "evidence" / "settlements.json"
 # Reviewed issue fingerprint, inclusive reference session window, OTC memo if applicable.
 # Exclude suspension gaps, new BBBY, pre-split NKLA and post-cancellation balances.
 ISSUES = {
+    "JOANQ": ("2be419fe310a09d0086246a3", "2024-03-28", "2024-04-29", 54390),
+    "EXPRQ": ("7b1ea6a57b74247cf6e80c6c", "2024-04-25", "2024-12-30", 55843),
+    "TCSGQ": ("37a4f4ebb28968946631d72f", "2024-12-26", "2025-01-27", 55963),
     "ENDPQ": ("1a58dbc1d00ed789b561b1e8", "2022-09-01", "2024-04-22", 50936),
     "SRNEQ": ("0aafa70b64a2879b6981ecee", "2023-02-23", "2024-04-12", 51992),
     "YELLQ": ("b7ba8c9115d3949474585389", "2023-08-16", "2026-06-30", "https://investors.myyellow.com/stock-information"),
@@ -235,7 +238,7 @@ def reference_targets():
 
 def close_review():
     raw = FILE.with_name("close-review.json").read_bytes()
-    if sha256(raw).hexdigest() != "b10ba94e8a152a0d5f39148fe551d147fe2f2dfe53efd61d1e7d3d9e63f2d7a0":
+    if sha256(raw).hexdigest() != "b2894901350436695a1d210fd9f37593451c9dd68c15e44d626e111e2ca26774":
         raise ValueError("Changed closing evidence")
     review = json.loads(raw)
     labels = {(s, d): status for s, item in review["facts"].items()
@@ -278,7 +281,7 @@ def recheck(path):
 
 
 
-PIN = "ba180e236b80e19c2b0e61c0bac6f22841665f93e2df8eb51308e0e3972fd524"
+PIN = "41684f43019bf8f092de6955d10705fcaf6147be130193e8e193c85ba043d802"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)

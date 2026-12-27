@@ -80,3 +80,5 @@ Data discovery → Earlier prices & OTC evidence lets you select a symbol, chart
 The [December close review](docs/SECURITY-HISTORY.md#december-26-close-review-and-added-otc-histories) expands the OTC view to twelve legacy symbols. All 76 listed-price exceptions have a dated secondary check. The original last-minute bars and inferred prior closes remain separate.
 
 The [November 2026 archive expansion](docs/SECURITY-HISTORY.md#november-2026-archive-expansion) brings the total to 1,881 OTC references across 19 symbols from 102 SEC archives. Gaps remain visible. Run `python auctions.py` to list the 76 sessions awaiting official closing prints. Live trading stays disabled.
+
+[Three retail cancellations](docs/SECURITY-HISTORY.md#retail-equity-cancellations-reviewed-december-26-2026) extend the same sample to 1,958 OTC references across 22 symbols.
