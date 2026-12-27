@@ -82,3 +82,7 @@ The [December close review](docs/SECURITY-HISTORY.md#december-26-close-review-an
 The [November 2026 archive expansion](docs/SECURITY-HISTORY.md#november-2026-archive-expansion) brings the total to 1,881 OTC references across 19 symbols from 102 SEC archives. Gaps remain visible. Run `python auctions.py` to list the 76 sessions awaiting official closing prints. Live trading stays disabled.
 
 [Three retail cancellations](docs/SECURITY-HISTORY.md#retail-equity-cancellations-reviewed-december-26-2026) extend the same sample to 1,958 OTC references across 22 symbols.
+
+### Compare OTC histories
+
+In Data discovery → Earlier prices & OTC evidence, expand **Compare OTC histories**. Choose 5, 20, 60 or 120 consecutive reference sessions and select Compare. Select a ticker to inspect its runs or export a JSON gap report for all 22 symbols. [Read the coverage audit](docs/SECURITY-HISTORY.md#otc-window-audit) before interpreting the counts.

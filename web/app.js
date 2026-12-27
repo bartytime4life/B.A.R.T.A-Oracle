@@ -653,6 +653,51 @@ ${table(
 )}</details>`;
 }
 
+let horizonOTC = "20";
+function gapReport() {
+  const { settlements, settlementSha256, closeReview } = globalThis.EquitAI;
+  const issues = Object.entries(settlements).filter(([, g]) => g.memo).map(([symbol, group]) => {
+    const { expected, spans, windows } = group.coverage;
+    const count = kind => spans.reduce((n, s) => n + (s.kind === kind ? s.count : 0), 0);
+    return {
+      symbol, start: spans[0].first, end: spans.at(-1).last, expected,
+      priced: count("priced"), withheld: count("withheld"), absent: count("absent"),
+      longest: Math.max(0, ...spans.filter(s => s.kind === "priced").map(s => s.count)),
+      ...windows[horizonOTC],
+    };
+  });
+  issues.sort((a, b) => (a.missing ?? Infinity) - (b.missing ?? Infinity) ||
+    b.longest - a.longest || (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
+  return {
+    schema: "oracle-otc-coverage-1", horizon: Number(horizonOTC), settlementSha256,
+    reviewed: closeReview.reviewed, source: "https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data",
+    scope: "Retrospective SEC prior-close references on a US exchange calendar proxy. No trading or backtests.",
+    gapDefinitions: {
+      absent: "No eligible reference. January 8, 2025 is excluded because the following settlement dates are ambiguous.",
+      withheld: "Settlement row retained without a usable price.",
+      short: "The reviewed period is shorter than the requested interval.",
+    },
+    method: "Earliest interval with fewest missing sessions. Ranges cover only that interval. Complete windows overlap.",
+    issues,
+  };
+}
+function gapPanel(link) {
+  const report = gapReport();
+  const { issues, horizon } = report;
+  const count = status => issues.filter(x => x.status === status).length;
+  return `<details id="gapPanel"><summary>Compare OTC histories · ${count("covered")} of ${issues.length} have ${horizon} consecutive prices</summary>
+<form id="gapForm" class="fields"><label>Consecutive sessions<select name="horizon">${choose(
+    [5,20,60,120].map(n => [n, n + " sessions"]), horizon)}</select></label>
+<button>Compare</button>${button("gapExport", "Export gap report")}</form>
+<p id="gapCounts">${count("covered")} covered · ${count("gaps")} interrupted · ${count("short")} too short. Select a symbol to inspect all runs and gaps.</p>
+<p>Counts cover the entire review period. Absent means no eligible reference, including January 8, 2025 due to settlement timing. Withheld means a record lacks a usable price. The last two columns show the earliest interval with the fewest gaps. Overlapping windows share observations. Use this comparison only to locate missing evidence.</p>
+${table(["Issue", "Priced", "Absent", "Withheld", "Longest run", "Complete windows", "Closest interval", "Missing"],
+    issues.map(x => [button("gapIssue:" + x.symbol, x.symbol), x.priced, x.absent, x.withheld,
+      x.longest, x.completeWindows, x.status === "short" ? "Too short" : x.first + " – " + x.last, x.missing ?? "—"]))}
+${source(link(report.source, "SEC prior-close references") + " · Reviewed " + report.reviewed + " · US exchange calendar proxy · Retrospective only")}
+</details>`;
+}
+
 let settlementIssue = "IRBTQ";
 function settlementPanel(link) {
   const data = globalThis.EquitAI.settlements;
@@ -661,6 +706,7 @@ function settlementPanel(link) {
   return `<section class="card stack" id="settlementPanel">
 ${heading("Earlier prices & OTC evidence", tag("Retrospective only", "gold"))}
 <p>SEC settlement files report the prior day's close when available. The reference session is inferred from the US calendar. No record means no observation. An outstanding fail balance measures unsettled shares, not trading volume or shareholder proceeds.</p>
+${gapPanel(link)}
 <form id="settleForm" class="fields"><label>Issue and market<select name="issue">${choose(
     Object.entries(data).map(([s, v]) => [
       s,
@@ -1891,6 +1937,17 @@ async function localReview() {
 }
 async function action(code) {
   const [a, v] = code.split(":");
+  if (a === "gapExport") return download(gapReport(), "oracle-otc-" + horizonOTC + ".json");
+  if (a === "gapIssue") {
+    if (!Object.hasOwn(globalThis.EquitAI.settlements, v) || !globalThis.EquitAI.settlements[v].memo)
+      throw Error("Unknown OTC symbol");
+    settlementIssue = v;
+    selectedRun = 0;
+    discovery();
+    $("#settleForm select").focus();
+    $("#settleForm").scrollIntoView({ block: "center" });
+    return;
+  }
   if (a === "go") return navigate(v);
   if (a === "theme") {
     document.documentElement.classList.toggle("light");
@@ -2170,6 +2227,14 @@ document.addEventListener("submit", (e) => {
         $("#otcChart").scrollIntoView({ block: "center" });
         return;
       }
+      case "gapForm":
+        if (!["5", "20", "60", "120"].includes(p.horizon)) throw Error("Unknown window");
+        horizonOTC = p.horizon;
+        discovery();
+        $("#gapPanel").open = true;
+        $("#gapForm select").focus();
+        $("#gapPanel").scrollIntoView();
+        return;
       case "settleForm":
         if (!Object.hasOwn(globalThis.EquitAI.settlements, p.issue))
           throw Error("Unknown settlement series");

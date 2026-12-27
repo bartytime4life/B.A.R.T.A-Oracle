@@ -233,3 +233,18 @@ The current 102-archive release contains 3,863 settlement balances, 307 withheld
 [Joann's symbol change](https://infomemo.theocc.com/infomemos?number=54390) starts its window. The other two begin conservatively on the first settlement date observed under each new symbol, excluding the preceding reference. All three plans specify zero for old equity. FINRA reports December 31, 2024 effectiveness for Express. [OCC](https://infomemo.theocc.com/infomemos?number=55843) reports January 2, 2025. Price references stop before the earlier date. Notice dates are recorded separately. These outcomes cannot be used as trading signals or ledger postings.
 
 Endo's January proposal and subsequent cancellation disclosure are linked separately in the evidence panel. Neither proves the final Class 15 allocation alone. WeWork's Class 12 exception remains open. No official auction prints were added.
+
+### OTC window audit
+
+The December 26, 2026 snapshot has 5,218 symbol-sessions inside the 22 reviewed OTC periods. Of these, 1,958 have usable references, 307 have a balance with the price withheld and 2,953 have no eligible record. These are proxy sessions within bounded research periods. The [SEC source](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) describes outstanding failures. A missing reference cannot establish that trading stopped. January 8, 2025 stays absent because the importer excludes January 9 and 10 settlement records around the market closure.
+
+| Consecutive sessions requested | At least one complete interval | Interrupted | Review period too short |
+|---|---:|---:|---:|
+| 5 | 21 | 1 | 0 |
+| 20 | 6 | 16 | 0 |
+| 60 | 2 | 17 | 3 |
+| 120 | 0 | 17 | 5 |
+
+The dashboard counts overlapping windows. For each horizon, cumulative missing counts give the gap count at every possible start. The earliest minimum wins ties. Short periods have no candidate or missing count. The export includes the SHA-256 of evidence/settlements.json, the horizon and missing ranges clipped to each chosen interval. Full-period counts and longest runs stay separate. Inspect the symbol for all gaps. No private tapes, account data or price rows are included.
+
+For example, SAVEQ lacks December 12, January 8 and January 22 in its November 19, 2024 through February 18, 2025 interval. Independently verify any missing price and reuse rights before considering a revision. Picking the most complete interval introduces selection bias. These comparisons prioritize source research only. No fills, strategy inputs or order permissions result.
