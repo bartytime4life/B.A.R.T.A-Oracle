@@ -103,6 +103,50 @@ function financingPanel(link,money) {
   </section></div>`;
 }
 
+function creditPanel(link) {
+  const d=globalThis.EquitAI.creditStudy;
+  const markets=[["co","Colorado"],["ct","Connecticut"],["or","Oregon"]];
+  const sourceLinks=markets.map(([k,name])=>link(d.sources[k+"meta"].url,name)).join(" · ");
+  const fmt=x=>num(x,2);
+  const estimates=[], audits=[];
+  for(const [ticker,issuer] of Object.entries(d.issuers)){
+    for(const m of ["revenue","earnings"]){
+      const {mae,tests,wins,omitRange,gain}=issuer[m];
+      estimates.push([ticker+" · "+m,...["flat","persistence","average","financing"].map(k=>fmt(mae[k])),
+        sign(gain)+fmt(gain),wins+" / "+tests.length]);
+      audits.push(`<details><summary>${ticker} · ${m} · inspect forecasts</summary>
+        ${table(["Origin UTC","Target FY","Training pairs","Financing growth","Mean","Model","Actual"],
+          tests.map(t=>[t.origin.slice(0,10),t.target,t.training,fmt(t.signal)+"%",fmt(t.average),fmt(t.financing),fmt(t.actual)]))}
+        <p>Gain vs mean when omitting one scored year · ${omitRange.map(fmt).join(" to ")} pp. Using separate annual vintages instead · ${fmt(issuer.crossVintageSensitivity[m])} pp.</p></details>`);
+    }
+    audits.push(`<details><summary>${ticker} · 15 annual filing pairs</summary>
+      ${table(["FY","Parent","Finance arm","Revenue","Earnings","Financing","Prior financing as recast"],
+       issuer.history.map(r=>[r.year,link(r.parent.url,r.parent.accepted.slice(0,10)),link(r.subsidiary.url,r.subsidiary.accepted.slice(0,10)),
+       ...[r.revenue,r.earnings,r.financing,r.prior?.financing].map(v=>v==null?"—":num(v/1e6,1))]))}
+      <p>USD millions · original reports and same-report comparative figures. Export study for source hashes and exact amounts.</p></details>`);
+  }
+  return `<section class="card stack" id="stateCredit">
+    ${heading("Secured parties by state",tag("FY 2025 ownership"))}
+    <p>Original filings with organization names · separate state samples, independent of the selected carrier and year.</p>
+    ${table(["Source","Earliest","Latest","Eligible filings","Name matches"],markets.map(([k,name])=>{
+      const s=d.states[k];return [name,s.first,s.last,num(s.initial,0),num(s.linked,0)];
+    }))}
+    ${table(["Secured party","Listed parent","CO","CT","OR","Ownership evidence"],d.links.map(l=>[
+      esc(l.name),l.symbol,...markets.map(([k])=>d.states[k].counts[l.name]),link(l.url,l.accepted.slice(0,10))]))}
+    <p>Names are candidates. Ownership is documented at the cited disclosure date. These records cannot establish the parent at every filing date, the borrower, a purchase or a dollar amount.</p>
+    <p>Colorado uses a separate secured-party join. Connecticut omits many lapsed records. Oregon covers one month. Counts cannot be ranked as market shares or used as historical predictors.</p>
+    ${source(sourceLinks+" · public domain · reviewed "+d.asOf)}
+  </section><section class="card stack" id="creditTest">
+    ${heading("Does equipment financing help?",tag(d.verdict,"gold"))}
+    <p>Forecasts for 2019–2025 · each uses only earlier filings. The predictor is growth in cash spent acquiring finance receivables. It includes activity beyond equipment purchases. State filing counts are excluded.</p>
+    ${table(["Outcome","Flat","Repeat","Mean","Financing","Gain vs mean","Wins vs mean"],estimates)}
+    <p>Mean absolute error in percentage points · lower is better. Revenue uses annual growth. Earnings uses the annual dollar change divided by prior-year revenue. Positive gain means lower error.</p>
+    <p>PACCAR improved on average but beat the historical mean in only three years per outcome. Flat forecasts beat the financing model for both Caterpillar outcomes. Seven shared years provide little evidence of a repeatable advantage.</p>
+    ${audits.join("")}
+    ${source("SEC · original 10-Ks · "+d.rule+" · reviewed "+d.asOf+" · SHA-256 "+d.sha256)}
+  </section>`;
+}
+
 function physical() {
   const data=globalThis.EquitAI.physical, {country,ticker,year}=economyState;
   const co=data.companies[ticker], snap=co.snapshot;
@@ -121,7 +165,7 @@ function physical() {
   const rows=Object.keys(labels).map(k=>[labels[k],errors[k]===null?"—":num(errors[k]*100,2)+" pp",
     errors[k]===null?"—":num((errors.persistence-errors[k])*100,2)+" pp"]);
   exportData={researchOnly:true,tradeEligible:false,sourceSha256:data.sha256,reviewed:data.reviewed,
-    financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
+    creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
     obligationsCents:data.contracts[year],filters:data.awardFilter,sources:data.sources};
   main.innerHTML=title("Physical economy","Freight research · US carriers · reviewed "+data.reviewed,
     button("export",ico("download")+" Export study"))+
@@ -147,6 +191,7 @@ function physical() {
     </section></div>
     ${fleetPanel(ticker,series,link)}
     ${financingPanel(link,money)}
+    ${creditPanel(link)}
     <section class="card stack">${heading("Filing timeline",tag("Original accessions"))}
     ${table(["Annual report","Accepted UTC","Tractors","Revenue","Operating cash","Capital spending","Margin"],series.slice().reverse().map(r=>[filing(r),r.accepted.slice(0,10),num(r.units,0),money(r.revenue),money(r.cash),money(r.capital),pct(r.income/r.revenue,1)]))}
     ${source(link(data.sources[ticker+".facts"].url,"Companyfacts")+" · "+link(data.sources[ticker+".sub"].url,"Filing history")+" · USD millions · "+co.capitalTag)}

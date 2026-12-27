@@ -1035,3 +1035,6 @@ dialog::backdrop {
 #fleetMonitor {grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere}
 #fleetMonitor details {min-width:0}
 #fleetMonitor summary {margin-bottom:12px}
+#stateCredit, #creditTest {grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere}
+#creditTest details {min-width:0}
+#creditTest summary {margin-bottom:10px}
