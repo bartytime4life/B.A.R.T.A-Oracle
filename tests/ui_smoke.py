@@ -202,6 +202,22 @@ def exercise(p, url, online, screenshots=None):
         p.locator('#test button').click()
         expect(p.locator('main')).to_contain_text('survivor sample')
         expect(p.locator('#equity')).to_be_visible()
+    go('physical')
+    expect(p.locator('#physical')).to_contain_text('10,184')
+    expect(p.locator('#freightStudy')).to_contain_text('6 retrospective')
+    snap('physical')
+    click('economy:JBHT')
+    click('economy:2019')
+    click('economy:Canada')
+    expect(p.locator('#freightStudy')).to_contain_text('0 retrospective')
+    expect(p.locator('#physical')).to_contain_text('intermodal only')
+    click('economy:2025')
+    p.click('#main [data-action="export"]')
+    with p.expect_download() as study:
+        click('json')
+    output=json.loads(study.value.path().read_text())
+    assert output['country']=='Canada' and output['ticker']=='JBHT'
+    assert not output['tradeEligible'] and len(output['lab']['periods'])==6
     go('discovery')
     expect(p.locator('#terminalPanel')).to_contain_text('527 observations')
     expect(p.locator('#settlementPanel')).to_contain_text('IRBTQ · 19 prices')
@@ -325,7 +341,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('main')).to_contain_text('<b>probe</b>')
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','discovery','council','data','journal','desk']:
+        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','physical','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()

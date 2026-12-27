@@ -11,6 +11,7 @@ const paths = {
   lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
   replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
   wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
+  physical: "M2 21h20V9l-6 4V9l-6 4V3H5v10H2zM6 17h2m3 0h2m3 0h2",
   discovery: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
   council: "M7 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8ZM2 20q0-5 5-5t5 5M15 5q6 1 2 7M16 15q5 1 5 5",
   graph: "M6 13a3 3 0 1 0 0 .1M20 5a3 3 0 1 0 0 .1M21 19a3 3 0 1 0 0 .1M6 11l8-5M6 14l9 4M17 8l1 8",
@@ -41,6 +42,7 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   wealth: "Wealth simulator",
+  physical: "Physical economy",
   discovery: "Data discovery",
   council: "Research council",
   graph: "Exposure map",
@@ -204,7 +206,7 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 6, 10].includes(i)
+        ([0, 6, 11].includes(i)
           ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 6 ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
@@ -1919,6 +1921,7 @@ async function navigate(key, top = true) {
     stocks,
     lab,
     discovery,
+    physical,
     regimes,
     replay: machine,
     wealth: planner,
@@ -1951,6 +1954,7 @@ async function localReview() {
 }
 async function action(code) {
   const [a, v] = code.split(":");
+  if (a === "economy") return changeEconomy(v);
   if (a === "gapExport") return download(gapReport(), "oracle-otc-" + horizonOTC + ".json");
   if (a === "gapIssue") {
     if (!Object.hasOwn(globalThis.EquitAI.settlements, v) || !globalThis.EquitAI.settlements[v].memo)

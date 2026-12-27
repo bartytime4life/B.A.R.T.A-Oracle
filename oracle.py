@@ -25,6 +25,7 @@ BODY_LIMIT = 8 * 1024 * 1024
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/physical.js": "physical.js",
     "/app.js": "app.js",
     "/science.js": "science.js",
     "/ecb.js": "ecb.js",
