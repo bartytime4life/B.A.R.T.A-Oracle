@@ -220,6 +220,11 @@ def exercise(p, url, online, screenshots=None):
         p.locator('#fleetMonitor button').click()
         expect(p.locator('#fleetMonitor')).to_contain_text('Stale snapshot')
         expect(p.locator('#fleetMonitor table').first).to_contain_text('Expansion')
+    expect(p.locator('#stateCredit')).to_contain_text('Connecticut')
+    expect(p.locator('#stateCredit')).to_contain_text('Deere Credit, Inc.')
+    p.locator('#creditTest summary').first.click()
+    expect(p.locator('#creditTest details').first).to_contain_text('2019')
+    expect(p.locator('#creditTest')).to_contain_text('17.26')
     snap('physical')
     click('economy:JBHT')
     click('economy:2019')
@@ -235,6 +240,8 @@ def exercise(p, url, online, screenshots=None):
         assert len(output['fleet']['events']) == 2
     else:
         assert output['fleet'] is None
+    assert output['creditStudy']['verdict']=='ABSTAIN'
+    assert len(output['creditStudy']['issuers']['CAT']['earnings']['tests'])==7
     assert output['financing']['colorado']['mentioned']==98
     assert output['country']=='Canada' and output['ticker']=='JBHT'
     assert not output['tradeEligible'] and len(output['lab']['periods'])==6

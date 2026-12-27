@@ -6,6 +6,7 @@ See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, sou
 See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original SEC figures, private daily prices and exit outcomes.
 See [Physical economy](docs/PHYSICAL-ECONOMY.md) for carrier histories, trade flows, federal contracts and revenue experiments.
 See [Fleet monitoring and equipment finance](docs/FLEET.md) for the optional daily watcher, offline CSV delivery and Colorado UCC sample.
+See [Multi-state secured parties and forecasting](docs/CREDIT-STUDY.md) for organization matches and the two-issuer financing test.
 
 
 ## Start here
