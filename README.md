@@ -111,3 +111,7 @@ Explore the [filing review queue and six-horizon warning study](docs/SURVEILLANC
 ### Financial distress timing
 
 Open **Event timing** to replay SEC acceptance, compare delayed entries and measure results against an equal-cash control. [Study, source limits and archive replay](docs/TIMING.md).
+
+## Allocation lab
+
+[Phase 30 historical comparison, evidence and replication](docs/ALLOCATION.md) · exploratory only · ABSTAIN.

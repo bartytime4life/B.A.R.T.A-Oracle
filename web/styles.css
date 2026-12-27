@@ -1078,3 +1078,14 @@ dialog::backdrop {
 #timing29 .stack>*,#timing29 label,#timing29 select{min-width:0;max-width:100%;overflow-wrap:anywhere}
 #timing29 .split,#timing29 .statline{flex-wrap:wrap}
 #timing29 #tmReveal{justify-self:start}
+#alLab .stack{grid-template-columns:minmax(0,1fr)}
+#alLab .stack>*,#alLab label,#alLab select{min-width:0;max-width:100%}
+#alLab .split,#alLab .statline{flex-wrap:wrap}
+#alLab .alBlock{background:var(--layer);border-radius:12px;padding:16px;min-width:0}
+.alMix{display:grid;grid-template-columns:minmax(80px,32%) 1fr;align-items:center;gap:14px;margin:10px 0}
+.alMix svg{width:100%;max-width:150px}
+.alBar{display:grid;grid-template-columns:auto 1fr 75px;align-items:center;gap:10px;margin:20px 0;font-size:13px}
+.alBar b{text-align:right}
+.alBar svg{width:100%;height:24px;background:var(--panel);border-radius:4px}
+#alLab small{color:var(--muted)}
+@media(max-width:700px){#alLab .columns{grid-template-columns:minmax(0,1fr)}#alLab .alBlock{padding:10px}.alBar{gap:5px;font-size:12px}.alMix{font-size:12px}}
