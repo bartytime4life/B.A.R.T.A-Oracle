@@ -7,6 +7,7 @@ See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original
 See [Physical economy](docs/PHYSICAL-ECONOMY.md) for carrier histories, trade flows, federal contracts and revenue experiments.
 See [Fleet monitoring and equipment finance](docs/FLEET.md) for the optional daily watcher, offline CSV delivery and Colorado UCC sample.
 See [Multi-state secured parties and forecasting](docs/CREDIT-STUDY.md) for organization matches and the two-issuer financing test.
+See [After-cost return study](docs/CREDIT-RETURNS.md) for historical UCC exhibits, bankruptcy cases and the rejected two-stock rule.
 
 
 ## Start here
