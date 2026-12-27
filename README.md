@@ -131,3 +131,5 @@ Open **Event timing** to replay SEC acceptance, compare delayed entries and meas
 [Phase 30C-2B-4/5 · Federal Reserve timeline, corporate refinancing stress and SQLite v3](docs/POLICY.md).
 
 [Phase 30C-2B-6 · Reconciled schedules and annual after-cost capital review](docs/ROLLOVER.md).
+
+[Phase 30C-2B-7 · Recovery lab, SEC panel and financing events](docs/RECOVERY.md).

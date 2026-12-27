@@ -133,3 +133,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [Capital review](ROLLOVER.md), 32 annual reviews, 26 complete schedules including three recovered, three partial, three with no reported long-term debt. SQLite v4.
 - Rejected for promotion — primary concentration rule missed three gains. Seven eligible observations. Insufficient independent years and issuers for pooled inference.
 - Investigate — $930,000 ODFL discrepancy, unassigned YRC repayments, later principal buckets and stale schedules. Blocked — executable return study and broader evidence on failures. Preserve the holdout and disabled trading.
+
+## Phase 30C-2B-7 · December 27
+
+- Built — [Recovery lab](RECOVERY.md), 9,062 December fiscal reports, 17 reviewed disclosures, replay by filing availability, SQLite v5.
+- Inconclusive — first qualifying annual screen, 42 unique CIKs and 34 observed next cash flows. No promotion. Five additional cash flows sensitivity-only. Three competing events.
+- Next — preregister broader filing-quarter coverage, audit original event timing and obtain lawful pre-2016 daily outcome chains. No live trading.
