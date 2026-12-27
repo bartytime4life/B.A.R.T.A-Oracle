@@ -686,12 +686,13 @@ function otcChecks(link) {
   const { cases, calendar, holiday, reviewed, scope } = globalThis.EquitAI.otcReview;
   return `<details id="sevenChecks"><summary>Spirit and Proterra · seven original gaps · one SEC reference restored</summary>
 <p>${link(calendar, "NSCC notice A9538")} confirms settlement continued during the January 9 market closure. January 8 has a cent-level reference. January 10 contributes no duplicate.</p>
-${table(["Issue", "Session", "SEC prior close", "Settlement checked", "Review", "Public comparisons"],
+${table(["Issue", "Session", "SEC prior close", "Settlement checked", "SEC rows that day", "Identity check", "Review", "Public comparisons"],
     cases.map(x => [x.symbol, x.reference, x.secCents === null ? "Open" : usd(x.secCents / 100),
-      x.settlementChecked ? link(x.archive, x.settlementChecked) : link(holiday, "Oct 9 · no settlement"), x.status,
+      x.settlementChecked ? link(x.archive, x.settlementChecked) : link(holiday, "Oct 9 · no settlement"),
+      x.dateRows.toLocaleString("en-US"), esc(x.identityCheck), x.status,
       Object.entries(x.comparisons).map(([label, url]) => link(url, label)).join(" · ")]))}
 ${source(reviewed + " · " + esc(scope))}
-<p>Select 60 sessions in Compare OTC histories to include these checks in the gap report.</p></details>`;
+<p>Row counts cover all securities before filtering. Both the ticker and security identifier were checked. A missing record gives no price or trading-volume information. Select 60 sessions to export the review. Replay the archived evidence locally with <code>python settlements.py /path/to/sec --audit-otc</code>.</p></details>`;
 }
 function gapPanel(link) {
   const report = gapReport();

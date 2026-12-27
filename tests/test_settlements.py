@@ -219,3 +219,38 @@ class SettlementEvidence(unittest.TestCase):
             data["PTRAQ"]["rows"].append(["2023-10-06", "2023-10-09", 7, 1, "202310a"])
             with self.assertRaises(ValueError):
                 s.otc_review()
+
+    def test_raw_identity_scan_before_symbol_filter(self):
+        issue = sha256(b"LEGACY").hexdigest()[:24]
+        with patch.dict(s.ISSUES, SAVEQ=(issue, *s.ISSUES["SAVEQ"][1:])):
+            def check(rows, cents=None, count=1):
+                s.check_raw_date(rows, "SAVEQ", "2025-01-09", count, cents)
+            match = "20250109|LEGACY|SAVEQ|1|synthetic|0.50"
+            other = "20250109|OTHER|OTHER|1|synthetic|0.50"
+            check([other])
+            check([match, other], 50, 2)
+            check([match.replace("0109", "0110")], count=0)
+            for row in [match, match.replace("SAVEQ", "OLD"), match.replace("LEGACY", "OTHER"),
+                        match.replace("SAVEQ", " saveq "), "20250109|short"]:
+                with self.subTest(row=row), self.assertRaises(ValueError):
+                    check([row])
+            for rows, count in [([match, match], 2), ([match], 2), ([other], 1),
+                                ([match.replace("0.50", "0.51")], 1)]:
+                with self.assertRaises(ValueError):
+                    check(rows, 50, count)
+
+    def test_otc_replay_requires_pinned_archives(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder:
+            with self.assertRaises(FileNotFoundError):
+                s.otc_review(Path(folder))
+            (Path(folder) / "cnsfails202412a.zip").write_bytes(b"revision")
+            with self.assertRaisesRegex(ValueError, "Unreviewed SEC archive"):
+                s.otc_review(Path(folder))
+        receipt = s.otc_review()
+        self.assertFalse(receipt["rawReplay"])
+        unresolved = [x for x in receipt["cases"] if x["secCents"] is None]
+        self.assertEqual(len(unresolved), 6)
+        self.assertEqual(sum(x["dateRows"] for x in unresolved), 25080)
+        self.assertEqual(sum(x["identityCheck"] == "no settlement" for x in unresolved), 1)

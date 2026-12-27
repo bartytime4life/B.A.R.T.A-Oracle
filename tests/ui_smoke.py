@@ -209,6 +209,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#sevenChecks tbody tr')).to_have_count(7)
     expect(p.locator('#sevenChecks tbody')).to_contain_text('$0.50')
     expect(p.locator('#sevenChecks tbody tr').filter(has_text='Open')).to_have_count(6)
+    expect(p.locator('#sevenChecks tbody tr').filter(has_text='no ticker or identifier match')).to_have_count(5)
     p.click('#gapPanel summary')
     expect(p.locator('#gapCounts')).to_contain_text('6 covered · 16 interrupted · 0 too short')
     p.select_option('#gapForm select','60')
@@ -221,6 +222,8 @@ def exercise(p, url, online, screenshots=None):
     assert len(report['settlementSha256'])==64 and all('rows' not in x for x in report['issues'])
     assert sum(i['priced'] for i in report['issues'])==1961
     assert len(report['originalSeven']['cases'])==7
+    assert report['originalSeven']['rawReplay'] is False
+    assert sum(x['dateRows']==0 for x in report['originalSeven']['cases'])==1
     click('gapIssue:JOANQ')
     expect(p.locator('#settleForm select')).to_have_value('JOANQ')
     expect(p.locator('#planOutcome')).to_contain_text('cancelled without recovery')
