@@ -50,13 +50,20 @@ def extract(folder,key):
     require(key in lab.KEYS,"Reserved")
     src=folder/(key+".zip")
     require(lab.recovery.sha(src)==lab.release()["sources"][key]["sha256"],"Archive receipt "+key)
+    rows=read_package(src,"2010","2016")
+    require(len(rows)==lab.release()["sources"][key]["records"],"Roster")
+    return rows
+
+
+def read_package(src,first,until):
+    require("2008"<=first<until<="2016","Reserved")
     reports={}
     with zipfile.ZipFile(src) as z:
         with z.open("sub.txt") as f:
             for r in csv.DictReader(io.TextIOWrapper(f,encoding="latin1"),delimiter="\t"):
                 if r["form"] not in lab.FORMS or r["countryba"]!="US" or not r["sic"].isdigit() or not 1000<=int(r["sic"])<6000:
                     continue
-                if not r["period"] or not ("2010"<=r["period"]<=r["filed"]<"2016") or not r["accepted"]<"2016":
+                if not r["period"] or not (first<=r["period"]<=r["filed"]<until) or not r["accepted"]<until:
                     continue
                 acc=r["adsh"]
                 require(acc.encode() not in reports and len(acc)==20 and r["accepted"],"Submission")
@@ -86,7 +93,6 @@ def extract(folder,key):
                 item=["0" if amount==0 else number,version.decode()]
                 if item not in slot:
                     slot.append(item)
-    require(len(reports)==lab.release()["sources"][key]["records"],"Roster")
     return list(reports.values())
 
 
