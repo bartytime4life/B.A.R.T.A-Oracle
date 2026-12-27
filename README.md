@@ -123,3 +123,7 @@ Open **Event timing** to replay SEC acceptance, compare delayed entries and meas
 ## Economic vintages
 
 [Phase 30C-2A · SQLite reconstruction, original and as-known payroll releases](docs/ECONOMIC-VINTAGES.md).
+
+## Inflation and interest rates
+
+[Phase 30C-2B · CPI editions, retrospective curves and SQLite v2](docs/INFLATION-RATES.md).
