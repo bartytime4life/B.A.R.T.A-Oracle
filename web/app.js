@@ -11,6 +11,7 @@ const paths = {
   lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
   replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
   wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
+  quarterly: "M3 4h18v16H3zM3 9h18M8 2v5m8-5v5M7 15h3l2-3 2 5 2-2h2",
   radar: "M3 12h4l3-8 4 16 3-8h4",
   physical: "M2 21h20V9l-6 4V9l-6 4V3H5v10H2zM6 17h2m3 0h2m3 0h2",
   discovery: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
@@ -45,6 +46,7 @@ const pages = {
   wealth: "Wealth simulator",
   physical: "Physical economy",
   radar: "Distress radar",
+  quarterly: "Quarterly watch",
   discovery: "Data discovery",
   council: "Research council",
   graph: "Exposure map",
@@ -208,7 +210,7 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 6, 12].includes(i)
+        ([0, 6, 13].includes(i)
           ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 6 ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
@@ -1932,6 +1934,7 @@ async function navigate(key, top = true) {
     discovery,
     physical,
     radar,
+    quarterly,
     regimes,
     replay: machine,
     wealth: planner,
