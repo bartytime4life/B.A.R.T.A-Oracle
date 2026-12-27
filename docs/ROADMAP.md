@@ -16,7 +16,7 @@ Push each meaningful milestone to its review branch as work proceeds. For experi
 
 ### Kalshi market viewer · 27 December 2026
 
-The [read-only viewer](KALSHI.md) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. No exchange data enters research experiments, paper accounting or backups. A separate [Linux balance reader](KALSHI.md#private-balance-on-linux) requires an explicit session flag and a manual request. Trading and transfers remain disabled. Tests use synthetic account data.
+The [read-only viewer](KALSHI.md) from [#44](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/44) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. No exchange data enters research experiments, paper accounting or backups. The [Linux balance reader](KALSHI.md#private-balance-on-linux) from [#45](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/45) requires an explicit session flag and a manual request. Trading and transfers remain disabled. Tests use synthetic account data.
 
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
