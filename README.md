@@ -107,3 +107,7 @@ Explore the [filing review queue and six-horizon warning study](docs/SURVEILLANC
 ### Capital preservation experiment
 
 [Results and archive replay](docs/CAPITAL-REVIEW.md) explain the new Disclosure lab controls, 148 filing classifications and six-company after-cost comparison. Both rules underperformed in this window.
+
+### Financial distress timing
+
+Open **Event timing** to replay SEC acceptance, compare delayed entries and measure results against an equal-cash control. [Study, source limits and archive replay](docs/TIMING.md).
