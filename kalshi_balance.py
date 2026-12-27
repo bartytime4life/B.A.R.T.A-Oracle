@@ -85,8 +85,12 @@ def _credentials():
         raise Failure("files") from None
     finally:
         os.close(directory)
-    if not re.fullmatch(rb"-----BEGIN (RSA )?PRIVATE KEY-----\r?\n[A-Za-z0-9+/=\r\n]+"
-                        rb"-----END (RSA )?PRIVATE KEY-----", pem):
+    # Accept a complete Ed25519 PKCS#8 body copied without its PEM labels.
+    # Do not guess a key from a seed, repair truncated data or rewrite the file.
+    body_only = re.fullmatch(rb"[A-Za-z0-9+/]{64}", pem)
+    if not body_only and not re.fullmatch(
+            rb"-----BEGIN (RSA )?PRIVATE KEY-----\r?\n[A-Za-z0-9+/=\r\n]+"
+            rb"-----END (RSA )?PRIVATE KEY-----", pem):
         raise Failure("key")
     try:
         from cryptography.hazmat.primitives import serialization
@@ -94,7 +98,15 @@ def _credentials():
     except ImportError:
         raise Failure("dependency") from None
     try:
-        key = serialization.load_pem_private_key(pem, password=None)
+        if body_only:
+            der = base64.b64decode(pem, validate=True)
+            key = serialization.load_der_private_key(der, password=None)
+            if not isinstance(key, ed25519.Ed25519PrivateKey) or key.private_bytes(
+                    serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+                    serialization.NoEncryption()) != der:
+                raise Failure("key")
+        else:
+            key = serialization.load_pem_private_key(pem, password=None)
         if (not isinstance(key, ed25519.Ed25519PrivateKey) and
                 not (isinstance(key, rsa.RSAPrivateKey) and key.key_size == 2048)):
             raise Failure("key")

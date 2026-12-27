@@ -163,6 +163,25 @@ class FileTests(unittest.TestCase):
             kb._credentials()
 
     @unittest.skipIf(ed25519 is None, "optional cryptography package")
+    def test_complete_ed25519_body_is_read_without_rewriting(self):
+        from cryptography.hazmat.primitives.asymmetric import x25519
+        def body(key):
+            return base64.b64encode(key.private_bytes(serialization.Encoding.DER,
+                serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        key = ed25519.Ed25519PrivateKey.generate()
+        data = body(key)
+        saved = data + b"\r\n"
+        self.key.write_bytes(saved)
+        _, loaded = kb._credentials()
+        key.public_key().verify(loaded.sign(b"test"), b"test")
+        self.assertTrue(self.key.read_bytes() == saved)
+        for invalid in (data[:-1], data + b"A", b"0" * 64, body(x25519.X25519PrivateKey.generate()),
+                        data[:12] + b" " + data[13:], base64.b64encode(os.urandom(32))):
+            self.key.write_bytes(invalid)
+            with self.assertRaisesRegex(kb.Failure, "key"):
+                kb._credentials()
+
+    @unittest.skipIf(ed25519 is None, "optional cryptography package")
     def test_local_signatures_with_disposable_pairs(self):
         for key in [ed25519.Ed25519PrivateKey.generate(),
                     rsa.generate_private_key(public_exponent=65537, key_size=2048)]:
