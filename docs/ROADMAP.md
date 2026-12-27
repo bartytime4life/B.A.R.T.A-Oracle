@@ -103,3 +103,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [monthly US study](ALLOCATION.md), two market vintages, four macro series, cost and exposure controls, second arithmetic implementation.
 - Experimental — nine rules, four windows and four cost settings. Trend fails two gates. Hold January 2016 onward unscored.
 - Pending — original release vintages, independent international replication, investable bond returns, forward risk controls and regime replay. Wealth scenarios and local AI remain future work. Live trading disabled.
+
+## Phase 30C-1 · payroll replay
+
+- Verified locally — [BLS payroll history](PAYROLL.md), 439 complete revision triples, 89 corroborated release clocks and independent SQL counts.
+- Pending review — four correction notices, missing 2003 revisions, distribution latency and later estimate timestamps.
+- Future — wider vintages, credit and inflation replay, preregistered forward tests. No model or trading authorization.
