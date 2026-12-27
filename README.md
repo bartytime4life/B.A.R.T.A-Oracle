@@ -1,5 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
+See [Recovery replay](docs/CHRONOLOGY.md) for v12, chronological selection, filing investigation and prediction uncertainty.
 See [Population lab](docs/POPULATION.md) for v11, the expanded cash-flow experiment and a selection bias warning.
 See [Financial trajectories](docs/TRAJECTORIES.md) for the version 10 recovery study, cash-flow controls and model limitations.
 See [Accounting proof](docs/ACCOUNTING.md) for the version 9 source ledger, quarterly comparisons and remaining limitations.

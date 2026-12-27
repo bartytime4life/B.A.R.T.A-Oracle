@@ -174,3 +174,7 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 ## Population lab · Phase 30C-2B-13 · December 27
 
 [Development study](POPULATION.md) completed with v11 receipts and offline issuer review. Experimental only. Reject promotion. Excluding later v10 registrants sharply skews the earlier sample. Next freeze a forward-only cohort selected before matching outcomes, with a separate untouched issuer split. Keep the 2016+ holdout sealed, the earlier accounting exceptions open and live execution disabled.
+
+## Recovery replay · Phase 30C-2B-14
+
+[Chronological reconstruction](CHRONOLOGY.md) freezes first signals, preserves unknowns, separates historical results from as-of features and adds original filing header validation. Rejected for promotion. Both bootstrap intervals cross zero and missing outcomes permit either sign. Next resolve direct Q1 statement coverage and corporate exits among unlabelled cases before more modelling. Preserve v11 and the 2016+ seal.
