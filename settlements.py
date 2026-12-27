@@ -63,7 +63,7 @@ PARTS = [f"{y}{m:02}{h}" for y in range(2022, 2027) for m in range(1,13)
 MAX = 5_000_000
 
 
-def parse(raw, part):
+def archive_lines(raw, part):
     if part not in PARTS or len(raw) > MAX:
         raise ValueError("Archive outside review")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -73,7 +73,11 @@ def parse(raw, part):
         lines = z.read(item).decode("latin1").splitlines()
     if lines[0].strip() != "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE":
         raise ValueError("Unexpected SEC columns")
-    for line in lines[1:]:
+    return lines[1:]
+
+
+def parse(raw, part):
+    for line in archive_lines(raw, part):
         fields = line.split("|")
         if len(fields) < 3 or fields[2] not in ISSUES:
             continue
@@ -218,7 +222,31 @@ def dashboard():
     return result
 
 
-def otc_review():
+def check_raw_date(lines, symbol, day, expected_count, cents):
+    """Count all records on a date before ticker filtering. Stop on identity drift."""
+    stamp = day.replace("-", "")
+    fingerprint = ISSUES[symbol][0]
+    count = 0
+    hits = []
+    for line in lines:
+        if not line.startswith(stamp):
+            continue
+        fields = line.split("|")
+        if len(fields) != 6 or fields[0] != stamp:
+            raise ValueError("Malformed settlement record")
+        count += 1
+        same_issue = sha256(fields[1].strip().upper().encode()).hexdigest()[:24] == fingerprint
+        same_symbol = fields[2].strip().upper() == symbol
+        if same_symbol != same_issue:
+            raise ValueError("Ticker or security identity changed. Review required.")
+        if same_issue:
+            hits.append(fields[-1])
+    expected = [] if cents is None else [f"{cents // 100}.{cents % 100:02}"]
+    if count != expected_count or hits != expected:
+        raise ValueError("Recheck settlement count or matching prices")
+
+
+def otc_review(folder=None):
     """Frozen PR 16 questions. External comparisons never supply prices."""
     data = dashboard()
     release_hashes = release()["archives"]
@@ -231,6 +259,9 @@ def otc_review():
         ("PTRAQ", "2023-10-19", "Single display"),
         ("PTRAQ", "2023-11-09", "Single display"),
     ]
+    # All securities on the checked settlement date, including rows outside ISSUES.
+    counts = {"2024-12-13": 4993, "2025-01-09": 4603, "2025-01-23": 5141,
+              "2023-10-09": 0, "2023-10-16": 4781, "2023-10-20": 4590, "2023-11-10": 5575}
     reviewed = []
     for symbol, ref, status in checks:
         group = data[symbol]
@@ -245,14 +276,25 @@ def otc_review():
                 raise ValueError("Recheck SEC precision and date")
         elif rows:
             raise ValueError("Reassess previously absent reference")
+        if folder is not None:
+            with (folder / ("cnsfails" + part + ".zip")).open("rb") as src:
+                raw = src.read(MAX + 1)
+            if sha256(raw).hexdigest() != release_hashes[part]:
+                raise ValueError("Unreviewed SEC archive " + part)
+            check_raw_date(archive_lines(raw, part), symbol, day, counts[day],
+                           rows[0][2] if rows else None)
         links = {"ChartExchange": f"https://chartexchange.com/symbol/otc-{symbol.lower()}/historical/"}
         if symbol == "SAVEQ":
             links["Quiver"] = "https://www.quiverquant.com/stock/SAVEQ/historical-prices/"
         reviewed.append(dict(symbol=symbol, reference=ref, status=status, comparisons=links,
+                             fileDate=day, dateRows=counts[day],
+                             identityCheck=("no settlement" if not counts[day] else
+                                            "matched" if rows else "no ticker or identifier match"),
                              settlementChecked=None if day == "2023-10-09" else day,
                              archive=archive_url(part),
                              archiveSha256=release_hashes[part], secCents=rows[0][2] if rows else None))
     return dict(reviewed="2026-12-26", cases=reviewed,
+                rawReplay=folder is not None, settlementSha256=PIN,
                 holiday="https://www.dtcc.com/-/media/Files/pdf/2023/9/13/a9338.pdf",
                 calendar="https://www.dtcc.com/Globals/PDFs/2025/January/03/a9538",
                 scope="SEC cents only. Display comparisons may share feeds. No vendor storage rights inferred.")
@@ -367,7 +409,14 @@ if __name__ == "__main__":
     parser.add_argument("--download", metavar="CONTACT", help="SEC identification including email")
     parser.add_argument("--compare", type=Path, help="Original private terminal archive directory")
     parser.add_argument("--references", type=Path, help="Optional licensed 76-row close check CSV")
+    parser.add_argument("--audit-otc", action="store_true",
+                        help="Offline replay of the seven OTC checks against six local SEC archives")
     args = parser.parse_args()
+    if args.audit_otc:
+        if args.download or args.compare or args.references:
+            parser.error("--audit-otc is a standalone offline check")
+        print(json.dumps(otc_review(args.folder), indent=2, sort_keys=True))
+        raise SystemExit(0)
     if args.download:
         if not re.fullmatch(r"[ -~]+@[^\s@]+", args.download):
             parser.error("Include your contact email for SEC requests")

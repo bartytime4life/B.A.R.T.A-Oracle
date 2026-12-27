@@ -266,3 +266,18 @@ This correction supersedes the January 8 exclusion above. [NSCC A9538](https://w
 Comparison links are in Data discovery → Earlier prices & OTC evidence. The 60-session export preserves the original seven questions, settlement archive hashes and current decisions. No third-party quote tables or sub-cent vendor prices are included. [ChartExchange](https://chartexchange.com/policies/) provides no clear dataset reuse grant and [Quiver](https://www.quiverquant.com/termsofservice/) restricts storage and republication. The [SEC permissions FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions) describes government-created content. Treat these isolated SEC facts as retrospective references only.
 
 Across the four eligible January 9 OTC records, SAVEQ, BIGGQ and TCSGQ add prices. FRCB adds a withheld record. Totals are 3,867 balances, 3,559 usable references, 1,961 OTC prices, 308 withheld and 2,949 absent proxy sessions in the OTC review. Five-session coverage rises to 22 symbols. The 20, 60 and 120-session totals are unchanged. No price was carried forward, averaged or inferred from a percentage change.
+
+### Recheck the six unresolved prices offline
+
+Run `python settlements.py /path/to/sec --audit-otc` against local SEC archives 202310a, 202310b, 202311a, 202412a, 202501a and 202501b using the original cnsfails filenames. This command checks the original seven questions, with SAVEQ January 8 as a positive control. It verifies archive digests, then searches the raw records by both security fingerprint and ticker before the regular importer filters anything. A changed identifier, renamed symbol, duplicate, price change, wrong count or missing archive stops the replay. The receipt contains no raw security identifiers. Only a successful local replay sets rawReplay to true. The dashboard shows the previously reviewed counts.
+
+| Reference | Issue | File date checked | All rows on file date | Matching issue or symbol |
+|---|---|---|---:|---:|
+| 2024-12-12 | SAVEQ | 2024-12-13 | 4,993 | 0 |
+| 2025-01-22 | SAVEQ | 2025-01-23 | 5,141 | 0 |
+| 2023-10-06 | PTRAQ | 2023-10-09 | 0 | No settlement |
+| 2023-10-13 | PTRAQ | 2023-10-16 | 4,781 | 0 |
+| 2023-10-19 | PTRAQ | 2023-10-20 | 4,590 | 0 |
+| 2023-11-09 | PTRAQ | 2023-11-10 | 5,575 | 0 |
+
+These are counts across all securities, not trade counts. The [SEC files](https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data) cannot supply these prices. [Market History](https://getmarkethistory.com/docs/guides/historical-stock-market-data) excludes OTC equities. [FINRA short-sale files](https://www.finra.org/sites/default/files/2019-07/information-notice-051019.pdf) do not provide the OTC closing price. For future checks use the dated last sale field defined in the [OTC Markets specification](https://www.otcmarkets.com/files/EOD_Pricing_Specification.pdf), with evidence of usage rights. A prior close can carry forward from another date. Keep unresolved quotes outside the price series.
