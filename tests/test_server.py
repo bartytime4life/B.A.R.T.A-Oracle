@@ -119,6 +119,27 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(b["head"], self.api("verify")["head"])
         self.assertTrue((self.service.core.path.parent / "backups" / b["name"]).is_file())
 
+    @patch("kalshi._get")
+    def test_kalshi_is_session_gated_and_separate_from_paper(self, get):
+        before = self.api("status")
+        payload = {"optIn": True, "series": "DEMO"}
+        body = json.dumps({"action": "kalshi", "payload": payload}).encode()
+        for key in ("Origin", "X-Oracle-Session"):
+            headers = dict(self.headers)
+            del headers[key]
+            self.assertEqual(self.request("POST", "/api", body, headers)[0], 403)
+        self.api("kalshi", 400, **payload, side="buy")
+        self.api("kalshi", 400, series="DEMO")
+        get.assert_not_called()
+        get.return_value = {"markets": [], "cursor": ""}
+        self.assertEqual(self.api("kalshi", **payload)["markets"], [])
+        get.return_value = {"orderbook_fp": {"yes_dollars": [], "no_dollars": []}}
+        self.assertEqual(self.api("kalshi", optIn=True, ticker="DEMO-1")["no"], [])
+        get.side_effect = TimeoutError("internal failure")
+        self.assertNotIn("internal failure", self.api("kalshi", 503, **payload)["error"])
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(self.api("status"), before)
+
     def test_only_interpret_calls_optional_model(self):
         fake = types.ModuleType("council")
         fake.interpret = Mock(return_value={"state": "ABSTAIN"})

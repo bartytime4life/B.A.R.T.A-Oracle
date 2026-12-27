@@ -2,10 +2,52 @@
 from pathlib import Path
 import os, sys, tempfile, threading, json
 from time import perf_counter
+from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from oracle import OracleServer
 from build_preview import build
+from test_kalshi import book, listing, market
+
+
+def check_kalshi(p, go, online, check_size):
+    def markets():
+        return listing(market(title="<b>Synthetic</b>", close_time="2099-01-01T12:00:00Z"),
+                       market("DEMO-A-T2", yes_sub_title="Second", close_time="2099-01-01T12:00:00Z"))
+
+    with patch("kalshi._get") as get:
+        go("kalshi")
+        expect(p.locator('#top [data-action="export"]')).to_have_count(0)
+        if not online:
+            expect(p.locator("main")).to_contain_text("Offline preview")
+            expect(p.locator("#ksForm")).to_have_count(0)
+            return
+        p.select_option("#ksForm select", "")
+        p.fill("#ksForm input", "demo")
+        get.assert_not_called()
+        get.return_value = markets()
+        p.click("#ksForm button")
+        expect(p.locator("#ksDetail h2")).to_have_text("<b>Synthetic</b>")
+        expect(p.locator("#ksDetail h2 b")).to_have_count(0)
+        expect(p.locator("#ksList")).to_contain_text("2.4¢")
+        get.assert_called_once()
+        get.return_value = book([["0.2110", "42.25"]])
+        p.click("#ksBook")
+        expect(p.locator("#ksDepth")).to_contain_text("42.25")
+        expect(p.locator("#ksDepth")).to_contain_text("No bids returned")
+        for width in (390, 820, 1360):
+            p.set_viewport_size({"width": width, "height": 900})
+            check_size()
+        p.locator("#ksList button").last.click()
+        expect(p.locator("#ksDepth")).not_to_contain_text("42.25")
+        get.return_value = markets()
+        p.click("#ksForm button")
+        expect(p.locator('#ksList [aria-pressed="true"]')).to_have_text("Second")
+        get.return_value = listing()
+        p.click("#ksForm button")
+        expect(p.locator("#ksResult")).to_contain_text("No open contracts")
+        expect(p.locator("#ksDetail")).to_have_count(0)
+        assert get.call_count == 4
 
 def exercise(p, url, online, screenshots=None):
     errors=[]
@@ -52,6 +94,7 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#question input').press('Enter')
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
+    check_kalshi(p, go, online, check_size)
     go('stocks')
     expect(p.locator('main')).to_contain_text('$516.98')
     p.locator('#stockForm select').select_option('2')

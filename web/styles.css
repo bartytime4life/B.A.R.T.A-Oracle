@@ -1089,3 +1089,31 @@ dialog::backdrop {
 .alBar svg{width:100%;height:24px;background:var(--panel);border-radius:4px}
 #alLab small{color:var(--muted)}
 @media(max-width:700px){#alLab .columns{grid-template-columns:minmax(0,1fr)}#alLab .alBlock{padding:10px}.alBar{gap:5px;font-size:12px}.alMix{font-size:12px}}
+
+/* Kalshi snapshots */
+#ksForm {align-items:end}
+#ksForm label {min-width:0;flex:1 1 220px}
+#ksForm select {text-overflow:ellipsis}
+#kalshiView a {color:var(--accent)}
+#kalshiView :is(label, #ksList, #ksDetail, details) {min-width:0;overflow-wrap:anywhere}
+#kalshiView .columns, #kalshiView .card {align-items:start;align-content:start}
+#ksList button {white-space:normal;text-align:left;justify-content:start;width:100%;max-width:18rem}
+#ksList button[aria-pressed="true"] {color:var(--accent);background:var(--tint);border-color:var(--accent)}
+#ksList :is(td,th) {padding:6px 5px}
+#ksList th {position:sticky;top:0;background:var(--panel)}
+#ksDetail {scroll-margin-top:75px}
+#ksDetail .eyebrow {margin-bottom:8px}
+#ksDetail details p {white-space:pre-line}
+.ksQuotes, .ksLadders {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ksQuotes > div {background:var(--layer);border-radius:10px;padding:12px}
+.ksQuotes b {display:block;font-size:clamp(15px,1.4vw,21px);margin-top:4px}
+.ksLevel {display:flex;justify-content:space-between;position:relative;isolation:isolate;padding:6px 4px;margin-top:5px;font-size:12px;gap:4px;flex-wrap:wrap}
+.ksLevel span:first-child {position:absolute;inset:0 auto 0 0;background:var(--accent);opacity:.14;z-index:-1}
+.ksLadders > div + div .ksLevel span:first-child {background:var(--blue)}
+@media (max-width:480px) {
+  #ksForm button {width:100%}
+  #ksList :is(table,button) {font-size:12px}
+  #ksList button {padding:6px}
+  #ksList :is(td,th) {padding:5px 3px}
+}
+@media print {#kalshiView {display:none}}

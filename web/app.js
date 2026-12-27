@@ -9,6 +9,7 @@ const paths = {
   overview: "M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z",
   regimes: "M2 19h20M3 15l5-6 5 4 8-10M4 4v15",
   lab: "M9 3h6M10 3v6L4 19q-1 2 2 2h12q3 0 2-2L14 9V3M8 14h8",
+  kalshi: "M3 3v18h18M7 7h5M7 11h12M7 15h8",
   replay: "M4 9a9 9 0 1 1 1 9M4 4v6h6M12 7v5l4 2",
   wealth: "M3 4v16h18M6 15l4-5 4 2 6-8M15 4h5v5",
   quarterly: "M3 4h18v16H3zM3 9h18M8 2v5m8-5v5M7 15h3l2-3 2 5 2-2h2",
@@ -59,6 +60,7 @@ const pages = {
   lab: "Strategy lab",
   regimes: "Market regimes",
   replay: "Market replay",
+  kalshi: "Kalshi markets",
   wealth: "Wealth simulator",
   physical: "Physical economy",
   radar: "Distress radar",
@@ -242,15 +244,15 @@ function frame() {
   $("nav").innerHTML = Object.entries(pages)
     .map(
       ([k, v], i) =>
-        ([0, 6, 16].includes(i)
-          ? `<div class="eyebrow">${i === 0 ? "Workspace" : i === 6 ? "Intelligence" : "Controls"}</div>`
+        (["overview", "physical", "coverageLab"].includes(k)
+          ? `<div class="eyebrow">${i === 0 ? "Workspace" : k === "physical" ? "Intelligence" : "Controls"}</div>`
           : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
     .join("");
   $(".foot").innerHTML =
-    `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Live off</small></div>`;
+    `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>Workspace</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>Workspace</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${page === "kalshi" ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1885,7 +1887,7 @@ function trace() {
  <section class="card stack"><h2>Evidence checks</h2>
  ${state ? `<p>Verified history on load · ${state.events} events. A deep check also revalidates the raw datasets.</p><code>${state.head}</code><div>${button("verify", ico("shield") + " Verify ledger and data")}</div>` : `<p>The preview keeps notes and experiments in memory until reload. Export the journal to retain a copy.</p>`}
  <div class="note">Records and backups are local and unencrypted at the application layer. Use encrypted private storage. Keep credentials, account numbers and private statements out of this research build.</div>
- <p>Automatic refresh and broker connections are off. The local package includes opt-in Treasury refresh and SEC filing index tools.</p>
+ <p>Automatic refresh and broker connections are off. The local package includes opt-in Treasury refresh, SEC filing tools and a session-only Kalshi market viewer.</p>
  </section></div></div>`;
   exportData = { treasury: T, datasets: state?.datasets || [], selected: dataset, head: state?.head };
 }
@@ -1985,6 +1987,7 @@ async function navigate(key, top = true) {
     allocation,
     regimes,
     replay: machine,
+    kalshi: kalshiMarkets,
     wealth: planner,
     graph: map,
     forecast: forecasts,
