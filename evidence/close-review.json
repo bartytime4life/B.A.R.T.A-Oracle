@@ -125,7 +125,10 @@
       "effective": "2024-06-11",
       "source": "https://www.finra.org/sites/default/files/2024-06/UPC-38-2024-WEWKQ%20WEWOQ.pdf#page=1",
       "note": "Parent interests cancelled. The plan has an exception subject to stakeholder consent. Final recovery unverified.",
-      "planCents": null
+      "planCents": null,
+      "documents": {
+        "Class 12 exception": "https://www.sec.gov/Archives/edgar/data/1813756/000181375624000022/njb23-198652060xfindings.htm"
+      }
     },
     "RADCQ": {
       "name": "Rite Aid",
@@ -177,9 +180,13 @@
     "ENDPQ": {
       "name": "Endo International",
       "source": "https://www.finra.org/sites/default/files/2024-04/UPC-19-2024%20Endo%20International.pdf",
-      "note": "Plan effective. The creditor allocation does not establish ordinary shareholder proceeds.",
+      "note": "The January proposal gave Class 15 no distribution. The 10-K confirms cancellation and creditor issuance. Final class terms still require confirmation.",
       "planCents": null,
-      "effective": "2024-04-23"
+      "effective": "2024-04-23",
+      "documents": {
+        "Proposed plan §4.26": "https://endopharmaceuticalsinc.gcs-web.com/static-files/05180dde-6d4d-4d87-b079-14d36e3cadd5#page=174",
+        "2024 Form 10-K": "https://www.sec.gov/Archives/edgar/data/2008861/000200886125000007/ndoi-20241231.htm"
+      }
     },
     "GOLLQ": {
       "name": "GOL · American depositary shares",
@@ -194,6 +201,30 @@
       "note": "Review stops at the May 30 filing period. No exit date or final distribution established.",
       "planCents": null,
       "reviewThrough": "2025-05-30"
+    },
+    "JOANQ": {
+      "name": "Joann",
+      "effective": "2024-04-30",
+      "noticeDate": "2024-04-30",
+      "source": "https://www.finra.org/sites/default/files/2024-04/UPC-20-2024-JOANQ.pdf",
+      "planCents": 0,
+      "note": "Legacy equity cancelled without recovery under the plan."
+    },
+    "EXPRQ": {
+      "name": "Express",
+      "effective": "2024-12-31",
+      "noticeDate": "2025-01-02",
+      "source": "https://www.finra.org/sites/default/files/2025-01/UPC-01-2025%20-%20EXPRQ.pdf",
+      "planCents": 0,
+      "note": "Legacy equity cancelled without recovery under the plan. OCC cites January 2, 2025. The earlier FINRA date bounds the series. Timing unresolved."
+    },
+    "TCSGQ": {
+      "name": "The Container Store Group",
+      "effective": "2025-01-28",
+      "noticeDate": "2025-01-28",
+      "source": "https://www.finra.org/sites/default/files/2025-01/UPC-12-2025-TCSGQ.pdf",
+      "planCents": 0,
+      "note": "Legacy equity cancelled without recovery under the plan."
     }
   }
 }

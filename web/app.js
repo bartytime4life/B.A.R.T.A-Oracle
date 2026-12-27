@@ -597,7 +597,8 @@ function otcPanel(group, link) {
       : "";
   return `${heading("OTC reference sessions", tag(count + " of " + expected + " priced"))}
 ${spirit}
-${outcome ? `<p id="planOutcome">${esc(outcome.name)} · ${link(outcome.source, "Evidence")} · ${outcome.effective || "Reviewed through " + outcome.reviewThrough} · ${esc(outcome.note)}</p>` : ""}
+${outcome ? `<p id="planOutcome">${esc(outcome.name)} · ${link(outcome.source, "Evidence")} · ${outcome.effective || "Reviewed through " + outcome.reviewThrough}${outcome.noticeDate ? " · Notice " + esc(outcome.noticeDate) : ""} · ${esc(outcome.note)}
+${Object.entries(outcome.documents || {}).map(([label,url]) => link(url,label)).join(" · ")}</p>` : ""}
 <p>${spans[0].first} to ${spans.at(-1).last} · ${expected - count} gaps or withheld sessions. Runs use a US exchange calendar proxy. They cannot establish trades or execution prices.</p>
 <form class="fields" id="runForm"><label>Uninterrupted observations<select name="run">${choose(
     runs.map((x, i) => [String(i), x.first + " – " + x.last + " · " + x.count + " sessions"]),

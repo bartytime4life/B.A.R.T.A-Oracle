@@ -32,7 +32,7 @@ class AuctionTests(unittest.TestCase):
                       dict(day="2025-07-09"), dict(symbol="HESQ")):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 auctions.audit(self.sample(**patch))
-        for raw in (self.sample()+b"\n"+self.sample(), b'{"size":3,'+self.sample()[1:], b""):
+        for raw in (self.sample().decode().encode("utf-16le"), self.sample()+b"\n"+self.sample(), b'{"size":3,'+self.sample()[1:], b""):
             with self.assertRaises(ValueError):
                 auctions.audit(raw)
 
@@ -52,3 +52,17 @@ class AuctionTests(unittest.TestCase):
         self.assertEqual(outcomes["AUDAQ"]["planCents"], 0)
         for name in ["YELLQ", "SICPQ", "BIGGQ", "SRNEQ", "WEWKQ"]:
             self.assertIsNone(outcomes[name]["planCents"])
+
+    def test_old_equity_notice_dates_are_distinct_from_price_cutoffs(self):
+        outcomes = settlements.close_review()["outcomes"]
+        groups = settlements.dashboard()
+        for symbol, count in {"JOANQ": 11, "EXPRQ": 57, "TCSGQ": 9}.items():
+            outcome = outcomes[symbol]
+            self.assertEqual(outcome["planCents"], 0)
+            self.assertLessEqual(outcome["effective"], outcome["noticeDate"])
+            rows = groups[symbol]["rows"]
+            self.assertEqual(sum(row[2] is not None for row in rows), count)
+            self.assertTrue(all(row[0] < outcome["effective"] for row in rows))
+        self.assertEqual(outcomes["EXPRQ"]["effective"], "2024-12-31")
+        self.assertEqual(outcomes["EXPRQ"]["noticeDate"], "2025-01-02")
+        self.assertIsNone(outcomes["ENDPQ"]["planCents"])

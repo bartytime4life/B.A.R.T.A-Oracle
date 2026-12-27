@@ -26,7 +26,7 @@ def unique(pairs):
 
 
 def read_record(line):
-    row = json.loads(line, object_pairs_hook=unique, parse_float=Decimal)
+    row = json.loads(line.decode("utf-8"), object_pairs_hook=unique, parse_float=Decimal)
     if not isinstance(row, dict) or set(row) != FIELDS:
         raise ValueError("Unexpected print columns")
     if not all(isinstance(row[k], str) for k in FIELDS - {"price", "size"}):

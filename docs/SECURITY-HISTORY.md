@@ -219,3 +219,17 @@ See evidence/close-review.json for plan links. Unknown proceeds stay null, inclu
 Run `python auctions.py` for the 53 NYSE and 23 Nasdaq exceptions. No authenticated auction prints were obtained. Neither the [NYSE display](https://www.nyse.com/nyse-auction-data) nor a secondary daily close establishes an execution for these cases.
 
 For an authorized local export run `python auctions.py /private/normalized.jsonl`. Use UTF-8 JSON Lines up to 256000 bytes. Supply original symbol, day (YYYY-MM-DD), price (unadjusted USD decimal), size (positive integer shares), venue (XNYS or XNAS), condition (closing_print) and printed_at (ISO UTC with Z). Map only documented auction executions. Keep original records, rights and condition mapping for separate inspection. This 2025 full-session screen accepts 16:00 to before 16:15 Eastern. Investigate delayed prints separately. The digest and comparisons support manual review only. Even exact matches cannot authenticate the source, change official verification status or enable trading.
+
+### Retail equity cancellations reviewed December 26, 2026
+
+The current 102-archive release contains 3,863 settlement balances, 307 withheld prices and 3,556 usable references including 1,958 across 22 OTC symbols. Of all usable references, 2,874 predate December 26, 2024. The three additions below are retrospective and selected for known distress. They cannot represent an unbiased investment universe.
+
+| Legacy issue | Review start | Priced / proxy sessions | Longest run | Equity evidence |
+|---|---|---:|---:|---|
+| JOANQ | 2024-03-28 | 11 / 22 | 10 | [FINRA April 30](https://www.finra.org/sites/default/files/2024-04/UPC-20-2024-JOANQ.pdf) |
+| EXPRQ | 2024-04-25 | 57 / 172 | 8 | [FINRA January 2](https://www.finra.org/sites/default/files/2025-01/UPC-01-2025%20-%20EXPRQ.pdf) |
+| TCSGQ | 2024-12-26 | 9 / 20 | 4 | [FINRA January 28](https://www.finra.org/sites/default/files/2025-01/UPC-12-2025-TCSGQ.pdf) |
+
+[Joann's symbol change](https://infomemo.theocc.com/infomemos?number=54390) starts its window. The other two begin conservatively on the first settlement date observed under each new symbol, excluding the preceding reference. All three plans specify zero for old equity. FINRA reports December 31, 2024 effectiveness for Express. [OCC](https://infomemo.theocc.com/infomemos?number=55843) reports January 2, 2025. Price references stop before the earlier date. Notice dates are recorded separately. These outcomes cannot be used as trading signals or ledger postings.
+
+Endo's January proposal and subsequent cancellation disclosure are linked separately in the evidence panel. Neither proves the final Class 15 allocation alone. WeWork's Class 12 exception remains open. No official auction prints were added.
