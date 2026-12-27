@@ -205,6 +205,21 @@ def exercise(p, url, online, screenshots=None):
     go('physical')
     expect(p.locator('#physical')).to_contain_text('10,184')
     expect(p.locator('#freightStudy')).to_contain_text('6 retrospective')
+    expect(p.locator('#fleetMonitor')).to_contain_text('Contraction')
+    expect(p.locator('#equipmentFinance')).to_contain_text('1,218')
+    if online:
+        expect(p.locator('#fleetMonitor')).to_contain_text('Awaiting baseline')
+        from fleet_watch import inbox
+        from physical import COMPANIES
+        for i in (1,2):
+            text = "DOT_NUMBER,LEGAL_NAME,POWER_UNITS,TOTAL_DRIVERS,MCS150_DATE,STATUS_CODE\n"
+            for c in COMPANIES.values():
+                text += f"{c[2]},{c[3]},{i},2,2025010{i} 0000,A\n"
+            (Path(tmp)/f"2025-01-0{i}.csv").write_text(text)
+        inbox(Path(tmp),Path(tmp))
+        p.locator('#fleetMonitor button').click()
+        expect(p.locator('#fleetMonitor')).to_contain_text('Stale snapshot')
+        expect(p.locator('#fleetMonitor table').first).to_contain_text('Expansion')
     snap('physical')
     click('economy:JBHT')
     click('economy:2019')
@@ -216,6 +231,11 @@ def exercise(p, url, online, screenshots=None):
     with p.expect_download() as study:
         click('json')
     output=json.loads(study.value.path().read_text())
+    if online:
+        assert len(output['fleet']['events']) == 2
+    else:
+        assert output['fleet'] is None
+    assert output['financing']['colorado']['mentioned']==98
     assert output['country']=='Canada' and output['ticker']=='JBHT'
     assert not output['tradeEligible'] and len(output['lab']['periods'])==6
     go('discovery')

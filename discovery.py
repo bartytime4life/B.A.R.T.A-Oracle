@@ -146,7 +146,8 @@ def bundle():
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
     from physical import release as physical_release
-    data = dict(physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    from financing import release as financing_release
+    data = dict(financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,

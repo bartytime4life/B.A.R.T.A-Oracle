@@ -60,6 +60,49 @@ function freightPlot(rows) {
   });
   return '<svg role="img" viewBox="0 0 640 220" width="100%" font-size="12" fill="var(--muted)" aria-label="Owned tractors and revenue since 2018. Figures in the filing table below.">'+markup+'</svg>';
 }
+let fleetFeed = null;
+function fleetPanel(ticker,series,link) {
+  const feed=fleetFeed, last=feed?.latest, current=last?.carriers[ticker];
+  const state=!connected?"Offline preview":feed?.failed?"Unavailable":!last?"Awaiting baseline":feed.stale?"Stale snapshot":"Local snapshot";
+  const events=(feed?.events||[]).filter(e=>e.symbol===ticker);
+  const status=feed?.attempt;
+  const annual=series.slice(1).map((r,i)=>{
+    const diff=r.units-series[i].units;
+    return [r.year,r.accepted.slice(0,10),num(r.units,0),sign(diff)+num(diff,0),pct(diff/series[i].units,1),
+      diff>0?"Expansion":diff<0?"Contraction":"Unchanged"];
+  }).reverse();
+  const old=current && Date.parse(last.observed)-Date.parse(current.form)>365*86400000;
+  return `<section class="card stack" id="fleetMonitor">
+    ${heading("Fleet monitor",tag(state,"gold"))}
+    <div class="split"><b>${ticker} · reported power units · latest local census</b>${connected?button("go:physical","Refresh local history"):""}</div>
+    ${status?`<p>API attempt · ${esc(status.at)} · ${esc(status.status)} · next eligible ${esc(status.due)}</p>`:""}
+    ${current?`<p>Observed ${esc(last.observed)}${last.published?" · release "+esc(last.published.slice(0,10)):""} · ${num(current.units,0)} power units · ${num(current.drivers,0)} drivers · MCS-150 ${esc(current.form)}${old?" · Stale form":""}</p>`:
+    "<p>No local observations available. The standalone preview cannot read the private fleet journal.</p>"}
+    ${events.length?table(["Observed","MCS-150","Power units","Change","Drivers Δ","Review"],events.map(e=>[esc(e.day),esc(e.form),num(e.units,0),sign(e.delta)+num(e.delta,0),num(e.driverDelta,0),esc(e.direction)])):"<p>No recorded changes in this window.</p>"}
+    ${source(link("https://data.transportation.gov/d/az4n-8mr2","FMCSA")+" · up to 40 recent changes across both carriers in 366 observations. Same-form revisions require review.")}
+    <details open><summary>Annual owned tractors · ${ticker} · through ${series.at(-1).year}</summary>
+    ${table(["FY","Filed UTC","Tractors","Change","Growth","Direction"],annual)}
+    ${source("SEC annual reports · "+globalThis.EquitAI.physical.companies[ticker].scope+" · excludes FMCSA counts")}</details>
+  </section>`;
+}
+
+function financingPanel(link,money) {
+  const data=globalThis.EquitAI.financing, co=data.colorado, cat=data.cat;
+  return `<div class="columns equal" id="equipmentFinance"><section class="card stack">
+    ${heading("Equipment financing",tag("Issuer data"))}
+    <p>Cat Financial · year-end retail receivables in USD millions</p>
+    ${table(["December","Loans","Finance leases"],Object.entries(cat.usdMillions).map(([year,v])=>[year,...v.map(n=>money(n*1e6))]))}
+    <p>Balances include existing business. Retail loans include failed sale leasebacks. No link to either carrier is established.</p>
+    ${source(link(data.sources.sec.url,"SEC · Finance receivables")+" · 2025 10-K accepted "+cat.accepted)}
+    </section><section class="card stack">
+    ${heading("Colorado UCC",tag("Sample","gold"))}
+    ${metric("Filings with equipment terms",num(co.mentioned,0),num(co.linked,0)+" linked initial UCC filings")}
+    ${lines(Object.entries(co.counts).map(([k,v])=>[k,num(v,0)]))}
+    <p>Two unordered samples of 50,000 rows. Categories overlap. A mention cannot establish a purchase, current lien, financing amount or statewide trend.</p>
+    ${source("Colorado Department of State · public domain · "+link("https://data.colorado.gov/d/wffy-3uut","Filings")+" · "+link("https://data.colorado.gov/d/4am6-w6u4","Collateral")+" · reviewed "+data.asOf)}
+  </section></div>`;
+}
+
 function physical() {
   const data=globalThis.EquitAI.physical, {country,ticker,year}=economyState;
   const co=data.companies[ticker], snap=co.snapshot;
@@ -78,7 +121,7 @@ function physical() {
   const rows=Object.keys(labels).map(k=>[labels[k],errors[k]===null?"—":num(errors[k]*100,2)+" pp",
     errors[k]===null?"—":num((errors.persistence-errors[k])*100,2)+" pp"]);
   exportData={researchOnly:true,tradeEligible:false,sourceSha256:data.sha256,reviewed:data.reviewed,
-    ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
+    financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
     obligationsCents:data.contracts[year],filters:data.awardFilter,sources:data.sources};
   main.innerHTML=title("Physical economy","Freight research · US carriers · reviewed "+data.reviewed,
     button("export",ico("download")+" Export study"))+
@@ -102,6 +145,8 @@ function physical() {
     <p>Latest reviewed snapshot stays fixed across year selections. Power units and owned tractors have different definitions. One snapshot cannot establish expansion.</p>
     ${source(link(snap.url,"FMCSA SAFER")+" · as of "+snap.asOf)}
     </section></div>
+    ${fleetPanel(ticker,series,link)}
+    ${financingPanel(link,money)}
     <section class="card stack">${heading("Filing timeline",tag("Original accessions"))}
     ${table(["Annual report","Accepted UTC","Tractors","Revenue","Operating cash","Capital spending","Margin"],series.slice().reverse().map(r=>[filing(r),r.accepted.slice(0,10),num(r.units,0),money(r.revenue),money(r.cash),money(r.capital),pct(r.income/r.revenue,1)]))}
     ${source(link(data.sources[ticker+".facts"].url,"Companyfacts")+" · "+link(data.sources[ticker+".sub"].url,"Filing history")+" · USD millions · "+co.capitalTag)}

@@ -5,6 +5,7 @@ See [continuous U.S. stock imports and delisting controls](docs/US-HISTORY.md) f
 See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, source search and filing and delisting checks.
 See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original SEC figures, private daily prices and exit outcomes.
 See [Physical economy](docs/PHYSICAL-ECONOMY.md) for carrier histories, trade flows, federal contracts and revenue experiments.
+See [Fleet monitoring and equipment finance](docs/FLEET.md) for the optional daily watcher, offline CSV delivery and Colorado UCC sample.
 
 
 ## Start here

@@ -201,7 +201,12 @@ def archive_fleet(folder, filename, observed):
         reader.fieldnames = [k.strip().lower() for k in reader.fieldnames]
         require(len(set(reader.fieldnames)) == len(reader.fieldnames), "Duplicate columns")
         data = snapshot(reader, observed)
-    receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=h.hexdigest(), carriers=data)
+    return save_fleet(folder, observed, h.hexdigest(), data)
+
+
+def save_fleet(folder, observed, sha, data, **extra):
+    require(observed <= datetime.now(timezone.utc).date(), "Future observation")
+    receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data, **extra)
     with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS census(day TEXT PRIMARY KEY, body TEXT NOT NULL, received TEXT NOT NULL)")
         db.execute("BEGIN IMMEDIATE")
@@ -212,7 +217,12 @@ def archive_fleet(folder, filename, observed):
         require(not latest or observed.isoformat() > latest[0], "Older or revised snapshot needs manual review")
         changes = {}
         if latest:
-            previous = json.loads(latest[1])["carriers"]
+            last = json.loads(latest[1])
+            previous = last["carriers"]
+            if "published" in extra and "published" in last:
+                require(extra["published"] >= last["published"], "Publication regressed")
+                require(extra["published"] != last["published"] or data == previous,
+                        "Changed values for unchanged release")
             for symbol, row in data.items():
                 before = previous[symbol]
                 require(row["form"] >= before["form"], "Form date regressed")

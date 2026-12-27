@@ -1,0 +1,170 @@
+"""Opt-in daily FMCSA observations with a durable cooldown and an offline inbox."""
+import argparse
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
+from http.client import HTTPException
+from email.utils import parsedate_to_datetime
+import json
+from pathlib import Path
+import sqlite3
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener
+from urllib.parse import urlencode
+
+from physical import COMPANIES, FMCSA, RefuseRedirect, archive_fleet, canonical, digest, require, save_fleet, snapshot
+
+BASE = "https://data.transportation.gov/"
+META = BASE+"api/views/az4n-8mr2"
+API = BASE+"resource/az4n-8mr2.json?"+urlencode({
+    "$select":"dot_number,legal_name,power_units,total_drivers,mcs150_date,status_code",
+    "$where":"dot_number in (80806,90849)", "$order":"dot_number", "$limit":3})
+UTC = timezone.utc
+
+
+def read(url):
+    req = Request(url, headers={"User-Agent":"Oracle fleet research","Accept":"application/json"})
+    with build_opener(RefuseRedirect()).open(req, timeout=45) as r:
+        raw = r.read(500001)
+        require(r.status == 200 and len(raw) <= 500000 and r.headers.get_content_type() == "application/json",
+                "Unexpected response")
+        return raw
+
+
+def collect(folder, now, fetch=read):
+    meta = json.loads(fetch(META))
+    require(meta["id"] == "az4n-8mr2" and meta["metadata"]["custom_fields"]["Common Core 3"]["Rights"] == "public",
+            "Review census access")
+    updated = datetime.fromtimestamp(meta["rowsUpdatedAt"], UTC)
+    require(timedelta() <= now-updated <= timedelta(days=7), "Stale release")
+    raw = fetch(API)
+    rows = json.loads(raw)
+    require(isinstance(rows,list) and len(rows)==2, "Incomplete carriers")
+    values = snapshot(rows, updated.date())
+    return save_fleet(folder, now.date(), digest(raw), values, published=updated.isoformat(), query=API)
+
+
+def retry_after(value, now):
+    try:
+        if value.isdigit():
+            return now + timedelta(seconds=int(value))
+        return parsedate_to_datetime(value).astimezone(UTC)
+    except (ValueError, TypeError, OverflowError):
+        return now + timedelta(days=1)
+
+
+def tick(folder, now, fetch=read):
+    folder.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS attempts(at TEXT PRIMARY KEY, status TEXT, due TEXT)")
+        db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("SELECT status,due FROM attempts ORDER BY at DESC LIMIT 1").fetchone()
+        if prior and now < datetime.fromisoformat(prior[1]):
+            return dict(status=prior[0], due=prior[1], skipped=True)
+        stamp = now.isoformat()
+        db.execute("INSERT INTO attempts VALUES(?,?,?)",(stamp,"PENDING",(now+timedelta(hours=6)).isoformat()))
+        db.commit()
+        due = now + timedelta(hours=6)
+        try:
+            collect(folder,now,fetch)
+            state = "OK"
+            due = now + timedelta(days=1)
+        except HTTPError as exc:
+            state = "HTTP "+str(exc.code)
+            due = max(due, retry_after((exc.headers or {}).get("Retry-After","0"),now))
+            exc.close()
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, IndexError):
+            state = "REVIEW"
+        except (HTTPException, OSError):
+            state = "UNAVAILABLE"
+        db.execute("UPDATE attempts SET status=?,due=? WHERE at=?",(state,due.isoformat(),stamp))
+        return dict(status=state, due=due.isoformat(), skipped=False)
+
+
+def classify(a, b, day):
+    delta = b["units"]-a["units"]
+    age = (day-date.fromisoformat(b["form"])).days
+    state = "Expansion" if delta>0 else "Contraction" if delta<0 else "Unchanged"
+    if age>365 or age<0:
+        state = "Stale form"
+    elif b["form"] <= a["form"]:
+        state = "Review revision" if delta or b["drivers"]!=a["drivers"] else "Same form"
+    elif min(a["units"],b["units"]) == 0:
+        state = "Review zero"
+    return dict(direction=state, units=b["units"], drivers=b["drivers"], delta=delta,
+                percent=round(100*delta/a["units"],2) if a["units"] else None,
+                driverDelta=b["drivers"]-a["drivers"], form=b["form"], age=age)
+
+
+def report(folder, today=None):
+    today = today or datetime.now(UTC).date()
+    path = folder/"fleet.sqlite3"
+    result = dict(tradeEligible=False, source=FMCSA, events=[], attempt=None, latest=None, stale=True)
+    if not path.is_file():
+        return result
+    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as db:
+        tables = {x[0] for x in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "attempts" in tables:
+            r = db.execute("SELECT at,status,due FROM attempts ORDER BY at DESC LIMIT 1").fetchone()
+            if r:
+                result["attempt"] = dict(at=r[0],status=r[1],due=r[2])
+        if "census" not in tables:
+            return result
+        previous = None
+        for day,body in db.execute("SELECT day,body FROM (SELECT day,body FROM census ORDER BY day DESC LIMIT 366) ORDER BY day"):
+            row = json.loads(body)
+            require(row["observed"] == day and row["source"] == FMCSA, "Review census receipt")
+            for k, config in COMPANIES.items():
+                carrier = row["carriers"][k]
+                require(carrier["dot"]==config[2] and all(type(carrier[x]) is int and 0<=carrier[x]<10000000
+                        for x in ("units","drivers")), "Review census values")
+                if previous:
+                    diff = classify(previous["carriers"][k],carrier,date.fromisoformat(day))
+                    if diff["direction"] != "Same form" and carrier != previous["carriers"][k]:
+                        result["events"].append(dict(symbol=k,day=day,prior=previous["observed"],
+                            sha256=row["sha256"],priorSha256=previous["sha256"],**diff))
+            previous = row
+        if previous:
+            result["latest"] = previous
+            observed = date.fromisoformat(previous["observed"])
+            published = datetime.fromisoformat(previous["published"]).date() if "published" in previous else observed
+            result["stale"] = not (published <= observed <= today and (today-published).days <= 2)
+        result["events"] = result["events"][-40:][::-1]
+        return result
+
+
+def inbox(folder, directory):
+    require(directory.is_dir(), "Missing inbox")
+    latest = report(folder)["latest"]
+    for path in sorted(directory.glob("????-??-??.csv")):
+        if not path.is_symlink() and (not latest or path.stem > latest["observed"]):
+            archive_fleet(folder,path,date.fromisoformat(path.stem))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("home",type=Path,help="Same private directory as oracle.py --home")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--public-api", action="store_true")
+    mode.add_argument("--inbox",type=Path)
+    mode.add_argument("--report", action="store_true")
+    parser.add_argument("--watch",action="store_true",help="Stay active until interrupted")
+    args = parser.parse_args()
+    folder = args.home.expanduser()
+    folder.mkdir(parents=True,exist_ok=True)
+    while True:
+        delay = 900
+        status = None
+        if args.public_api:
+            status = tick(folder,datetime.now(UTC))
+            delay = max(60,(datetime.fromisoformat(status["due"])-datetime.now(UTC)).total_seconds())
+        elif args.inbox:
+            inbox(folder,args.inbox)
+        print(canonical(report(folder)),flush=True)
+        if not args.watch or args.report:
+            return int(bool(status and status["status"]!="OK"))
+        time.sleep(delay)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1910,6 +1910,13 @@ async function navigate(key, top = true) {
     if (request !== version) return;
     state = s;
   }
+  if (key === "physical" && connected) {
+    let feed;
+    try { feed = await api("fleetReport"); }
+    catch { feed = {failed:true}; }
+    if (request !== version) return;
+    fleetFeed = feed;
+  }
   if (key === "lab") await countTrials();
   if (key === "journal") {
     const rows = connected ? (await api("events")).events : memory;
