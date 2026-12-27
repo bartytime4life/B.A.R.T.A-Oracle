@@ -205,6 +205,20 @@ def exercise(p, url, online, screenshots=None):
     go('discovery')
     expect(p.locator('#terminalPanel')).to_contain_text('527 observations')
     expect(p.locator('#settlementPanel')).to_contain_text('IRBTQ · 19 prices')
+    p.click('#gapPanel summary')
+    expect(p.locator('#gapCounts')).to_contain_text('6 covered · 16 interrupted · 0 too short')
+    p.select_option('#gapForm select','60')
+    p.click('#gapForm button[type=submit], #gapForm button:not([type])')
+    expect(p.locator('#gapCounts')).to_contain_text('2 covered · 17 interrupted · 3 too short')
+    with p.expect_download() as gaps:
+        click('gapExport')
+    report=json.loads(gaps.value.path().read_text())
+    assert report['horizon']==60 and len(report['issues'])==22
+    assert len(report['settlementSha256'])==64 and all('rows' not in x for x in report['issues'])
+    assert sum(i['priced'] for i in report['issues'])==1958
+    click('gapIssue:JOANQ')
+    expect(p.locator('#settleForm select')).to_have_value('JOANQ')
+    expect(p.locator('#planOutcome')).to_contain_text('cancelled without recovery')
     p.select_option('#settleForm select','EXPRQ')
     p.click('#settleForm button')
     expect(p.locator('#planOutcome')).to_contain_text('2024-12-31 · Notice 2025-01-02')

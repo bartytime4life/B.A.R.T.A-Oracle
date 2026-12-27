@@ -146,3 +146,43 @@ class SettlementEvidence(unittest.TestCase):
             for delta in ("0.005", "0.01"):
                 modified = lines[:-1]+[f"{symbol},{day},{Decimal(price)+Decimal(delta)}"]
                 self.assertEqual(audit(modified)["changed"], [[symbol,day]])
+
+    def test_windows_against_direct_enumeration(self):
+        for symbol, group in s.dashboard().items():
+            if not group["memo"]:
+                continue
+            _, first, last, _ = s.ISSUES[symbol]
+            days = [d for d in s.DAYS[:-1] if first <= d <= last]
+            rows = {r[0]: r[2] for r in group["rows"]}
+            windows = group["coverage"]["windows"]
+            for n in (5, 20, 60, 120):
+                result = windows[str(n)]
+                counts = [sum(rows.get(d) is None for d in days[i:i+n])
+                          for i in range(len(days)-n+1)]
+                self.assertEqual(result["completeWindows"], counts.count(0))
+                if not counts:
+                    self.assertEqual(result, dict(status="short", completeWindows=0))
+                    continue
+                start = counts.index(min(counts))
+                interval = days[start:start+n]
+                self.assertEqual(result["status"], "gaps" if min(counts) else "covered")
+                self.assertEqual((result["first"], result["last"], result["missing"]),
+                                 (interval[0], interval[-1], min(counts)))
+                expected = [(d, "withheld" if d in rows else "absent")
+                            for d in interval if rows.get(d) is None]
+                actual = []
+                for gap in result["ranges"]:
+                    dates = [d for d in days if gap["first"] <= d <= gap["last"]]
+                    self.assertEqual(len(dates), gap["count"])
+                    actual.extend((d, gap["reason"]) for d in dates)
+                self.assertEqual(actual, expected)
+
+    def test_reject_invalid_otc_partitions(self):
+        for patch in [dict(kind="estimate"), dict(count=0), dict(count=2), dict(last="b")]:
+            with self.assertRaises(ValueError):
+                s.window_audit(["a"], [dict(kind="priced", count=1, first="a", last="a") | patch], 1)
+        for n in [True, 1.5, 0, -1]:
+            with self.assertRaises(ValueError):
+                s.window_audit([], [], n)
+        with self.assertRaises(ValueError):
+            s.window_audit(["a"], [], 1)

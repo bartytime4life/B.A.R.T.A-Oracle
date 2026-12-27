@@ -165,7 +165,43 @@ def coverage(symbol, rows):
             spans.append(dict(kind=kind, first=d, offset=j, count=0))
         spans[-1]["last"] = d
         spans[-1]["count"] += 1
-    return dict(expected=len(days), spans=spans)
+    return dict(expected=len(days), spans=spans,
+                windows={str(h): window_audit(days, spans, h) for h in (5, 20, 60, 120)})
+
+
+def window_audit(days, spans, horizon):
+    """Earliest least-incomplete interval. Descriptive only, never a test sample."""
+    if type(horizon) is not int or horizon <= 0:
+        raise ValueError("Invalid horizon")
+    kinds = []
+    for span in spans:
+        start = len(kinds)
+        length, kind = span["count"], span["kind"]
+        if (type(length) is not int or length <= 0 or start + length > len(days)
+                or kind not in ("priced", "absent", "withheld")
+                or days[start] != span["first"] or days[start + length - 1] != span["last"]):
+            raise ValueError("Invalid session partition")
+        kinds.extend([kind] * length)
+    if len(kinds) != len(days):
+        raise ValueError("Incomplete partition")
+    if len(days) < horizon:
+        return dict(status="short", completeWindows=0)
+    gaps = [0]
+    for kind in kinds:
+        gaps.append(gaps[-1] + int(kind != "priced"))
+    counts = [gaps[i + horizon] - gaps[i] for i in range(len(days) - horizon + 1)]
+    start = counts.index(min(counts))
+    stop = start + horizon
+    missing = []
+    for i in range(start, stop):
+        if kinds[i] == "priced":
+            continue
+        if i == start or kinds[i] != kinds[i - 1]:
+            missing.append(dict(reason=kinds[i], first=days[i], count=0))
+        missing[-1]["last"] = days[i]
+        missing[-1]["count"] += 1
+    return dict(status="gaps" if missing else "covered", completeWindows=counts.count(0),
+                first=days[start], last=days[stop - 1], missing=counts[start], ranges=missing)
 
 
 def dashboard():
