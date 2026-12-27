@@ -164,3 +164,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [accounting proof](ACCOUNTING.md), dependency restoration, v9 restore, source receipts, taxonomy fingerprints, independent HTML scan and six line reconciliations.
 - Experimental — 101 matching and 67 conditional mappings. No independently approved additions. Hold H, 2016+ and trading closed.
 - Next — audit the remaining 78 line discrepancies and 49 debt cases. Prioritize issuers with a restated comparative, a direct standalone amount, or a disclosed change of reporting perimeter. Expand the direct control set before forecasting.
+
+## Phase 30C-2B-12
+
+- Verified locally — [Financial trajectories](TRAJECTORIES.md), v10, 250 controls, 1,408 distinct signals, 159 evaluation cases and independent optimizer comparison.
+- Rejected for promotion — velocity increased paired loss. Model estimates are experimental. Cash coverage lacked an eligible comparison.
+- Next — investigate 20 control disagreements, improve pre-2016 training completeness and retain the 2016+ holdout. No live operation.
