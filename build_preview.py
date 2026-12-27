@@ -22,7 +22,7 @@ def build() -> str:
     page = page.replace('<head>', f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     page = page.replace('<link rel="stylesheet" href="styles.css">','<style>'+style+'</style>')
     page = page.replace('<script src="equitai.js"></script>', '<script>'+bundle().decode('ascii')+'</script>')
-    for name in ('treasury','quant','science','ecb','regimes','physical','radar','quarterly','app'):
+    for name in ('treasury','quant','science','ecb','regimes','physical','radar','quarterly','surveillance','app'):
         src = (WEB / (name+'.js')).read_text('utf-8')
         if '</script' in src.lower():
             raise ValueError('Unexpected script closing tag')

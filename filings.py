@@ -108,7 +108,7 @@ def read_limited(path: Path) -> bytes:
         return reader.read(MAX_BYTES + 1)
 
 
-def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None) -> tuple[dict, dict]:
+def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None, forms=FORMS) -> tuple[dict, dict]:
     """Return distinct acceptance candidates and previously observed SEC records."""
     key = cik10(cik)
     cutoff = instant(as_of)
@@ -127,7 +127,7 @@ def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None) -> t
         form, accession, filed, report, acceptance, document = values
         if type(form) is not str or not form:
             raise ValueError("Invalid filing form")
-        if form not in FORMS:
+        if form not in forms:
             continue
         if (type(accession) is not str or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession)
                 or accession in seen):
@@ -138,6 +138,10 @@ def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None) -> t
         period = None if report in ("", None) else calendar_day(report)
         if period is not None and period > filing_day:
             raise ValueError("Period follows filing")
+        # Only XML ownership and exchange filings can use a single SEC stylesheet directory.
+        if (form.split("/")[0] in {"3","4","5","25","25-NSE"} and isinstance(document,str)
+                and re.fullmatch(r"xslF(?:345|25)X[0-9]{2}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,195}\.xml",document)):
+            document=document.split("/")[1]
         if (type(document) is not str or (document and
                 (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}", document) or ".." in document))):
             raise ValueError("Invalid primary document name")
@@ -155,7 +159,7 @@ def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None) -> t
         })
     eligible.sort(key=lambda r: (instant(r["acceptedUTC"]), r["accession"]))
     common = {"schema": 1, "cik": key, "asOf": stamp(cutoff), "scope": "filings.recent",
-              "completeHistory": False, "forms": sorted(FORMS), "tradeEligible": False}
+              "completeHistory": False, "forms": sorted(forms), "tradeEligible": False}
     candidates = {**common, "basis": "acceptance_only_unconfirmed", "rows": eligible}
     observed = observation is not None and observation <= cutoff
     replay = {**common, "basis": "direct_snapshot_observed_by_cutoff",

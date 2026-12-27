@@ -99,3 +99,7 @@ In Data discovery → Earlier prices & OTC evidence, expand **Compare OTC histor
 ### Quarterly watch
 
 Open **Quarterly watch** to compare dated credit disclosures for Yellow, J.B. Hunt, Spirit Airlines and Proterra. Select a filing to replay the information available by that day and export a review. See [quarterly monitoring](docs/QUARTERLY.md) for the local SEC queue, calculations and coverage limits.
+
+### Disclosure lab
+
+Explore the [filing review queue and six-horizon warning study](docs/SURVEILLANCE.md). Includes offline replay, recovery comparisons and a separate opt-in local SEC metadata collector.

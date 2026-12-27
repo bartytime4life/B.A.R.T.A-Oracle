@@ -153,7 +153,8 @@ def bundle():
     from asset_quality import release as quality_release
     from liquidity import release as liquidity_release
     from quarterly import timeline
-    data = dict(quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    import surveillance
+    data = dict(surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,

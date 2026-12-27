@@ -79,3 +79,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Implemented for review — four issuer histories, dated amendments, capacity and covenant changes, deadline windows, offline export and an opt-in submissions check.
 - Experimental — Yellow's net capacity proxy. Require direct borrowing-base certificates and comparable definitions before interpreting a decline as collateral deterioration.
 - Pending — adjudicate unmatched filings, capture additional matched survivors, validate against subsequent credit events and measure lead times and false alarms. No promotion or trading.
+
+## Disclosure lab
+
+- Verified locally — 148 primary-document screens, four targeted notes, two plan exhibits, three operating recoveries, fixed FY22 cohort and offline metadata replay.
+- Experimental — topic changes and warning comparisons. No rule selected.
+- Open — complete exhibit adjudication, reconcile Royal Caribbean reporting vintages, add date-matched survivors and failed issuers, reserve a new evaluation cohort, test calibration and shareholder returns. Local AI validation and management claims tracking remain future work.
