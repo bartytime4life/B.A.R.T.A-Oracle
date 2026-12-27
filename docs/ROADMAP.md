@@ -1,5 +1,19 @@
 # Oracle architecture and living roadmap
 
+## Research progress · 27 December 2026
+
+| Phase | GitHub checkpoint | Evidence |
+|---|---|---|
+| 13 · Population lab | [PR #42](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/42) merged | [Selection bias diagnosis](POPULATION.md) |
+| 14 · Recovery replay | [PR #43](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/43) | [Protocol](CHRONOLOGY-DESIGN.md) · [Methods and results](CHRONOLOGY.md) |
+| 15 · Missing outcomes | Proposed | Review 461 unknown outcomes, starting with 94 Form 15 or 25 leads. Keep filing events separate from cash-flow labels and shareholder proceeds. |
+
+The Phase 14 [tested build](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/cc21ce166cffde3dbf11fe17c46faed876c7dddf) passed 246 tests each on Python 3.12 and 3.13 and 51 Node tests locally. See the [PR checks](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/43/checks) for current hosted results. Research remains **ABSTAIN**.
+
+### Checkpoint practice
+
+Push each meaningful milestone to its review branch as work proceeds. For experiments, commit the protocol before fitting and the population receipt before linking outcomes. Keep code, tests, methods and permitted evidence receipts together. Verify the remote commit and report local tests separately from hosted CI. Keep large databases, private records, credentials and restricted source files outside Git. Update this log when a milestone lands or a blocker changes. Merging requires owner authorization.
+
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
 ## Distress radar · December 26
