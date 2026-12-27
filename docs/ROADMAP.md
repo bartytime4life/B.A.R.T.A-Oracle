@@ -139,3 +139,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Built — [Recovery lab](RECOVERY.md), 9,062 December fiscal reports, 17 reviewed disclosures, replay by filing availability, SQLite v5.
 - Inconclusive — first qualifying annual screen, 42 unique CIKs and 34 observed next cash flows. No promotion. Five additional cash flows sensitivity-only. Three competing events.
 - Next — preregister broader filing-quarter coverage, audit original event timing and obtain lawful pre-2016 daily outcome chains. No live trading.
+
+## Phase 30C-2B-8 · December 27
+
+- Verified locally — [Coverage lab](COVERAGE.md), 20 quarterly archives, 70,769 indexed filings, 15,298 unique annual reports, SQLite v6 and independent SQL replication.
+- Experimental — strict screen 67 signals and 56 observed outcomes. Continuing-operations sensitivity 74 and 69. Neither cleared the evidence threshold.
+- Next — reconcile current debt to original notes, separate co-registrants, expand security and recovery records. Quarterly numeric facts, validated daily returns, local AI evaluation and scheduled ingestion remain open. No trading or holdout use.

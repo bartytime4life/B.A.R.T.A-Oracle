@@ -153,8 +153,8 @@ def bundle():
     from asset_quality import release as quality_release
     from liquidity import release as liquidity_release
     from quarterly import timeline
-    import surveillance, preservation, timing, allocation, payroll, economic, macro, policy, rollover, recovery
-    data = dict(recovery=recovery.dashboard(), rollover=rollover.release(), policy=policy.release(), macro=macro.release(), economic=economic.release(), payroll=payroll.release(), allocation=allocation.release(), timing=timing.release(), preservation=preservation.release(), surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    import surveillance, preservation, timing, allocation, payroll, economic, macro, policy, rollover, recovery, coverage_lab
+    data = dict(coverage=coverage_lab.release(), recovery=recovery.dashboard(), rollover=rollover.release(), policy=policy.release(), macro=macro.release(), economic=economic.release(), payroll=payroll.release(), allocation=allocation.release(), timing=timing.release(), preservation=preservation.release(), surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
