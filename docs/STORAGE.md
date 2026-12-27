@@ -1,6 +1,6 @@
 # Running and recovering the local ledger
 
-This is a single-operator research workspace. It stores synthetic LAB fills, notes, experiment records and imported research files. No account connection or live order route exists.
+This is a single-operator research workspace. It stores synthetic LAB fills, notes, experiment records and imported research files. The optional [Linux balance reader](KALSHI.md#private-balance-on-linux) runs separately and writes nothing to this ledger. No live order route exists.
 
 ## Start and stop
 

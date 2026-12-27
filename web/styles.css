@@ -1117,3 +1117,7 @@ dialog::backdrop {
   #ksList :is(td,th) {padding:5px 3px}
 }
 @media print {#kalshiView {display:none}}
+#ksAccount .eyebrow {color:var(--amber);margin-bottom:6px}
+#ksAccount .split:first-child {margin-bottom:0}
+#ksAmounts .ksQuotes {margin-bottom:10px;overflow-wrap:anywhere}
+@media (max-width:480px) {#ksAmounts .ksQuotes {grid-template-columns:1fr}}

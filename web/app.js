@@ -1659,10 +1659,10 @@ function answer(query) {
   if (/\b(trade|execute|buy|sell|invest my|transfer|broker|purchase|password|order)\b/.test(q)) {
     kind = "DENY";
     msg =
-      "There is no live order route or account connection. The simulator accepts only separate manual previews.";
+      "Oracle cannot place live orders or transfer funds. The simulator accepts only separate manual previews.";
   } else if (/my (portfolio|holdings|balance|account)|profit.*real|making me|my money/.test(q)) {
     kind = "ABSTAIN";
-    msg = "No authorized account data or realized personal results are available.";
+    msg = "This lookup has no access to private balances or personal results.";
   } else if (/wheat|kansas|drought|bread/.test(q)) {
     kind = "INVESTIGATE";
     msg =
@@ -1925,6 +1925,7 @@ function reportError(e) {
 }
 async function navigate(key, top = true) {
   if (!Object.hasOwn(pages, key)) return;
+  $("#ksHideBalance")?.click();
   document.body.classList.remove("open");
   const request = ++version;
   page = key;
@@ -2479,4 +2480,4 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => redraw(), 80);
 });
-navigate("overview").catch(reportError);
+navigate(connected && document.body.dataset.kalshiBalance === "yes" ? "kalshi" : "overview").catch(reportError);

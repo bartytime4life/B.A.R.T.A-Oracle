@@ -17,7 +17,7 @@ from adapters import LocalPaper
 from discovery import bundle
 from fx_history import read as read_ecb
 from core import Core
-from kalshi import KalshiReader, Unavailable as KalshiUnavailable
+from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
 LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
@@ -149,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self._error(404, "Asset missing. Check the installation.")
             return
+        if filename == "index.html" and self.server.balance is not None:
+            content = content.replace(b"<body>", b'<body data-kalshi-balance="yes">', 1)
         self._send(200, TYPES[path.suffix], content)
 
     do_HEAD = do_GET
@@ -189,6 +191,10 @@ class Handler(BaseHTTPRequestHandler):
             action, payload = _parse(data)
             if action == "kalshi":
                 result = self.server.kalshi.read(payload)
+            elif action == "kalshiBalance":
+                if self.server.balance is None:
+                    return self._error(403, "Private balance access is off for this session.")
+                result = self.server.balance.read(payload)
             elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
@@ -212,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class OracleServer(ThreadingHTTPServer):
-    def __init__(self, home: Path, port: int = 0):
+    def __init__(self, home: Path, port: int = 0, *, kalshi_balance: bool = False):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
         self.scores = bundle()
@@ -225,6 +231,7 @@ class OracleServer(ThreadingHTTPServer):
             self.launch_url = f"{self.origin}/#{self.token}"
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
+            self.balance = BalanceReader() if kalshi_balance is True else None
             self.core = Core(Path(home).expanduser() / "oracle.sqlite3", LAB_PRICE)
             self.paper = LocalPaper(self.core, LAB_PRICE)
         except Exception:
@@ -247,9 +254,11 @@ def main() -> int:
                         default=Path(os.environ.get("ORACLE_HOME") or "~/.barta-oracle"),
                         help="Local storage directory (default ORACLE_HOME or ~/.barta-oracle)")
     parser.add_argument("--no-browser", action="store_true", help="Print the private launch URL")
+    parser.add_argument("--kalshi-balance", action="store_true",
+                        help="Enable manual production balance reads for this Linux session")
     args = parser.parse_args()
     try:
-        with OracleServer(args.home, args.port) as server:
+        with OracleServer(args.home, args.port, kalshi_balance=args.kalshi_balance) as server:
             opened = False
             if not args.no_browser:
                 try:

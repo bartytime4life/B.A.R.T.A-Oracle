@@ -6,7 +6,7 @@ See [Financial trajectories](docs/TRAJECTORIES.md) for the version 10 recovery s
 See [Accounting proof](docs/ACCOUNTING.md) for the version 9 source ledger, quarterly comparisons and remaining limitations.
 See [Quarter bridge](docs/RECONSTRUCTION.md) for v8 filing reconciliation, provisional arithmetic and the frozen cash-flow experiment.
 See [Financial X-Ray](docs/XRAY.md) for the quarterly evidence database, filing reviews and inconclusive recovery screen.
-A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
+A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. The default app runs without account access. Linux users can opt in to a separate Kalshi balance reader. Oracle has no live execution route or automatic promotion.
 See [continuous U.S. stock imports and delisting controls](docs/US-HISTORY.md) for the optional private archive.
 See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, source search and filing and delisting checks.
 See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original SEC figures, private daily prices and exit outcomes.
@@ -32,7 +32,9 @@ The companion single-file HTML works offline in a modern browser, including the 
 
 Launch the local Python app, open **Kalshi markets** and choose **Load markets** to see monthly CPI contracts. You can also select Fed rates, New York weather or enter a public series ticker. Select a contract and choose **Load bids** for its order book. Each refresh is manual.
 
-No key is needed. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
+No key is needed for public markets. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
+
+**Optional Linux balance view.** Review the [local setup and read-only permissions](docs/KALSHI.md#private-balance-on-linux) before use. Run `sh Start-Kalshi.sh` from the project directory. The launcher checks the files locally and opens the viewer. Only **Show balance** or **Refresh balance** requests a private snapshot. The usual launcher leaves this feature off.
 
 ## A five-minute evaluation
 
