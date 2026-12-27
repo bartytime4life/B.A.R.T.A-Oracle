@@ -1074,3 +1074,7 @@ dialog::backdrop {
 #svRows details{border-top:1px solid var(--line)}
 #svRows summary{cursor:pointer;line-height:1.65}
 #svRows p{margin-top:10px}
+#timing29 .stack{grid-template-columns:minmax(0,1fr)}
+#timing29 .stack>*,#timing29 label,#timing29 select{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#timing29 .split,#timing29 .statline{flex-wrap:wrap}
+#timing29 #tmReveal{justify-self:start}
