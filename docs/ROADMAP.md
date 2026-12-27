@@ -145,3 +145,16 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [Coverage lab](COVERAGE.md), 20 quarterly archives, 70,769 indexed filings, 15,298 unique annual reports, SQLite v6 and independent SQL replication.
 - Experimental — strict screen 67 signals and 56 observed outcomes. Continuing-operations sensitivity 74 and 69. Neither cleared the evidence threshold.
 - Next — reconcile current debt to original notes, separate co-registrants, expand security and recovery records. Quarterly numeric facts, validated daily returns, local AI evaluation and scheduled ingestion remain open. No trading or holdout use.
+
+## Phase 30C-2B-9
+
+- Verified locally — [Financial X-Ray](XRAY.md), v7, 58 concepts, quarterly metrics, 443 signals and SQL replication.
+- Experimental — descriptive issuer comparison and local extraction scorer. Model execution unverified.
+- ABSTAIN — 10 observed follow-ups. Keep annual cohorts frozen and live trading disabled.
+- Next — validate 375 YTD pairs against original contexts, finish 49 debt reviews and independently adjudicate exceptions. No protected-period access.
+
+## Phase 30C-2B-10
+
+- Verified locally — [Quarter bridge](RECONSTRUCTION.md), v8 source receipts, original study retention, 2,344 SQL arithmetic comparisons and restore.
+- Experimental — [158 provisional leads](RECONSTRUCTION-RESULTS.md). The 2014 sensitivity did worse than the unconditional baseline. ABSTAIN.
+- Next — independently crosswalk 168 taxonomy changes, investigate 84 out-of-tolerance lines and adjudicate 49 debt cases. Keep H, 2016+ and execution locked.
