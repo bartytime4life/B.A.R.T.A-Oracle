@@ -15,14 +15,14 @@ function kalshiMarkets() {
         <label>Series<select name="preset">
           <option value="KXCPI">Monthly CPI · KXCPI</option>
           <option value="KXFED">Federal funds rate · KXFED</option>
-          <option value="KXHIGHNY">New York high temperature · KXHIGHNY</option>
+          <option value="KXHIGHNY">NYC high · KXHIGHNY</option>
           <option value="">Other series…</option>
         </select></label>
-        <label hidden>Series ticker<input name="custom" maxlength="64" autocomplete="off" disabled required></label>
+        <label hidden>Public series ticker only<input name="custom" maxlength="64" autocomplete="off" disabled required></label>
         <button class="primary">Load markets</button>
       </form>
       <p>For Kalshi members’ own trading under the <a href="https://kalshi.com/developer-agreement" target="_blank" rel="noopener noreferrer">Developer Agreement</a>.
-      Loading sends the selected ticker to Kalshi. No account access, orders or saved quotes.</p>
+      Loading sends the selected ticker to Kalshi. Never enter keys or personal data.</p>
     </section>
     <div id="ksResult" class="stack"></div>
   </div>`);
@@ -41,7 +41,7 @@ function kalshiMarkets() {
     custom.disabled = Boolean(preset.value);
     custom.parentElement.hidden = custom.disabled;
     load.textContent = "Load markets";
-    result.innerHTML = `<div class="note">Choose a series to compare Yes bids, asks and spreads. Select a contract to see its rules and request up to five bid levels per side.</div>`;
+    result.innerHTML = `<div class="note">Choose a series to compare Yes bids, asks and spreads. Select a contract to see its rules and request up to five bid levels per side. No account access, orders or saved quotes.</div>`;
   }
   preset.onchange = reset;
   custom.oninput = reset;
@@ -79,7 +79,7 @@ function kalshiMarkets() {
         const d = await api("kalshi", { ticker: m.ticker, optIn: true });
         if (!depth.isConnected) return;
         if (d.ticker !== m.ticker) throw Error("Order book ticker mismatch.");
-        const peak = Math.max(1, ...[...d.yes, ...d.no].map(pair => Number(pair[1])));
+        const peak = Math.max(0, ...[...d.yes, ...d.no].map(pair => Number(pair[1]))) || 1;
         depth.innerHTML = `<small>Book received · ${when(d.received)}</small>
           <div class="ksLadders">${ladder("Yes", d.yes, peak)}${ladder("No", d.no, peak)}</div>
           <p>Highest bids first. A No bid of 40¢ implies a Yes ask of 60¢. An empty book gives no price.</p>`;

@@ -241,12 +241,12 @@ function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function frame() {
+  const sections = { overview: "Workspace", physical: "Intelligence", coverageLab: "Controls" };
   $("nav").innerHTML = Object.entries(pages)
     .map(
-      ([k, v], i) =>
-        (["overview", "physical", "coverageLab"].includes(k)
-          ? `<div class="eyebrow">${i === 0 ? "Workspace" : k === "physical" ? "Intelligence" : "Controls"}</div>`
-          : "") + button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
+      ([k, v]) =>
+        (sections[k] ? `<div class="eyebrow">${sections[k]}</div>` : "") +
+        button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
     )
     .join("");
   $(".foot").innerHTML =

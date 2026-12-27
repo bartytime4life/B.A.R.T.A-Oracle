@@ -33,10 +33,14 @@ def book(yes=None, no=None):
 class KalshiTests(unittest.TestCase):
     def setUp(self):
         self.reader = kalshi.KalshiReader()
-        self.opener = self.enterContext(patch("kalshi.request.build_opener"))
+        def start(mock):
+            self.addCleanup(mock.stop)
+            return mock.start()
+
+        self.opener = start(patch("kalshi.request.build_opener"))
         self.open = self.opener.return_value.open
-        self.enterContext(patch("kalshi._now", return_value=datetime(2030, 1, 1, tzinfo=timezone.utc)))
-        self.clock = self.enterContext(patch("kalshi.monotonic", return_value=10))
+        start(patch("kalshi._now", return_value=datetime(2030, 1, 1, tzinfo=timezone.utc)))
+        self.clock = start(patch("kalshi.monotonic", return_value=10))
         self.series = {"series": "DEMO", "optIn": True}
         self.ticker = {"ticker": "DEMO-A-T1.5", "optIn": True}
 

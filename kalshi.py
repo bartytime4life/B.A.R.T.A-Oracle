@@ -91,7 +91,7 @@ def _market(row: dict, series: str) -> dict:
     ticker, event = _text(row["ticker"]), _text(row["event_ticker"])
     _check(TICKER.fullmatch(ticker) and TICKER.fullmatch(event)
            and event.startswith(series + "-") and ticker.startswith(event + "-"))
-    close = datetime.fromisoformat(_text(row["close_time"]))
+    close = datetime.fromisoformat(_text(row["close_time"]).replace("Z", "+00:00"))
     _check(close.tzinfo is not None)
     bid, ask = _side(row, "bid"), _side(row, "ask")
     _check(bid is None or ask is None or bid < ask)

@@ -38,11 +38,23 @@ def check_kalshi(p, go, online, check_size):
         for width in (390, 820, 1360):
             p.set_viewport_size({"width": width, "height": 900})
             check_size()
+        # Let an old contract's book arrive after the selection has changed.
+        delayed = []
+        p.route("**/api", lambda route: delayed.append(route), times=1)
+        p.click("#ksBook")
+        expect(p.locator("#ksBook")).to_be_disabled()
         p.locator("#ksList button").last.click()
-        expect(p.locator("#ksDepth")).not_to_contain_text("42.25")
+        with p.expect_response("**/api"):
+            delayed[0].fulfill(json=dict(ticker="DEMO-A-T1", yes=[[2110, "42.25"]],
+                                         no=[], received="2030-01-01T00:00:00Z"))
+        expect(p.locator("#ksDepth")).to_contain_text("separate snapshot")
         get.return_value = markets()
         p.click("#ksForm button")
         expect(p.locator('#ksList [aria-pressed="true"]')).to_have_text("Second")
+        p.route("**/api", lambda route: route.abort(), times=1)
+        p.click("#ksForm button")
+        expect(p.locator("#ksResult [role=alert]")).to_be_visible()
+        expect(p.locator("#ksDetail")).to_have_count(0)
         get.return_value = listing()
         p.click("#ksForm button")
         expect(p.locator("#ksResult")).to_contain_text("No open contracts")

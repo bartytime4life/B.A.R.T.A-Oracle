@@ -28,6 +28,12 @@ See [After-cost return study](docs/CREDIT-RETURNS.md) for historical UCC exhibit
 
 The companion single-file HTML works offline in a modern browser, including the strategy engine and simulator. The preview keeps its journal only in memory. Export it before reloading. Use the Python launchers for the persistent ledger, validated imports, paper orders, verification and backups. A mobile file previewer may block JavaScript. Do not expose the local server to the LAN to get around that.
 
+## Kalshi markets
+
+Launch the local Python app, open **Kalshi markets** and choose **Load markets** to see monthly CPI contracts. You can also select Fed rates, New York weather or enter a public series ticker. Select a contract and choose **Load bids** for its order book. Each refresh is manual.
+
+No key is needed. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
+
 ## A five-minute evaluation
 
 | Open | What to try | What to look for |
@@ -63,6 +69,7 @@ Run from this directory. The test suite needs Python with SQLite and Node.js 22 
 python3 -W error -m unittest discover -s tests
 node --test tests/quant.test.cjs tests/science.test.cjs
 node --check web/app.js
+node --check web/kalshi.js
 python3 build_preview.py ../Oracle-Preview.html
 ```
 
