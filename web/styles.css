@@ -1067,3 +1067,10 @@ dialog::backdrop {
 .qwSeries strong {text-align:right}
 .qwSeries>div>div {background:var(--layer);border-radius:4px;overflow:hidden}
 .qwSeries i {display:block;height:12px;border-radius:4px}
+#watch27 .stack{grid-template-columns:minmax(0,1fr)}
+#watch27 .stack>*,#watch27 label,#watch27 select{min-width:0;max-width:100%}
+#watch27 .split{flex-wrap:wrap}
+#watch27 details{min-width:0;overflow-wrap:anywhere;padding:10px 0}
+#svRows details{border-top:1px solid var(--line)}
+#svRows summary{cursor:pointer;line-height:1.65}
+#svRows p{margin-top:10px}
