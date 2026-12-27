@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+while read -r localref localsha remoteref remotesha; do
+  [ "$localsha" != "0000000000000000000000000000000000000000" ] || exit 1
+  if [ "$remotesha" = "0000000000000000000000000000000000000000" ]; then
+    remotesha=$(git merge-base refs/remotes/origin/main "$localsha")
+  fi
+  python3 -c 'import check_public,sys; check_public.inspect_range(*sys.argv[1:])' "$remotesha" "$localsha"
+done
