@@ -1,5 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
+See [Accounting proof](docs/ACCOUNTING.md) for the version 9 source ledger, quarterly comparisons and remaining limitations.
 See [Quarter bridge](docs/RECONSTRUCTION.md) for v8 filing reconciliation, provisional arithmetic and the frozen cash-flow experiment.
 See [Financial X-Ray](docs/XRAY.md) for the quarterly evidence database, filing reviews and inconclusive recovery screen.
 A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. There is no brokerage connection, credential intake, remote execution path or automatic promotion.
