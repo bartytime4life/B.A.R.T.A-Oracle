@@ -170,3 +170,7 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Verified locally — [Financial trajectories](TRAJECTORIES.md), v10, 250 controls, 1,408 distinct signals, 159 evaluation cases and independent optimizer comparison.
 - Rejected for promotion — velocity increased paired loss. Model estimates are experimental. Cash coverage lacked an eligible comparison.
 - Next — investigate 20 control disagreements, improve pre-2016 training completeness and retain the 2016+ holdout. No live operation.
+
+## Population lab · Phase 30C-2B-13 · December 27
+
+[Development study](POPULATION.md) completed with v11 receipts and offline issuer review. Experimental only. Reject promotion. Excluding later v10 registrants sharply skews the earlier sample. Next freeze a forward-only cohort selected before matching outcomes, with a separate untouched issuer split. Keep the 2016+ holdout sealed, the earlier accounting exceptions open and live execution disabled.
