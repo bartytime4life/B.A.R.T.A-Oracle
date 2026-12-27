@@ -103,6 +103,28 @@ function financingPanel(link,money) {
   </section></div>`;
 }
 
+function distressPanel(link){
+  const d=globalThis.EquitAI.distressStudy, [strict,loose]=d.scores;
+  const ratio=(a,b)=>a+" / "+(a+b);
+  const marks=r=>r.flags.map((v,i)=>v?["Financing","Debt","Cash"][i]:"").filter(Boolean).join(" · ")||"None";
+  const result=r=>r.label==="No observed filing"?"None observed":link(r.event.url,r.label+" · "+r.event.period);
+  const pair=a=>a.slice().reverse().map(x=>num(x/1e6,2)).join(" → ");
+  return `<section class="card stack" id="distressStudy">
+    ${heading("Can lender filings warn of bankruptcy?",tag(d.verdict,"gold"))}
+    <p>Watch for falling financing volume, rising borrowings and weaker operating cash flow. Compare each annual report with the prior year, then look forward 365 days for Chapter 11.</p>
+    ${lines([["All three · detected",ratio(strict.tp,strict.fn)],["Two or more · detected",ratio(loose.tp,loose.fn)],["Two or more · false alerts",ratio(loose.fp,loose.tn)],["Acquisitions excluded",strict.censored]])}
+    <p>The strict rule never fired. Counting only CIT’s long-term debt would create one hit. Including commercial paper removes it. Both acquisitions triggered two warnings.</p>
+    ${table(["Lender","Annual filing","Warnings","Outcome"],d.rows.filter(r=>r.event && r.label===r.event.kind).map(r=>[r.name,link(r.report.url,r.report.filed),marks(r),result(r)]))}
+    ${source("SEC annual reports and 8-Ks · 1999–2025 annual filing dates · seven selected lenders · repeated observations and mixed financing proxies")}
+    <details><summary>Compare rules and inspect all ${d.rows.length} observations</summary>
+      <p>Each row counts annual filings. Acquisitions inside the window leave the comparison. An 8-K can arrive after the event. At 180 days there are no bankruptcy cases to test.</p>
+      ${table(["Rule","Detected","Missed","False alerts","Correct negatives","Excluded"],d.scores.map(s=>[esc(s.name),s.tp,s.fn,s.fp,s.tn,s.censored]))}
+      <p>Prior → current, USD millions. DVI reports percentage growth. Operating cash uses signed levels. Cat and PACCAR use finance receivable purchases. No observed filing means no identified Chapter 11 in the window.</p>
+      ${table(["Lender","Filed","Financing","Debt","Operating cash","Warnings","Outcome"],d.rows.map(r=>[r.name,link(r.report.url,r.report.filed),r.volume?pair(r.volume):r.reportedPct+"%",pair(r.debt),pair(r.cash),marks(r),result(r)]))}
+    </details>
+  </section>`;
+}
+
 function returnPanel(link){
   const d=globalThis.EquitAI.returnStudy, t=d.test, base=t.scores.find(s=>s.bps===10);
   const apr=v=>pct(v**(1/t.observations.length)-1,2);
@@ -215,7 +237,7 @@ function physical() {
   const rows=Object.keys(labels).map(k=>[labels[k],errors[k]===null?"—":num(errors[k]*100,2)+" pp",
     errors[k]===null?"—":num((errors.persistence-errors[k])*100,2)+" pp"]);
   exportData={researchOnly:true,tradeEligible:false,sourceSha256:data.sha256,reviewed:data.reviewed,
-    returnStudy:globalThis.EquitAI.returnStudy, creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
+    distressStudy:globalThis.EquitAI.distressStudy, returnStudy:globalThis.EquitAI.returnStudy, creditStudy:globalThis.EquitAI.creditStudy, financing:globalThis.EquitAI.financing, fleet:fleetFeed, ticker,scope:co.scope,year,country,lab,snapshot:snap,regime:"Descriptive only. Current trade vintage.",
     obligationsCents:data.contracts[year],filters:data.awardFilter,sources:data.sources};
   main.innerHTML=title("Physical economy","Freight research · US carriers · reviewed "+data.reviewed,
     button("export",ico("download")+" Export study"))+
@@ -241,6 +263,7 @@ function physical() {
     </section></div>
     ${fleetPanel(ticker,series,link)}
     ${financingPanel(link,money)}
+    ${distressPanel(link)}
     ${returnPanel(link)}
     ${creditPanel(link)}
     <section class="card stack">${heading("Filing timeline",tag("Original accessions"))}
