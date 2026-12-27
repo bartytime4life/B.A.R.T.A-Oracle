@@ -127,3 +127,9 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 - Built and verified locally — [Fed and refinancing](POLICY.md), 214 calendar entries, 61 target changes, 23 principal schedules, offline dashboard and SQLite v3.
 - Experimental — replacement costs and funding gaps. Rejected — automatic policy pass-through to corporate debt.
 - Investigate — nine missing or ambiguous schedules, subsequent payments and original rate vintages. No promotion or trading. Keep January 2016 onward reserved.
+
+## Phase 30C-2B-6 · December 27
+
+- Verified locally — [Capital review](ROLLOVER.md), 32 annual reviews, 26 complete schedules including three recovered, three partial, three with no reported long-term debt. SQLite v4.
+- Rejected for promotion — primary concentration rule missed three gains. Seven eligible observations. Insufficient independent years and issuers for pooled inference.
+- Investigate — $930,000 ODFL discrepancy, unassigned YRC repayments, later principal buckets and stale schedules. Blocked — executable return study and broader evidence on failures. Preserve the holdout and disabled trading.
