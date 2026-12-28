@@ -126,7 +126,7 @@ function newsPage() {
   }
   const formNames = { "10-K": "Annual report", "10-Q": "Quarterly report", "20-F": "Annual report, foreign company",
     "6-K": "Update, foreign company", "8-K": "Major event", "NT 10-K": "Late annual report notice", "NT 10-Q": "Late quarterly report notice",
-    "S-1": "Share offering registration", "S-3": "Share offering registration", "S-3ASR": "Share offering registration",
+    "S-1": "Registration to sell securities", "S-3": "Registration to sell securities", "S-3ASR": "Registration to sell securities",
     "S-4": "Merger or exchange registration", "425": "Merger communication",
     "424B5": "Offering document", "25": "Delisting notice", "25-NSE": "Delisting notice from the exchange",
     "3": "Insider report, not read yet", "4": "Insider report, not read yet", "5": "Insider report, not read yet" };
@@ -196,7 +196,7 @@ function newsPage() {
       <div class="nwGroups">${found.groups.map(g => `<div><h4>${esc(g.name)}</h4>${g.rows.length ? `<ul>${g.rows.map(r =>
         `<li>${date(r.accepted.slice(0, 10), true)} · ${filing(r.url, `<b>${esc(r.form)}</b>`)}<br>${r.items.length ? r.items.map(([code, text]) => esc(code + " " + text)).join("<br>") : esc(formNames[r.form.replace("/A", "")] || "")}</li>`).join("")}</ul>` : "<p>None found.</p>"}
         ${g.hidden ? `<small>${g.hidden} older not shown.</small>` : ""}</div>`).join("")}</div>
-      <small>Leadership items also cover departures and routine pay changes. An S-3 is often routine paperwork, and no shares may be sold. Open the filing before drawing a conclusion.</small>`;
+      <small>Leadership items also cover departures and routine pay changes. An S-3 can cover shares or debt. It is often routine paperwork, and nothing may be sold. Open the filing before drawing a conclusion.</small>`;
   }
 
   // The carrier list is public and fixed. It says nothing about the watchlist.
