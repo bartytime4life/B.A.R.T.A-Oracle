@@ -235,7 +235,10 @@ function eventDesk() {
       ${table(["Method","Brier","Log loss","Mean change","Full test"],Object.entries(models).map(([key,name])=>[
         key===method?tag(name,"glow"):name,fmt(g.scores[key].brier),fmt(g.scores[key].log),pct(g.scores[key].change,1),p.total.scores[key].screen||"Baseline"]))}
       <p>Against all earlier observations, the difference is ${fmt(comparison[0])} with interval ${fmt(comparison[1])} to ${fmt(comparison[2])}.</p>
-      ${family==="nyc"?`<p>Full test · mean absolute error ${num(p.mae,2)}°F · average forecast minus observed high ${num(p.bias,2)}°F.</p>`:""}
+      ${family==="nyc"?`<p>Full test · mean absolute error ${num(p.mae,2)}°F · average forecast minus observed high ${num(p.bias,2)}°F.</p>
+        <p>Additional check after scoring · the simple forecast above 60°F missed ${p.audit.raw} days.
+        Logistic at 50% missed ${p.audit.fitted}. It fixed ${p.audit.improved} calls and got ${p.audit.worse} previously correct calls wrong.
+        This small difference needs another year of evidence.</p>`:""}
       <h3>Calibration · ${models[method]}</h3>
       ${m.bins.map(b=>`<div class="calBin"><strong>${b.i*20}–${b.i*20+20}%</strong>
         <div class="calTrack"><i style="left:${b.interval[0]*100}%;width:${(b.interval[1]-b.interval[0])*100}%"></i>

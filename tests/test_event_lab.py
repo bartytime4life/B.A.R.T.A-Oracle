@@ -24,6 +24,7 @@ class EventStudy(unittest.TestCase):
         self.assertFalse(self.data["tradeEligible"])
         cpi, nyc = self.data["cpi"], self.data["nyc"]
         self.assertEqual((nyc["eligible"], len(nyc["excluded"])), (724, 5))
+        self.assertEqual(nyc["audit"], dict(raw=19,fitted=16,improved=10,worse=7))
         self.assertAlmostEqual(nyc["mae"], 2.806, places=3)
         self.assertEqual((len(cpi["recent"]), sum(r[-1] is None for r in cpi["recent"])), (24, 2))
         for panel, size, hits, minimum in ((cpi, 95, 33, 60), (nyc, 361, 215, 180)):

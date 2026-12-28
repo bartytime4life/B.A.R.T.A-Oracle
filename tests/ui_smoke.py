@@ -412,6 +412,18 @@ def exercise(p, url, online, screenshots=None):
         from datetime import datetime, timezone
         from time import time
         mark = int(time()) + 3600
+        p.fill('#forecastLock input[name="case"]', 'PRACTICE-02')
+        p.fill('#forecastLock input[name="prob"]', '45')
+        p.fill('#forecastLock input[name="rule"]', 'Synthetic study')
+        p.fill('#forecastLock input[name="cutoff"]', datetime.fromtimestamp(mark,timezone.utc).strftime("%Y-%m-%dT%H:%M"))
+        p.click('#forecastLock button')
+        expect(p.locator("#forwardStatus")).to_contain_text("Saved PRACTICE-02")
+        p.click('.forwardCase > summary')
+        p.click('.forwardCase details summary')
+        p.select_option('[data-step=reject] select','bad-input')
+        p.click('[data-step=reject] button')
+        expect(p.locator(".forwardCase")).to_contain_text("REJECTED")
+        expect(p.locator(".forwardCase form")).to_have_count(0)
         p.fill('#forecastLock input[name="case"]', 'STUDY-01')
         p.fill('#forecastLock input[name="prob"]', '70')
         p.select_option('#forecastLock select[name="cohort"]', 'holdout')

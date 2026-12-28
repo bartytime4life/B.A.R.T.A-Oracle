@@ -205,6 +205,15 @@ def evaluate(rows, weather=False):
     return total
 
 
+def weather_audit(rows):
+    """Descriptive, post hoc check. A high in degrees is not a probability."""
+    raw = [int(r["forecast"]>60) != r["y"] for r in rows]
+    fitted = [int(r["logistic"]>=.5) != r["y"] for r in rows]
+    return dict(raw=sum(raw), fitted=sum(fitted),
+                improved=sum(x and not y for x,y in zip(raw,fitted)),
+                worse=sum(y and not x for x,y in zip(raw,fitted)))
+
+
 def policy_context(fed, archive):
     """Only dated indicators available before the meeting day. Yields lack publication clocks."""
     tape = payroll.release()["tape"]
@@ -248,7 +257,7 @@ def release():
                  splits={"2008–11":score(cpi[:48]),"2012–15":score(cpi[48:])}),
         fed=dict(**outlook["fed"],decisions=fed,indicators=policy_context(fed,old),
                  odds=odds(sum(hikes),8,smooth(sum(hikes[-4:]),4))),
-        nyc=dict(**outlook["nyc"],rows=weather,excluded=excluded,eligible=len(history),
+        nyc=dict(**outlook["nyc"],rows=weather,audit=weather_audit(weather),excluded=excluded,eligible=len(history),
                  bias=fmean(errors),mae=fmean(map(abs,errors)),total=evaluate(weather,weather=True),
                  odds=odds(sum(r["y"] for r in months),len(months),None),
                  splits={label:score([r for r in weather if int(r["day"][5:7]) in season])
