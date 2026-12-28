@@ -370,9 +370,16 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator("#evCostResult")).to_contain_text("valid two-sided")
     if online:
         p.click("#eventFamilies [value=fed]")
+        calls = []
+        def observed(request):
+            if request.url.endswith("/api"):
+                calls.append(True)
+        p.on("request", observed)
         p.click("#evMarkets")
         expect(p.locator("#ksForm select")).to_have_value("KXFED")
-        expect(p.locator("#ksResult")).to_be_empty()
+        expect(p.locator("#ksResult")).to_contain_text("Choose a series")
+        p.remove_listener("request", observed)
+        assert not calls, "Series selection contacted a provider"
     go("cpi")
     expect(p.locator("#cpiLab")).to_contain_text("64.29%")
     expect(p.locator("#cpiScore")).to_contain_text("0.2465")
@@ -947,7 +954,7 @@ def exercise(p, url, online, screenshots=None):
         expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','health','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
+        for mode in ['overview','health','eventDesk','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()
