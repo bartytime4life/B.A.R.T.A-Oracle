@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -17,6 +18,7 @@ from adapters import LocalPaper
 from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
+from storage import exclusive_ledger, ledger_home
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -26,6 +28,8 @@ BODY_LIMIT = 8 * 1024 * 1024
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/contract_math.js": "contract_math.js",
+    "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
@@ -220,6 +224,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             return
         except KalshiUnavailable as exc:
+            if action in ("kalshiVerify", "kalshiBalance") and self.server.balance is not None:
+                delay = self.server.balance.cooldown()
+                if type(delay) is int and 0 < delay <= 60:
+                    return self._json(503, {"error": str(exc), "retryAfter": delay})
             self._error(503, str(exc))
         except ValueError as exc:
             self._error(400, str(exc))
@@ -246,7 +254,9 @@ class OracleServer(ThreadingHTTPServer):
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
             self.balance = BalanceReader() if kalshi_balance is True else None
-            self.core = Core(Path(home).expanduser() / "oracle.sqlite3", LAB_PRICE)
+            self._resources = ExitStack()
+            self._resources.enter_context(exclusive_ledger(self.fleet_home))
+            self.core = Core(self.fleet_home / "oracle.sqlite3", LAB_PRICE)
             self.paper = LocalPaper(self.core, LAB_PRICE)
         except Exception:
             self.server_close()
@@ -254,8 +264,13 @@ class OracleServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         super().server_close()
-        if hasattr(self, "core"):
-            self.core.close()
+        try:
+            if hasattr(self, "core"):
+                self.core.close()
+                del self.core
+        finally:
+            if hasattr(self, "_resources"):
+                self._resources.close()
 
     def handle_error(self, request, client_address) -> None:
         print("Oracle local connection ended unexpectedly.", file=sys.stderr)
@@ -265,12 +280,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Start the Oracle local research workspace.")
     parser.add_argument("--port", type=int, default=0, help="Loopback port, 0 selects a free port")
     parser.add_argument("--home", type=Path,
-                        default=Path(os.environ.get("ORACLE_HOME") or "~/.barta-oracle"),
-                        help="Local storage directory (default ORACLE_HOME or ~/.barta-oracle)")
+                        help="Override the paper ledger directory")
     parser.add_argument("--no-browser", action="store_true", help="Skip opening a browser. Only the standard launcher prints a link.")
     parser.add_argument("--kalshi-balance", action="store_true",
                         help="Enable manual production balance reads for this Linux session")
     args = parser.parse_args()
+    try:
+        args.home = ledger_home(args.home)
+    except (ValueError, OSError) as error:
+        message = str(error) if isinstance(error, ValueError) else "Check local storage access."
+        if args.kalshi_balance:
+            from linux_desktop import alert
+            return alert(message)
+        parser.error(message)
     try:
         if args.kalshi_balance:
             from linux_desktop import run
