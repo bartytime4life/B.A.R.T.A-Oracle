@@ -15,6 +15,7 @@ PROTOCOL = "8971b9e4d03d1bd97685cab9e65eb219cb78135d58f5faa0dca70a05c9223a14"
 POLICY = "86f30ccfd13473438873892a0b3692fa64111aa0be1e2a483cb5f253634c516e"
 CONTEXT = "bb0898722897dc7a6731a6840498ee93f5613bebd939b9dc5d52626cdd1c5c88"
 RATES = "3ec22b1713344b4561bf8ce18f07ca910b886e717d0ab8bb2bb07b61d9ff91b5"
+DETAILS = "f3b45eab944a1135e84e5cb57d22f4e68ae21a2433d6ed6ef5d6d4591e6cea5b"
 CUTS = (40, 50, 60, 70, 80)
 METHODS = ("errors", "month", "pooled", "logistic", "blend")
 VERSION = "CP55.1"
@@ -171,6 +172,8 @@ def release():
     policy = json.loads(cpi_lab.checked("evidence/forward55-policy.json", POLICY))
     context = json.loads(cpi_lab.checked("evidence/forward55-context.json", CONTEXT))
     rates = json.loads(cpi_lab.checked("evidence/rates56.json",RATES))
+    details = json.loads(cpi_lab.checked("evidence/details57.json",DETAILS))
+    require([r[0] for r in details["editions"]]==[r[3] for r in context],"Check economic vintages")
     cpi, omitted = inflation()
     raw = event_lab.source("weather")["rows"]
     _, test, _ = event_lab.weather_replay(raw, event_lab.source("calendar"))
@@ -180,6 +183,6 @@ def release():
               for r in test if (r["forecast"]>60)!=(r["logistic"]>=.5)]
     return dict(design=PROTOCOL, version=VERSION, verdict="ABSTAIN", tradeEligible=False,
                 policy=policy["rows"], policyHash=POLICY, context=context, contextHash=CONTEXT,
-                rates=rates, ratesHash=RATES,
+                rates=rates, ratesHash=RATES, details=details, detailsHash=DETAILS,
                 cpi=cpi, excluded=omitted, disagreements=review,
                 calendar=[["CPI release","2027-01-13T13:30:00Z"],["FOMC expected","2027-01-27T19:00:00Z"]])

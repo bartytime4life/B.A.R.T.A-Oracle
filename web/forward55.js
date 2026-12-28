@@ -68,11 +68,71 @@ function forward55() {
       <button id="fcRefresh">Refresh local status</button>${nav(9,"Timer and integrity")}</div>
       <small>Weather checks NWS only. All sources also contacts BLS, Treasury and the Fed. Eligible forecasts lock immediately. No account requests.</small>`;
   }
+  function operations(){
+    const health=live?.operations, q=health?.qualification;
+    const meter=(label,n,limit)=>`<div class="fcGoal"><div class="split"><span>${label}</span>
+      <b>${n} / ${limit}</b></div><progress aria-label="${label}" value="${Math.min(n,limit)}" max="${limit}"></progress></div>`;
+    const blocks=["Primary evaluation","Independent replication"].map((label,i)=>{
+      const b=q?.blocks[i];
+      const note=!b?"Awaiting local records":b.countReady?"Counts met · review required":
+        b.n===365?"Composition requirements missed":i&&!b.n?"After the first 365 days":"Collecting eligible days";
+      return `<article class="fcInset fcBlock stack" aria-label="${label}">
+        <div class="eyebrow">0${i+1} · ${label}</div>
+        <div class="split"><div class="fcBig">${b?b.n:"—"} <small>/ 365</small></div><b>${note}</b></div>
+        ${b?`<progress aria-label="${label} days" max="365" value="${b.n}"></progress>
+          <div class="fcGoals">${Object.entries(b.seasons).map(([k,n])=>meter(esc(k),n,45)).join("")}
+          ${meter("Above 60°F",b.yes,40)}${meter("60°F or below",b.no,40)}</div>
+          <small>${b.first?esc(b.first)+" to "+esc(b.last):"No qualifying outcomes"}</small>`:
+          "<p>Each season needs at least 45 days. Both outcomes need at least 40 days. Connect locally to see progress.</p>"}
+        </article>`;
+    });
+    return card("Validation progress",`<div class="fcColumns">${blocks.join("")}</div>
+      <p>Each resolved afternoon answers one question. Did the high exceed 60°F?
+      Each date counts once. Morning records and other thresholds remain exploratory.</p>
+      ${health?`<div class="labFacts">${metric("Missed windows",health.missedCount,"Both leads since monitoring began")}
+      ${metric("Excluded",q.excluded,"Void or disputed afternoons")}
+      ${metric("Recent loss change",num(health.primaryDrift,4),"Needs two 30-day blocks")}
+      ${metric("Clock",esc(live.sync||"unknown"),"Linux time synchronization")}</div>`:""}
+      <details><summary>Why the sample count alone is insufficient</summary>
+      <p>The first 365 days are fixed for review. The next 365 are separate. A favorable screen requires a Brier reduction of at least 0.01 against both baselines,
+      with paired 95% upper limits below zero on Brier and log loss. Independent review is required. No model can promote itself.</p></details>`,
+      tag("ABSTAIN","gold"));
+  }
+  function attention(){
+    if(!live?.operations)return "";
+    const messages=[...live.operations.alerts];
+    if(live.sync==="unsynchronized")messages.push("Collection paused. Check Linux time synchronization.");
+    if(live.sync==="unknown")messages.push("Clock status unknown. Verify the system time locally.");
+    if(!live.watching&&live.timer!=="active")messages.push(live.timer==="off"?
+        "No collector is running. Check weather manually to record eligible forecasts.":"Timer status unknown. Check the Linux session.");
+    return messages.length?`<aside class="fcAdvice"><b>Needs attention</b><ul>${messages.map(s=>"<li>"+esc(s)+"</li>").join("")}</ul></aside>`:"";
+  }
+  function explain(r){
+    if(!r)return "";
+    const selectedRow=r.estimates.find(e=>String(e.threshold)===cut);
+    const p=selectedRow.probabilities;
+    const supporting=Object.keys(p).filter(k=>(p[k]>=.5)===(p.errors>=.5)&&k!=="errors");
+    const contrary=Object.keys(p).filter(k=>(p[k]>=.5)!==(p.errors>=.5));
+    const q=cases().find(other=>other.day===r.day&&other.lead==="morning"&&r.lead==="afternoon");
+    const earlier=q?.estimates.find(e=>String(e.threshold)===cut).probabilities.errors;
+    const delta=q?(p.errors-earlier)*100:null;
+    const label=keys=>keys.map(k=>names[k]).join(", ")||"None";
+    const observed=r.status==="resolved", win=r.actual>Number(cut);
+    return `<section class="fcInset stack"><h3>Evidence check · ${esc(r.day)} · ${esc(r.lead)}</h3>
+      <p>The station forecast of ${r.high}°F and historical errors give ${pct(p.errors,1)} for a high above ${cut}°F.
+      ${q?"The morning input was "+q.high+"°F. The change between leads was "+num(delta,1)+" percentage points. The earlier record is unchanged.":"There is no earlier lead for this comparison."}</p>
+      <p>Same side of 50% · ${label(supporting)}<br>Opposite side · ${label(contrary)}. These methods share inputs and are correlated.</p>
+      <p>${observed?"Reported high "+r.actual+"°F. The error model "+((p.errors>=.5)===win?"classified this correctly.":"missed this threshold.")+
+        " The signed temperature error was "+(r.actual-r.high)+"°F. A single miss cannot identify a cause.":
+        esc(r.reason||"No verified outcome yet. Wait for the full next-day climate report.")}</p>
+      <div><button data-case-id="${esc(r.case)}">Trace input and receipts</button></div></section>`;
+  }
   function today(){
     const recent=live?.runs.at(-1), missed=Object.values(live?.latest||{}).filter(v=>!["unchanged","recorded","partial"].includes(v[1]));
     const r=current(), diag=study.disagreements;
     return `<section class="card fcHero stack">
       <div class="split"><div class="eyebrow">CENTRAL PARK · ${dayNow()} ET</div>${tag("ABSTAIN","gold")}</div>
+      ${attention()}
       <div class="fcColumns"><div class="stack">
         <h2>${r?esc(r.day)+" · "+esc(r.lead):"Will the high exceed 60°F?"}</h2>
         <div class="fcBig">${r?r.high+"°F":"Awaiting evidence"}</div>
@@ -86,7 +146,7 @@ function forward55() {
       <div class="labFacts">${metric("Pending",connected&&live?pending().length:"—","Across both leads")}
       ${metric("Primary days",live?live.comparisons.afternoon[60].n:"—","365 required for first review")}
       ${metric("Public feeds",live?missed.length+" flagged":"—",recent?stamp(recent.stamp):"No run available")}
-      ${metric("Timer",live?esc(live.timer):"—","Independent of browser")}</div>${controls()}</section>`+intake()+
+      ${metric("Timer",live?esc(live.timer):"—","Independent of browser")}</div>${controls()}</section>`+intake()+operations()+
       card("Release watch",`<div class="fcColumns">${study.calendar.map(([name,s])=>`<div class="fcInset">
         <h3>${name}</h3><b>${clock(s)}</b><p>${stamp(s)}</p></div>`).join("")}</div>
         <p>Schedules frozen Dec 28, 2026. Verify against agency calendars. Each day has two Eastern intake windows, 04:00–12:00 and 14:00–18:00.</p>
@@ -160,7 +220,11 @@ function forward55() {
       ${rows.length?table(["Target","Lead","Locked","Outcome","State"],rows.map(r=>[
         `<button data-case-id="${esc(r.case)}">${esc(r.day)}</button>`,esc(r.lead),stamp(r.registered),
         r.status==="resolved"?r.actual+"°F":"—",esc(r.status)])):"<p class='note'>No matching prospective records.</p>"}
-      <h3>Unfilled windows</h3>
+      <h3>Closed windows without a lock</h3>
+      ${live?.operations?.missed.length?table(["Target","Lead","Attempt"],live.operations.missed.slice().reverse().map(m=>
+        [esc(m.day),esc(m.lead),m.attempted?"No eligible lock":"No recorded check"])):"<p>No missed windows loaded.</p>"}
+      <small>Most recent 60 since monitoring began. No predictions are inferred for missing windows.</small>
+      <h3>Unfilled attempts</h3>
       <p>Only actual collection attempts appear. No forecast is created from an ineligible bulletin.</p>
       ${live?.gaps.length?table(["Target","Lead","Attempt","State","Feed"],live.gaps.slice(-60).reverse().map(g=>
          [esc(g.day),esc(g.lead),stamp(g.attempt),esc(g.status),esc(g.reason)])):"<small>No unfilled attempts loaded.</small>"}
@@ -233,7 +297,7 @@ function forward55() {
     return card("Prediction error analysis",`<div class="fcColumns">${lenses.map(([id,t,s])=>
       `<article class="fcInset" id="fc-${id}"><h3>${t}</h3><p>${s}</p></article>`).join("")}</div>
       ${connected?'<div class="row"><button id="fcAsk">Prioritize with local Qwen</button><small>Only fixed public study summaries are shared on loopback.</small></div>':""}
-      <p role="status" id="fcAnswer"></p><h3>Historical replay · 2015 · post hoc</h3>
+      <p role="status" id="fcAnswer"></p>${explain(current())}<h3>Historical replay · 2015 · post hoc</h3>
       ${table(["Target","NWS","High","Actual − NWS","Logistic Yes","Effect","Issued","Report"],study.disagreements.map(r=>
         [r.day,r.high,r.actual,r.error,pct(r.p,2),r.fixed?"Fixed":"New miss",stamp(r.issue),stamp(r.label)]))}
       <h3>Prospective error log</h3>
@@ -270,11 +334,17 @@ function forward55() {
         ${table(study.rates.columns.map(esc),study.rates.rows.map(([date,...rates])=>[esc(date),...rates.map(x=>num(x,2))]))}
         <p>Checked ${esc(study.rates.reviewedDay)}. Source link rotates. Exact publication and original receipt clocks unknown.
         ${link(study.rates.terms,"Board terms")}</p><code>${esc(study.ratesHash)}</code></details>
-      <h3>Verified releases · December 2026</h3>
+      <h3>First releases and projections · December 2026</h3>
       <p>Separately checked public facts. Local receipt times are unknown. These values remain outside scoring.</p>
-      ${study.context.map(([name,period,t,id,url,unit,values])=>`<div class="fcInset"><h3>${esc(name)} · ${period}</h3>
-        <p>${link(url,id)} · ${stamp(t)} · ${esc(unit)}</p>${lines(Object.entries(values).map(([k,v])=>[esc(k),v]))}</div>`).join("")}
-      <p>CPI changes use seasonal adjustment. PCE projections are policymakers’ expectations. A policy midpoint, a daily effective rate and a market expectation are distinct. A release surprise requires a dated prior consensus.</p>
+      ${study.context.map(([name,period,t,id,url,unit,values],i)=>`<div class="fcInset"><h3>${esc(name)} · ${period}</h3>
+        <p>${link(url,id)} · ${stamp(t)} · ${esc(unit)}</p>${lines(Object.entries(values).map(([k,v])=>[esc(k),v]))}
+        <h4>${esc(study.details.editions[i][1])}</h4>
+        ${lines(Object.entries(study.details.editions[i][2]).map(([k,v])=>[esc(k),num(v,1)]))}
+        </div>`).join("")}
+      <small>Additional figures reviewed ${esc(study.details.reviewed)}. NSA means no seasonal adjustment.
+      The release date identifies the edition. Historical receipt times are unknown. Context only.</small>
+      <details><summary>Supplemental evidence fingerprint</summary><code>${esc(study.detailsHash)}</code></details>
+      <p>Monthly CPI changes use seasonal adjustment. PCE projections are policymakers’ expectations. A policy midpoint, a daily effective rate and a market expectation are distinct. A release surprise requires a dated prior consensus.</p>
       <details><summary>24 additional Fed decisions · 2009–11</summary>
       ${table(["Meeting","Scheduled release","Target","Action"],study.policy.map(([d,t,e,lo,hi,a])=>[
         link("https://www.federalreserve.gov/monetarypolicy/fomcminutes"+d.replaceAll("-","")+".htm",d),
@@ -320,18 +390,19 @@ function forward55() {
   }
   function performanceNow(){return window.performance.now();}
   function health(){
-    return intake()+card("Research health",`${controls()}<div class="labFacts">
+    return attention()+intake()+card("Research health",`${controls()}<div class="labFacts">
       ${metric("Receipt chain",live?live.count:"—",live?"Replayed":"No verified report")}
       ${metric("Database",live?num(live.bytes/1024,1)+" KiB":"—","Public evidence only")}
       ${metric("Space available",live?num(live.free/2**30,1)+" GiB":"—","Local filesystem")}
       ${metric("User timer",esc(live?.timer||"Unavailable"),"At :10 and :40")}</div>
       ${live?`<p>Current SHA-256 tip</p><code>${esc(live.head)}</code>
-        <div class="row"><button id="fcEnable">Enable weather timer…</button><button id="fcDisable">Stop timer</button></div>
+        <div class="row"><button id="fcEnable">Enable weather timer…</button><button id="fcAlerts">Enable with desktop alerts…</button><button id="fcDisable">Stop timer</button></div>
         <p>Terminal watch · ${live.watching?"active":"off"}. New Linux timers check only NWS twice an hour without a browser. Check timer status again after login. No account reads. An unavailable timer has unknown status. The separate terminal watch runs until Ctrl+C.</p>
         ${table(["Provider","Last attempt","Result","Age"],Object.entries(live.latest).map(([k,[t,s]])=>[
           esc(k),stamp(t),esc(s),Math.floor((Date.now()-Date.parse(t))/60000)+" min"]))}
         ${table(["Finished","Network bytes","Duration","Flags"],live.runs.slice().reverse().map(r=>[
           stamp(r.stamp),r.bytes,r.elapsedMs+" ms",Object.values(r.results).filter(v=>!["recorded","unchanged","partial"].includes(v)).length]))}`:""}
+      <p>Optional desktop alerts show a generic reminder. To change alert mode, stop the timer first. Local status refreshes once per minute on visible Today and Health views. No provider requests are made by this refresh.</p>
       <p>Missing or malformed sources stay out of evaluation. A denied BLS fetch leaves the verified offline context intact.
       Collection skips an already active run. Use the separate public-journal backup command before moving data.</p>`);
   }
@@ -342,7 +413,7 @@ function forward55() {
     view.innerHTML=[today,calendar,forecast,journal,()=>performance(false),()=>performance(true),errors,evidence,market,health][page]();
     if(page===8)price();
     clocks();
-    root.querySelectorAll("#fcRun,#fcWeather,#fcEnable,#fcRefresh,#fcDisable").forEach(b=>b.disabled=working);
+    root.querySelectorAll("#fcRun,#fcWeather,#fcEnable,#fcAlerts,#fcRefresh,#fcDisable").forEach(b=>b.disabled=working);
   }
   async function load(mode="report"){
     if(working)return;
@@ -364,6 +435,10 @@ function forward55() {
     if(b.id==="fcWeather")return load("weather");
     if(b.id==="fcRun")return load("collect");
     if(b.id==="fcRefresh")return load();
+    if(b.id==="fcAlerts"){
+      if(window.confirm("Enable NWS weather checks twice an hour, even overnight, with generic desktop alerts? Eligible forecasts are permanent. No account access."))return load("alerts");
+      return;
+    }
     if(b.id==="fcEnable"){
       if(window.confirm("Enable weather collection twice an hour, including overnight? Only NWS forecasts, climate reports and station readings. Eligible paper locks are permanent. No Kalshi access."))return load("enable");
       return;
@@ -374,7 +449,7 @@ function forward55() {
       try {
         const answer=await api("forwardReview");
         if(!note.isConnected)return;
-        note.textContent=answer.model+" · "+answer.question;
+        note.textContent=answer.model+" · "+answer.question+" · public summary "+answer.fingerprint.slice(0,12);
         view.querySelectorAll("article").forEach(el=>el.classList.toggle("fcChosen",el.id==="fc-"+answer.key));
       }catch{note.textContent="Local review unavailable. Evidence and explanations remain available.";}
       finally{b.disabled=false;}return;
@@ -406,6 +481,20 @@ function forward55() {
       price();
     }
   };
-  tick=setInterval(()=>{clocks();if(root.isConnected&&page===8&&entered!=null)price();},1000);
+  let nextCheck=Date.now()+60000;
+  async function refreshHealth(){
+    if(!connected||working||!root.isConnected||document.hidden||![0,9].includes(page)||Date.now()<nextCheck)return;
+    if(root.contains(document.activeElement)||view.querySelector("details[open]"))return;
+    nextCheck=Date.now()+60000;
+    const before=live, previous=page;
+    try {
+      const result=await api("field55",{mode:"report"});
+      if(before===live&&!working&&root.isConnected&&page===previous&&!root.contains(document.activeElement)){
+        live=result;message="Local status refreshed.";render();
+      }
+    }catch{if(root.isConnected&&page===previous&&before===live&&!working)
+      status.textContent="Refresh failed. Showing the last snapshot. Verify Health before relying on it.";}
+  }
+  tick=setInterval(()=>{clocks();refreshHealth();if(root.isConnected&&page===8&&entered!=null)price();},1000);
   if(connected)load();else render();
 }

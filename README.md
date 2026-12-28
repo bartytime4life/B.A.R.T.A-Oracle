@@ -27,6 +27,8 @@ No key is needed for public markets. Use this view only for your own trading as 
 
 ## Contract research and forecast validation
 
+Use [Forecast operations](docs/OPERATIONS57.md) to review missed windows, seasonal coverage and progress through the primary and replication samples. An eligible outcome requires a qualifying afternoon forecast and verified climate report. All counts are for research only.
+
 For [station checks and recovery](docs/CONTINUITY56.md), select **Check weather once**. The optional Linux weather timer stays off until confirmed. Use Health to inspect overnight gaps and verify the public journal before interpreting results.
 
 Open **Your records → [Forecast center](docs/FORWARD55.md)** to inspect scheduled events, prospective weather records, calibration, evidence, model comparisons and collection health. Collection is opt-in. The research journal is separate from the manual ledger and has its own backup command. Build a public, disconnected review with `python3 build_preview.py --forecast-center preview.html`. All research remains **ABSTAIN**.
