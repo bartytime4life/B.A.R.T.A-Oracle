@@ -1,6 +1,6 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
-import os, sys, tempfile, threading, json
+import os, re, sys, tempfile, threading, json
 from time import perf_counter
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
@@ -692,6 +692,12 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#receiptForm input').set_input_files(dict(name='sample.json',mimeType='application/json',buffer=json.dumps(receipt).encode()))
     p.click('#receiptForm button')
     expect(p.locator('main')).to_contain_text('<b>probe</b>')
+    listed=p.evaluate("Object.values(groups).flat()")
+    assert sorted(listed)==sorted(p.evaluate("Object.keys(pages)")),listed
+    assert p.locator('nav button').count()==len(listed)
+    go('radar')
+    for slider in p.locator('#radarLab input[type=range]').all():
+        expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
         for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
