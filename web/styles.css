@@ -1279,4 +1279,5 @@ dialog::backdrop {
   :is(#nwFilings, #nwLinks, #nwTrucks) > .scroll > table > tbody > tr {display:block;padding:8px 0;border-bottom:1px solid var(--line)}
   :is(#nwFilings, #nwLinks, #nwTrucks) > .scroll > table > tbody > tr > td {display:block;border:0;padding:3px 0;white-space:normal}
   #nwSignals td, #nwSignals th {white-space:normal;padding-inline:4px}
+  #nwSignals td:last-child {white-space:nowrap}
 }

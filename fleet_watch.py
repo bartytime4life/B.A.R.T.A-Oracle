@@ -132,10 +132,18 @@ def report(folder, today=None):
                     if diff["direction"] != "Same form" and carrier != then:
                         events.setdefault(k,[]).append(dict(symbol=k,day=day,prior=last["observed"],
                             sha256=row["sha256"],priorSha256=last["sha256"],**diff))
-                else:
-                    result["first"][k] = dict(day=day,units=carrier["units"])
                 seen[k] = row, carrier
             previous = row
+        # The list above stops at 366 days. The first check can be older than that.
+        waiting = set(seen)
+        for day,body in db.execute("SELECT day,body FROM census ORDER BY day"):
+            if not waiting:
+                break
+            carriers = json.loads(body)["carriers"]
+            for k in sorted(waiting & carriers.keys()):
+                require(carriers[k]["dot"]==CARRIERS[k][2] and type(carriers[k]["units"]) is int, "Review census values")
+                result["first"][k] = dict(day=day,units=carriers[k]["units"])
+                waiting.remove(k)
         if previous:
             result["latest"] = previous
             observed = date.fromisoformat(previous["observed"])

@@ -250,11 +250,28 @@ def archive_fleet(folder, filename, observed):
 
 def save_fleet(folder, observed, sha, data, held=(), **extra):
     require(observed <= datetime.now(timezone.utc).date(), "Future observation")
-    receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data, held=list(held), **extra)
     with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS census(day TEXT PRIMARY KEY, body TEXT NOT NULL, received TEXT NOT NULL)")
         db.execute("BEGIN IMMEDIATE")
         latest = db.execute("SELECT day,body FROM census ORDER BY day DESC LIMIT 1").fetchone()
+        # A held carrier can be missing for some days, so compare each with its own last record.
+        previous = {}
+        for (body,) in db.execute("SELECT body FROM census WHERE day<? ORDER BY day DESC", (observed.isoformat(),)):
+            last = json.loads(body)
+            for symbol in data.keys() & last["carriers"].keys() - previous.keys():
+                previous[symbol] = last["carriers"][symbol], last.get("published")
+            if data.keys() <= previous.keys():
+                break
+        problems = {}
+        for symbol, (before, published) in previous.items():
+            if data[symbol]["form"] < before["form"]:
+                problems[symbol] = "Form date regressed"
+            elif published and published == extra.get("published") and data[symbol] != before:
+                problems[symbol] = "Changed values for unchanged release"
+        optional = problems.keys() - COMPANIES.keys()
+        data = {symbol: row for symbol, row in data.items() if symbol not in optional}
+        receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data,
+                       held=sorted({*held, *optional}), **extra)
         encoded = canonical(receipt)
         if latest and encoded == latest[1]:
             return dict(receipt, repeated=True)
@@ -262,18 +279,14 @@ def save_fleet(folder, observed, sha, data, held=(), **extra):
         changes = {}
         if latest:
             last = json.loads(latest[1])
-            previous = last["carriers"]
             if "published" in extra and "published" in last:
                 require(extra["published"] >= last["published"], "Publication regressed")
-                # Earlier journals hold fewer carriers, so compare the ones both days share.
-                shared = data.keys() & previous.keys()
-                require(extra["published"] != last["published"] or all(data[k] == previous[k] for k in shared),
-                        "Changed values for unchanged release")
+            for symbol in COMPANIES:
+                require(symbol not in problems, problems.get(symbol))
             for symbol, row in data.items():
-                before = previous.get(symbol)
-                if before is None:
+                if symbol not in previous:
                     continue  # A new carrier starts with no history
-                require(row["form"] >= before["form"], "Form date regressed")
+                before = previous[symbol][0]
                 changes[symbol] = dict(powerUnits=row["units"]-before["units"],
                                        drivers=row["drivers"]-before["drivers"],
                                        sameForm=row["form"] == before["form"])

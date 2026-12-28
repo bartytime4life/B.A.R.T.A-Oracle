@@ -1,6 +1,6 @@
 """Invented companies and replies only. Nothing here contacts a provider."""
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -196,6 +196,37 @@ class TruckTests(unittest.TestCase):
         self.assertIn("SAIA", physical.snapshot(double, date(2025, 1, 4))[1])
         with self.assertRaises(ValueError):
             physical.snapshot(self.rows({"ODFL", "SAIA"}), date(2025, 1, 4))
+
+    def test_history_problem_holds_only_that_carrier(self):
+        three, saia = {"ODFL", "JBHT", "SAIA"}, physical.CARRIERS["SAIA"][2]
+        release = "2025-01-02T00:00:00+00:00"
+        self.save(date(2025, 1, 2), self.rows(three), published=release)
+        older = self.rows(three, "105", "20250102 0000")
+        next(r for r in older if r["dot_number"] == saia)["mcs150_date"] = "20241201 0000"
+        saved = self.save(date(2025, 1, 3), older, published="2025-01-03T00:00:00+00:00")
+        self.assertIn("SAIA", saved["held"])
+        self.assertEqual((set(saved["carriers"]), saved["changes"]["ODFL"]["powerUnits"]), ({"ODFL", "JBHT"}, 5))
+        # The same file again is a repeat, and the held day does not reset the comparison.
+        self.assertTrue(self.save(date(2025, 1, 3), older, published="2025-01-03T00:00:00+00:00")["repeated"])
+        still = self.rows(three, "105", "20250102 0000")
+        next(r for r in still if r["dot_number"] == saia)["mcs150_date"] = "20241231 0000"
+        self.assertIn("SAIA", self.save(date(2025, 1, 4), still, published="2025-01-04T00:00:00+00:00")["held"])
+        for symbol in physical.COMPANIES:
+            bad = self.rows(three, "105", "20250102 0000")
+            next(r for r in bad if r["dot_number"] == physical.CARRIERS[symbol][2])["mcs150_date"] = "20241201 0000"
+            with self.assertRaisesRegex(ValueError, "regressed"):
+                self.save(date(2025, 1, 5), bad, published="2025-01-05T00:00:00+00:00")
+
+    def test_first_check_survives_a_long_journal(self):
+        rows = self.rows({"ODFL", "JBHT"})
+        self.save(date(2024, 1, 1), self.rows({"ODFL", "JBHT"}, "80", "20231201 0000"))
+        with closing(sqlite3.connect(self.folder / "fleet.sqlite3")) as db, db:
+            for step in range(1, 401):
+                day = (date(2024, 1, 1) + timedelta(days=step)).isoformat()
+                data = physical.snapshot(rows, date(2025, 12, 1))[0]
+                db.execute("INSERT INTO census VALUES(?,?,?)", (day, physical.canonical(dict(
+                    source=physical.FMCSA, observed=day, sha256="0" * 64, carriers=data)), "x"))
+        self.assertEqual(fleet_watch.report(self.folder)["first"]["ODFL"], {"day": "2024-01-01", "units": 80})
 
     def test_update_keeps_the_daily_limit_and_hides_storage_errors(self):
         now = datetime.now(timezone.utc)
