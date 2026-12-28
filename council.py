@@ -110,3 +110,31 @@ def event_review(payload):
         return dict(key=key, question=EVENT_LENSES[key], model=MODEL)
     finally:
         _LOCK.release()
+
+
+FORWARD_QUESTIONS = {
+    "threshold": "Which changed calls were near the threshold?",
+    "bias": "Did a weather bias correction help every day?",
+    "economics": "Did core inflation add reproducible information?",
+    "next": "What evidence is needed before another review?",
+}
+
+
+def forward_review(payload):
+    """Rank deterministic public explanations. Never send a journal event to a model."""
+    if payload != {} or os.getenv("ORACLE_LOCAL_QWEN") != "1":
+        raise ValueError("Optional local review is disabled or unavailable.")
+    if not _LOCK.acquire(blocking=False):
+        raise ValueError("One review at a time.")
+    try:
+        from forecast55 import release
+        bundle = release()
+        evidence = dict(changedCalls=len(bundle["disagreements"]),
+                        fixes=sum(row["fixed"] for row in bundle["disagreements"]),
+                        coreDeltas=[r["scores"]["core"]["delta"]["mean"] for r in bundle["cpi"]],
+                        classification="Historical only",verdict="ABSTAIN")
+        key = _select(evidence,FORWARD_QUESTIONS)
+        return dict(key=key,question=FORWARD_QUESTIONS[key],model=MODEL,
+                    fingerprint=sha(canonical(evidence)),design=bundle["design"])
+    finally:
+        _LOCK.release()
