@@ -9,6 +9,8 @@ The viewer lets a Kalshi member inspect public event contracts for their own tra
 3. Choose **Load markets**. Select an event and then a contract. Read **Contract rules** and the scheduled close. For CPI, check the reference month and the exact comparison. A strict “above” threshold excludes an equal reading.
 4. Choose **Load bids** for up to five price levels per side. Refresh the listing and book separately. A listing refresh clears the book and keeps the selected contract if it remains available. Leaving the view discards its display state.
 
+The [contract lab](PREDICTION-LAB.md) adds hypothetical costs and a two-minute age limit to calculations. Contract details show scheduled close and the estimated resolution time separately when supplied.
+
 ## Interpret a snapshot
 
 - **Times** use America/Chicago with the daylight or standard time abbreviation. The local server stamps receipt after downloading. The list may combine several pages. Both requests can return cached data, so a receipt cannot establish when a quote last changed. A contract can close early.

@@ -93,10 +93,15 @@ def _market(row: dict, series: str) -> dict:
            and event.startswith(series + "-") and ticker.startswith(event + "-"))
     close = datetime.fromisoformat(_text(row["close_time"]).replace("Z", "+00:00"))
     _check(close.tzinfo is not None)
+    expected = row.get("expected_expiration_time")
+    if expected:
+        expected = datetime.fromisoformat(_text(expected).replace("Z", "+00:00"))
+        _check(expected.tzinfo is not None)
+        expected = expected.astimezone(timezone.utc).isoformat()
     bid, ask = _side(row, "bid"), _side(row, "ask")
     _check(bid is None or ask is None or bid < ask)
     return {
-        "ticker": ticker, "event": event, "close": close.astimezone(timezone.utc).isoformat(),
+        "ticker": ticker, "event": event, "expected": expected or None, "close": close.astimezone(timezone.utc).isoformat(),
         "title": _text(row.get("title", "")), "label": _text(row.get("yes_sub_title", "")),
         "primary": _text(row.get("rules_primary", ""), 8192),
         "secondary": _text(row.get("rules_secondary", ""), 8192),
@@ -206,6 +211,10 @@ class BalanceReader:
     def __init__(self):
         self._lock = threading.Lock()
         self._next = 0.0
+
+    def cooldown(self) -> int:
+        import math
+        return max(0, math.ceil(self._next - monotonic()))
 
     def read(self, payload: dict, *, verify_only: bool = False) -> dict:
         if (set(payload) != {"optIn", "readOnlyConfirmed"} or payload["optIn"] is not True

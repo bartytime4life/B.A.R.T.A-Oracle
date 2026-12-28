@@ -28,6 +28,8 @@ BODY_LIMIT = 8 * 1024 * 1024
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/contract_math.js": "contract_math.js",
+    "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
@@ -222,6 +224,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             return
         except KalshiUnavailable as exc:
+            if action in ("kalshiVerify", "kalshiBalance") and self.server.balance is not None:
+                delay = self.server.balance.cooldown()
+                if type(delay) is int and 0 < delay <= 60:
+                    return self._json(503, {"error": str(exc), "retryAfter": delay})
             self._error(503, str(exc))
         except ValueError as exc:
             self._error(400, str(exc))
