@@ -58,6 +58,53 @@ def alert(message: str) -> int:
     return 1
 
 
+class _DesktopStop(Exception):
+    """Leave the serve loop on its own thread and unwind server resources."""
+
+
+def _address():
+    return f"\0barta-oracle-kalshi-{os.geteuid()}"
+
+
+def _ledger_id(home):
+    return hashlib.sha256(os.fsencode(Path(home or ".").resolve())).digest()
+
+
+def _command(identity, action):
+    # Domain separation preserves the fixed-size legacy reopen message.
+    return hashlib.sha256(b"oracle-control-v1:" + action.encode("ascii") + identity).digest()
+
+
+def _same_owner(connection):
+    raw = connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+    return struct.unpack("iII", raw)[1] == os.geteuid()
+
+
+def control(home, action):
+    """Check or stop only this user's matching desktop server. Never start a server."""
+    if sys.platform != "linux" or os.geteuid() == 0 or action not in ("status", "stop"):
+        return 1
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.settimeout(15)
+            try:
+                peer.connect(_address())
+            except ConnectionRefusedError:
+                print("Oracle desktop is not running.")
+                return 0
+            if not _same_owner(peer):
+                raise OSError
+            peer.sendall(_command(_ledger_id(home), action))
+            if peer.recv(1) != (b"R" if action == "status" else b"S"):
+                raise OSError
+        print("Oracle desktop is running." if action == "status" else "Oracle desktop stopped.")
+        return 0
+    except OSError:
+        print("Could not confirm desktop state. Check the ledger choice and launcher version. "
+              "Use Shut down Oracle in the dashboard if needed.", file=sys.stderr)
+        return 1
+
+
 class Activation:
     """Linux abstract socket, released by the kernel even after a crash.
 
@@ -67,10 +114,11 @@ class Activation:
     def __init__(self, address):
         self.address = address
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.stop_reply = None
 
     def claim(self, home=None) -> bool:
         # Compare directories without passing a local path or session link.
-        self.identity = hashlib.sha256(os.fsencode(Path(home or ".").resolve())).digest()
+        self.identity = _ledger_id(home)
         try:
             self.listener.bind(self.address)
         except OSError as error:
@@ -79,6 +127,8 @@ class Activation:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
                 peer.settimeout(15)
                 peer.connect(self.address)
+                if not _same_owner(peer):
+                    raise OSError("Reopen failed.")
                 peer.sendall(self.identity)
                 if peer.recv(1) != b"Y":
                     raise OSError("Reopen failed.")
@@ -94,12 +144,16 @@ class Activation:
             return
         with connection:
             try:
-                credentials = connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
-                _, uid, _ = struct.unpack("iII", credentials)
                 connection.settimeout(0.5)
-                ok = (uid == os.geteuid() and connection.recv(32, socket.MSG_WAITALL) == self.identity
-                      and open_dashboard(url))
-                connection.sendall(b"Y" if ok else b"N")
+                request = connection.recv(32, socket.MSG_WAITALL) if _same_owner(connection) else None
+                if request == _command(self.identity, "status"):
+                    connection.sendall(b"R")
+                elif request == _command(self.identity, "stop"):
+                    self.stop_reply = connection.dup()
+                    raise _DesktopStop
+                else:
+                    ok = request == self.identity and open_dashboard(url)
+                    connection.sendall(b"Y" if ok else b"N")
             except OSError:
                 pass
 
@@ -110,9 +164,9 @@ def run(args, server_type) -> int:
     import resource
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
-    activation = Activation(f"\0barta-oracle-kalshi-{os.geteuid()}")
-    with activation.listener:
-        try:
+    activation = Activation(_address())
+    try:
+        with activation.listener:
             if not activation.claim(args.home):
                 return 0
             error = preflight()
@@ -127,5 +181,15 @@ def run(args, server_type) -> int:
                 print("Oracle is ready locally. Use Shut down Oracle to stop.", flush=True)
                 server.serve_forever(poll_interval=0.25)
                 return 0
-        except (OSError, ValueError, subprocess.SubprocessError):
-            return alert("Oracle could not start or reopen. Check the running session and local ledger.")
+    except _DesktopStop:
+        # Only acknowledge after the HTTP listener, ledger lock and activation socket close.
+        try:
+            activation.stop_reply.sendall(b"S")
+        except OSError:
+            pass
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return alert("Oracle could not start or reopen. Check the running session and local ledger.")
+    finally:
+        if activation.stop_reply is not None:
+            activation.stop_reply.close()
