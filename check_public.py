@@ -9,6 +9,12 @@ def git(*args):
 
 
 def scan(path,data):
+    if re.search(r"(?i)(?:^|/)(?:\.barta-oracle-kalshi|\.oracle-local)/|"
+                 r"(?:^|[./])key-id\.txt(?:$|[.~])|\.(?:desktop|pem|key)~?$", path):
+        raise ValueError("private local launcher or credential path")
+    # A bare Base64 body may have no PEM label. Avoid matching hex digests.
+    if re.search(rb"(?m)^[ \t]*(?![a-fA-F0-9]{64})[a-zA-Z0-9+/]{64}[ \t]*\r?$", data):
+        raise ValueError("possible unlabelled key material")
     if re.search(r"(?i)(?:^|/)(?:\.env(?:\.|$)|\.private/|credentials/|raw/)|\.(?:key|pem|p12|pfx|db|sqlite\d?|zip|bundle|partial)$",path):
         raise ValueError("restricted path")
     if b"\x00" in data or re.search(rb"(?im)-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|token|password)\s*[:=]\s*['\"][^'\"]{12,}|[\\/]Users[\\/][^\\/\s]+[\\/]|/hom[e]/[^/\s]+/|github_pat_[a-zA-Z0-9_]{20,}",data):

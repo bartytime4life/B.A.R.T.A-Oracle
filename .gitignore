@@ -25,3 +25,10 @@ oracle-us-*.json
 *.key-id.txt
 key-id.txt
 .barta-oracle-kalshi/
+
+# Generated local launchers contain installation paths.
+*.desktop
+.oracle-local/
+*.key-id.txt~
+*.key~
+*.pem~

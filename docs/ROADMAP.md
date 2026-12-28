@@ -22,6 +22,8 @@ Push each meaningful milestone to its review branch as work proceeds. For experi
 
 The [read-only viewer](KALSHI.md) from [#44](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/44) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. No exchange data enters research experiments, paper accounting or backups. The [Linux balance reader](KALSHI.md#private-balance-on-linux) from [#45](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/45) requires an explicit session flag and a manual request. Trading and transfers remain disabled. Tests use synthetic account data.
 
+The [Linux launcher](KALSHI.md#private-balance-on-linux) builds on the [key reader update](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/46). It adds an explicit read-only permission confirmation, a status-only connection check, a single private server per user and session-protected shutdown. Test fixtures use temporary credentials and simulated responses. Production access requires operator confirmation.
+
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
 ## Distress radar · December 26

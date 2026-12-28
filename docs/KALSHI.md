@@ -35,23 +35,29 @@ The normal launcher and offline HTML leave this feature off. On a trusted deskto
 
 1. Verify permissions in [Kalshi settings](https://kalshi.com/account/profile). Prefer a dedicated key with only `read::portfolio_balance`. Exclude all write permissions. Omitting scopes can grant full access by default. The balance endpoint alone cannot prove that a key lacks other permissions. If unsure, resolve that before using the key. See [Kalshi key scopes](https://docs.kalshi.com/getting_started/api_keys#scopes).
 2. Put the two plain text files in `~/.barta-oracle-kalshi/` outside the checkout. Use the original unencrypted private PEM in `kalshi.key` (Ed25519 or RSA-2048) and only the matching UUID in `kalshi.key-id.txt`. If the ID file is absent, the earlier filename `key-id.txt` is also accepted. For Ed25519, the reader also accepts the complete single-line Base64 body of a PKCS#8 file without the PEM labels. It checks the encoding in memory and leaves the file unchanged. Avoid linked files, cloud sync and editor backup copies. Protect the directory with mode 700 and each file with mode 600 or 400. The reader checks ownership and permissions. It does not encrypt the files.
-3. Use Python 3.11+ with the optional `cryptography` package. On Ubuntu use the distribution interpreter and package `python3-cryptography`. From the project directory run `sh Start-Kalshi.sh`. This checks both files locally and opens the dashboard on the Kalshi view. No private API call is made at launch.
-4. Select **Show balance**. Available cash and portfolio value are shown separately in USD with source and retrieval times. Nothing is added together. **Hide**, switching tabs, navigating away or waiting 60 seconds clears the displayed values. Browser developer tools can retain responses. Do not share a recording, a browser profile or network logs. Stop the server with Ctrl+C and close the tab when done.
+3. Use Python 3.11+ with the optional `cryptography` package. On Ubuntu, use the distribution interpreter and packages `python3-cryptography` and `python3-gi`. Open a terminal in the checkout and run `/usr/bin/python3 -I -B install_desktop.py` once. It creates an owner-only **B.A.R.T.A Oracle** shortcut for this copy. Choose **Allow Launching** if your desktop requires it. Use `--folder` to select a different existing shortcut folder or `--home` to point at an existing private ledger directory.
+4. Open **B.A.R.T.A Oracle** or run `sh Start-Kalshi.sh` in the checkout. Startup validates the files offline and opens Kalshi markets in the default browser. A second activation reopens the current server for that Linux user. Use **Shut down Oracle** before changing the ledger, Python environment or checkout. Closing a tab only hides that view.
+5. Confirm the read-only checkbox only after checking the key in Kalshi. It starts unchecked. The local files cannot prove a key's permissions. **Check connection** makes one production read and returns only success or a sanitized failure. It does not grant any permissions. A successful read cannot rule out write access.
+6. **Show balance** and **Refresh balance** each request a new snapshot. Available cash and portfolio value appear separately in USD. **Hide**, clearing the checkbox, switching views or tabs, and the 60-second timer remove the amounts. A failed request clears previous values. Browser developer tools can retain responses. Never share network logs, launch links or recordings.
+7. Use **Shut down Oracle** and confirm to close this server for all its tabs. Reopen the shortcut for a fresh session. If the shortcut moves or the application directory changes, review the old shortcut before replacing it. The installer leaves different existing launchers intact.
 
 ### Diagnostics
 
+Run `/usr/bin/python3 -I -B kalshi_balance.py` in the checkout to validate the files without a network request. For a single production check, **only after confirming read-only permissions**, use the dashboard or run this command once.
+
 ```sh
-/usr/bin/python3 -I kalshi_balance.py
-/usr/bin/python3 -I kalshi_balance.py --verify
+/usr/bin/python3 -I -B kalshi_balance.py --verify --read-only-confirmed
 ```
 
-The first command works offline and checks local format and permissions only. The second explicitly makes one signed production read and prints a status without amounts. A login error can indicate mismatched files, a demo key, insufficient permissions or clock skew. Never send the files for troubleshooting.
+The command prints only a status. If access is denied, check that the files belong to the same production key, confirm its balance permission and check the clock. For rate limiting, wait at least one minute. For a stopped server, reopen the shortcut. Never send these files for troubleshooting.
 
 ### Boundaries
 
-The opt-in launcher uses `oracle.py --kalshi-balance`. A session-protected `kalshiBalance` action with only `optIn: true` starts a short-lived isolated helper. It signs a single [GET /trade-api/v2/portfolio/balance](https://docs.kalshi.com/api-reference/portfolio/get-balance) on the [production read host](https://docs.kalshi.com/getting_started/api_environments). It requests the key's default account without selecting a subaccount. There are no redirects, alternate hosts, background calls or automatic retries. A rate limit triggers a one-minute pause in this app instance.
+The opt-in launcher uses `oracle.py --kalshi-balance`. The Linux launcher uses a per-user abstract socket to prevent duplicate private servers. It checks peer ownership and sends only an acknowledgment to the second launcher. The session link goes to the local browser. In private mode `--no-browser` starts the server silently with respect to the link. Activate the shortcut again to open it.
 
-The helper passes only available balance, portfolio value and timestamps to the server. The browser gets those fields through the local session. The app does not persist private results, assign them to a strategy, include them in exports, send them to a model or use them in the paper desk. The operating system and browser remain part of the trust boundary. Use a private, encrypted local volume.
+The session-protected actions `kalshiVerify` and `kalshiBalance` both require exactly `optIn: true` and `readOnlyConfirmed: true`. They share a rate limit. Each starts an isolated helper for a single signed [balance GET](https://docs.kalshi.com/api-reference/portfolio/get-balance) on the [production read host](https://docs.kalshi.com/getting_started/api_environments). It uses the key's default account without selecting a subaccount. There are no redirects, alternate hosts, background requests or automatic retries.
+
+Verification discards amounts in the helper. Only the balance display receives available cash, portfolio value and timestamps. The app does not persist private results, assign them to a strategy, include them in exports, send them to a model or use them in the paper desk. The operating system and browser remain part of the trust boundary. Use a private, encrypted local volume.
 
 ## Verify without contacting Kalshi
 
@@ -60,6 +66,7 @@ Run the following from the project directory. The browser test uses the optional
 ```sh
 python3 -W error -m unittest discover -s tests -p 'test_kalshi*.py'
 python3 -W error -m unittest discover -s tests -p test_server.py
+python3 -W error -m unittest discover -s tests -p test_linux_desktop.py
 node --check web/kalshi.js
 python3 tests/ui_smoke.py
 ```

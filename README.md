@@ -36,7 +36,7 @@ Launch the local Python app, open **Kalshi markets** and choose **Load markets**
 
 No key is needed for public markets. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
 
-**Optional Linux balance view.** Review the [local setup and read-only permissions](docs/KALSHI.md#private-balance-on-linux) before use. Run `sh Start-Kalshi.sh` from the project directory. The launcher checks the files locally and opens the viewer. Only **Show balance** or **Refresh balance** requests a private snapshot. The usual launcher leaves this feature off.
+**Optional Linux balance view.** Review [local setup and read-only permissions](docs/KALSHI.md#private-balance-on-linux). Run `/usr/bin/python3 -I -B install_desktop.py` once from this directory, then open **B.A.R.T.A Oracle** on the desktop. Alternatively run `sh Start-Kalshi.sh`. Launch checks the files offline. After you confirm permissions, **Check connection** makes one read without displaying amounts. **Show balance** and **Refresh balance** each make a separate read. Use **Shut down Oracle** when finished. The usual research launcher leaves private access off.
 
 ## A five-minute evaluation
 

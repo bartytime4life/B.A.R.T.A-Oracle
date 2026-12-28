@@ -81,7 +81,8 @@ class BalanceTests(unittest.TestCase):
     @patch("kalshi_balance._credentials", return_value=(None, None))
     @patch("kalshi_balance._read_balance", return_value=sample())
     def test_cli_never_prints_amounts_or_errors(self, read, credentials):
-        for args, success in [([], True), (["--verify"], True), (["--verify"], False)]:
+        verify = ["--verify", "--read-only-confirmed"]
+        for args, success in [([], True), (verify, True), (verify, False)]:
             if not success:
                 read.side_effect = RuntimeError("sensitive")
             output = StringIO()
@@ -93,35 +94,62 @@ class BalanceTests(unittest.TestCase):
             self.assertNotIn("12.3456", output.getvalue())
             self.assertNotIn("sensitive", output.getvalue())
 
+    @patch("kalshi_balance._credentials")
+    @patch("kalshi_balance._read_balance")
+    def test_unconfirmed_command_stays_offline(self, read, credentials):
+        for option in ("--verify", "--snapshot"):
+            with patch.object(sys, "argv", ["reader", option]), redirect_stderr(StringIO()):
+                self.assertEqual(kb.main(), 1)
+        credentials.assert_not_called()
+        read.assert_not_called()
+
+    @patch("subprocess.run")
+    def test_verification_is_status_only_and_shares_rate_limit(self, run):
+        payload = {"optIn": True, "readOnlyConfirmed": True}
+        run.return_value = subprocess.CompletedProcess([], 0, kb.VERIFIED.encode(), b"")
+        reader = kalshi.BalanceReader()
+        self.assertEqual(reader.read(payload, verify_only=True), {"verified": True})
+        self.assertEqual(run.call_args.args[0][-1], "--verify")
+        with self.assertRaisesRegex(kalshi.Unavailable, "wait"):
+            reader.read(payload)
+        run.assert_called_once()
+        for status, out, error in [(0, b"unexpected", b""), (1, b"", b"unexpected"),
+                                   (1, b"", kb.ERRORS["auth"].encode())]:
+            run.return_value = subprocess.CompletedProcess([], status, out, error)
+            with self.assertRaises(kalshi.Unavailable) as err:
+                kalshi.BalanceReader().read(payload, verify_only=True)
+            self.assertNotIn("unexpected", str(err.exception))
+
     @patch("subprocess.run")
     def test_parent_restricts_inputs_outputs_and_backoff(self, run):
         reader = kalshi.BalanceReader()
-        for payload in [{}, {"optIn": 1}, {"optIn": False}, {"optIn": True, "path": "other"},
+        for payload in [{}, {"optIn": True}, {"optIn": True, "readOnlyConfirmed": 1},
+                        {"optIn": 1, "readOnlyConfirmed": True}, {"optIn": False}, {"optIn": True, "path": "other"},
                         {"optIn": True, "side": "buy"}]:
             with self.assertRaises(ValueError):
                 reader.read(payload)
         run.assert_not_called()
         clean = kb._snapshot(json.dumps(sample()).encode())
         run.return_value = subprocess.CompletedProcess([], 0, json.dumps(clean).encode(), b'')
-        self.assertEqual(reader.read({"optIn": True}), clean)
+        self.assertEqual(reader.read({"optIn": True, "readOnlyConfirmed": True}), clean)
         command = run.call_args.args[0]
         self.assertEqual(command[1:3], ["-I", "-B"])
-        self.assertEqual(command[-1], "--snapshot")
+        self.assertEqual(command[-2:], ["--read-only-confirmed", "--snapshot"])
         self.assertEqual(set(run.call_args.kwargs["env"]), {"HOME", "PATH", "LANG"})
         for bad in [{**clean, "private": "sensitive"}, {**clean, "available": "sensitive"},
                     {**clean, "received": "sensitive"}]:
             run.return_value.stdout = json.dumps(bad).encode()
             with self.assertRaises(kalshi.Unavailable) as err:
-                kalshi.BalanceReader().read({"optIn": True})
+                kalshi.BalanceReader().read({"optIn": True, "readOnlyConfirmed": True})
             self.assertNotIn("sensitive", str(err.exception))
         for msg in (b"limit", b"unexpected sensitive output"):
             reader = kalshi.BalanceReader()
             run.return_value = subprocess.CompletedProcess([], 1, b'', msg)
             with self.assertRaises(kalshi.Unavailable) as err:
-                reader.read({"optIn": True})
+                reader.read({"optIn": True, "readOnlyConfirmed": True})
             self.assertNotIn("sensitive", str(err.exception))
             with self.assertRaisesRegex(kalshi.Unavailable, "wait"):
-                reader.read({"optIn": True})
+                reader.read({"optIn": True, "readOnlyConfirmed": True})
 
 
 @unittest.skipUnless(sys.platform == "linux" and os.geteuid() != 0, "Linux desktop only")

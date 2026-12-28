@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: 24
       - run: python -W error -m unittest discover -s tests
-      - run: node --test tests/quant.test.cjs tests/science.test.cjs
+      - run: node --test tests/quant.test.cjs tests/science.test.cjs tests/policy.cjs
       - run: node --check web/app.js
+      - run: node --check web/kalshi.js
       - run: python build_preview.py preview.html
