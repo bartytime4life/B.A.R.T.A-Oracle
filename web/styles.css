@@ -1123,8 +1123,8 @@ dialog::backdrop {
 @media (max-width:480px) {#ksAmounts .ksQuotes {grid-template-columns:1fr}}
 #ksAccount .split {flex-wrap:wrap;gap:12px}
 #ksStatus {background:var(--tint);color:var(--accent);padding:10px 12px;border-radius:8px}
-#ksAccount .ksPermission {flex-direction:row;gap:10px;align-items:center;color:var(--ink);cursor:pointer;font-size:14px}
-#ksReadOnly {width:19px;height:19px;min-height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
+.ksPermission {flex-direction:row;gap:10px;align-items:center;color:var(--ink);cursor:pointer;font-size:14px}
+:is(#ksReadOnly, .cnReadOnly) {width:19px;height:19px;min-height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
 #ksShutdown {font-size:13px;color:var(--muted)}
 
 /* Local research tools */
@@ -1165,3 +1165,7 @@ dialog::backdrop {
 #cpiLab details[open] summary { margin-bottom:14px; }
 #cpiRows .scroll { max-height:420px; }
 #cpiRows th { position:sticky; top:0; background:var(--layer); }
+
+/* Connections */
+#connections .split {flex-wrap:wrap;gap:12px}
+@media (max-width:480px) {#connections .row button {width:100%}}

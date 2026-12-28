@@ -1,5 +1,6 @@
 #!/bin/sh
-# The Linux launcher runs the offline preflight before serving the dashboard.
+# The Linux launcher checks the saved key offline first. Without a usable key, Oracle
+# still opens with the private balance off.
 set -eu
 cd "$(dirname "$0")"
 if [ -n "${VIRTUAL_ENV:-}" ]; then

@@ -187,6 +187,8 @@ function setupBalanceView(when) {
     <p>Check connection hides amounts. Each click sends one request. Amounts clear after 60 seconds or when you leave this view.
        No orders or transfers. Paper funds stay separate.</p>
   </section>`);
+  const off = document.body.dataset.kalshiKey === "off";
+  if (off) $("#ksStatus").innerHTML = `Private balance is off. ${button("go:connections", "Open Connections")}`;
   const read = $("#ksReadBalance"), hide = $("#ksHideBalance"), box = $("#ksAmounts");
   const permission = $("#ksReadOnly"), status = $("#ksStatus"), stop = $("#ksShutdown");
   const verify = $("#ksVerify"), retry = $("#ksRetry");
@@ -200,6 +202,7 @@ function setupBalanceView(when) {
     if (!retry.hidden) setTimeout(countdown, 1000);
   }
   permission.checked = false;
+  permission.disabled = off;
   function update() {
     verify.disabled = read.disabled = pending || Date.now() < next || !permission.checked || stop.disabled;
   }
@@ -275,7 +278,8 @@ function setupBalanceView(when) {
       stoppedView();
     } catch {
       status.textContent = "Could not confirm shutdown. Reopen Oracle from the launcher to check.";
-      stop.disabled = permission.disabled = false;
+      stop.disabled = false;
+      permission.disabled = off;
     }
   };
 }

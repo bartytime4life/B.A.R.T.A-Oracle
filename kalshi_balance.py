@@ -16,104 +16,22 @@ import time
 
 HOST = "external-api-read.kalshi.com"
 PATH = "/trade-api/v2/portfolio/balance"
-FOLDER = ".barta-oracle-kalshi"
 MAX_BODY = 65536
 VERIFIED = "CONNECTED — Kalshi accepted the balance read. Amounts hidden."
 
-# These are the only diagnostics allowed across the helper boundary.
-ERRORS = {
-    "platform": "Run as your normal Linux desktop user.",
-    "folder": "Check ~/.barta-oracle-kalshi and make it private (chmod 700).",
-    "files": "Use two private regular files in ~/.barta-oracle-kalshi with mode 600.",
-    "id": "Check kalshi.key-id.txt. It must contain just the Kalshi API Key ID.",
-    "key": "Check kalshi.key. Include the complete unencrypted Ed25519 or RSA-2048 PEM.",
-    "dependency": "Install python3-cryptography on Ubuntu or use a Python environment with cryptography.",
-    "auth": "Kalshi denied access. Check the production key pair, balance permission and system clock.",
-    "limit": "Kalshi rate limit reached. Wait at least one minute before trying again.",
-    "network": "Could not reach the Kalshi read service over HTTPS. Try later.",
-    "response": "Kalshi returned an unexpected balance response. No values displayed.",
-    "failed": "The private balance check could not finish. No values displayed.",
-}
+# Isolated mode leaves this folder off the path. Add it last so it cannot shadow a system module.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.append(str(Path(__file__).resolve().parent))
+
+from key_store import ERRORS, FOLDER, Failure, folder_credentials as _credentials  # noqa: E402,F401
+import key_store  # noqa: E402
 
 
-class Failure(Exception):
-    """Carries a fixed error code, never a file path, response or key."""
-
-
-def _file(directory, name, limit):
-    # Check the opened descriptor, including ownership and link count, before reading.
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-    try:
-        info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or
-                info.st_nlink != 1 or stat.S_IMODE(info.st_mode) not in (0o400, 0o600)):
-            raise Failure("files")
-        if info.st_size > limit:
-            raise Failure("files")
-        data = os.read(fd, limit + 1)
-        if len(data) != info.st_size:
-            raise Failure("files")
-        return data.strip()
-    finally:
-        os.close(fd)
-
-
-def _credentials():
-    if sys.platform != "linux" or os.geteuid() == 0:
-        raise Failure("platform")
-    try:
-        directory = os.open(Path.home() / FOLDER, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except OSError:
-        raise Failure("folder") from None
-    try:
-        info = os.fstat(directory)
-        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
-            raise Failure("folder")
-        try:
-            try:
-                key_id = _file(directory, "kalshi.key-id.txt", 128)
-            except FileNotFoundError:
-                key_id = _file(directory, "key-id.txt", 128)  # Earlier setup instructions
-        except FileNotFoundError:
-            raise Failure("id") from None
-        if not re.fullmatch(rb"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", key_id):
-            raise Failure("id")
-        try:
-            pem = _file(directory, "kalshi.key", 16384)
-        except FileNotFoundError:
-            raise Failure("key") from None
-    except OSError:
-        raise Failure("files") from None
-    finally:
-        os.close(directory)
-    # Accept a complete Ed25519 PKCS#8 body copied without its PEM labels.
-    # Do not guess a key from a seed, repair truncated data or rewrite the file.
-    body_only = re.fullmatch(rb"[A-Za-z0-9+/]{64}", pem)
-    if not body_only and not re.fullmatch(
-            rb"-----BEGIN (RSA )?PRIVATE KEY-----\r?\n[A-Za-z0-9+/=\r\n]+"
-            rb"-----END (RSA )?PRIVATE KEY-----", pem):
-        raise Failure("key")
-    try:
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
-    except ImportError:
-        raise Failure("dependency") from None
-    try:
-        if body_only:
-            der = base64.b64decode(pem, validate=True)
-            key = serialization.load_der_private_key(der, password=None)
-            if not isinstance(key, ed25519.Ed25519PrivateKey) or key.private_bytes(
-                    serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                    serialization.NoEncryption()) != der:
-                raise Failure("key")
-        else:
-            key = serialization.load_pem_private_key(pem, password=None)
-        if (not isinstance(key, ed25519.Ed25519PrivateKey) and
-                not (isinstance(key, rsa.RSAPrivateKey) and key.key_size == 2048)):
-            raise Failure("key")
-    except Exception:
-        raise Failure("key") from None
-    return key_id.decode("ascii"), key
+def _active():
+    """Load the one key Oracle has been told to use."""
+    if sys.platform == "linux" and os.geteuid() != 0 and key_store.locate() == "store":
+        return key_store.store_credentials()
+    return _credentials()
 
 
 def _headers(key_id, key):
@@ -210,7 +128,7 @@ def main():
         if sys.platform == "linux":
             import resource
             resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        credentials = _credentials()
+        credentials = _active()
         if args.verify or args.snapshot:
             result = _read_balance(*credentials)
             print(json.dumps(result) if args.snapshot else VERIFIED)

@@ -36,6 +36,8 @@ The [read-only viewer](KALSHI.md) from [#44](https://github.com/bartytime4life/B
 
 The [Linux launcher](KALSHI.md#private-balance-on-linux) builds on the [key reader update](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/46). It adds an explicit read-only permission confirmation, a status-only connection check, a single private server per user and session-protected shutdown. Test fixtures use temporary credentials and simulated responses. Production access requires operator confirmation.
 
+The [Connections page](KALSHI.md#where-the-key-is-kept), added 28 December 2026, sets up, moves and removes the Kalshi key on Linux without hand-edited files. A native window takes the key, and the desktop password store keeps it. Next: Windows and macOS password stores, and other services when Oracle needs them. Trading access stays out of scope.
+
 Release 0.1.0 · 26 December 2026 · **Offline evaluation only**
 
 ## Distress radar · December 26

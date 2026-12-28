@@ -124,6 +124,65 @@ def check_private_view(browser):
             server.shutdown()
 
 
+def check_connections(browser):
+    # Substitute the helpers. No window, password store or operator file is opened.
+    def reply(state="none", window=False, notice="", **changes):
+        service = dict(service="kalshi", name="Kalshi", state=state, message="", where=None, copies=[], movable=False)
+        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}])
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, \
+            patch("oracle.BalanceReader") as reader, OracleServer(Path(tmp), kalshi_balance=True) as server:
+        server.balance_ready = False
+        send = fake.return_value.dispatch
+        send.return_value = reply()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1300, "height": 850})
+        p.set_default_timeout(5000)
+        accept = lambda d: d.accept()
+        try:
+            p.goto(server.launch_url)
+            card = p.locator("#cn-kalshi")
+            expect(card).to_contain_text("Not set up")
+            expect(p.locator("#connections input")).to_have_count(0)
+            p.click('nav [data-action="go:kalshi"]')
+            expect(p.locator("#ksStatus")).to_contain_text("Private balance is off")
+            expect(p.locator("#ksReadOnly")).to_be_disabled()
+            p.click('#ksStatus [data-action="go:connections"]')
+            expect(card).to_contain_text("Not set up")
+            send.side_effect = [reply(window=True), reply("saved", notice="Key saved.", where="folder", movable=True)]
+            p.click('[data-key="add"]')
+            expect(p.locator("#cnNotice")).to_contain_text("window is open")
+            expect(card).to_contain_text("Private folder")
+            expect(p.locator("#cnNotice")).to_have_text("Key saved.")
+            expect(p.locator('[data-key="check"]')).to_be_disabled()
+            reader.return_value.read.assert_not_called()
+            reader.return_value.read.return_value = {"verified": True}
+            p.check(".cnReadOnly")
+            p.click('[data-key="check"]')
+            expect(p.locator(".cnResult")).to_have_text("Kalshi accepted the key.")
+            reader.return_value.read.assert_called_once_with(
+                {"optIn": True, "readOnlyConfirmed": True}, verify_only=True)
+            calls = send.call_count
+            p.once("dialog", lambda d: d.dismiss())
+            p.click('[data-key="remove"]')
+            assert send.call_count == calls
+            send.side_effect = [reply("attention", copies=["store", "folder"]), reply("saved", where="store"), reply()]
+            p.once("dialog", accept)
+            p.click('[data-key="move"]')
+            expect(card).to_contain_text("using neither")
+            p.click('[data-use="store"]')
+            expect(card).to_contain_text("Desktop password store")
+            for width in (390, 1360):
+                p.set_viewport_size({"width": width, "height": 850})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
+            p.once("dialog", accept)
+            p.click('[data-key="remove"]')
+            expect(p.locator("#cnNotice")).to_contain_text("did not cancel it at Kalshi")
+            print("PASS connections, synthetic helpers")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_kalshi(p, go, online, check_size):
     def markets():
         return listing(market(title="<b>Synthetic</b>", rules_primary="Example settlement only", close_time="2099-01-01T12:00:00Z"),
@@ -305,6 +364,9 @@ def exercise(p, url, online, screenshots=None):
         p.select_option("#cpiSource",key)
         expect(p.locator("#cpiExample")).to_contain_text(content)
     check_size()
+    go("connections")
+    expect(p.locator("main")).to_contain_text("only in the Linux desktop app")
+    expect(p.locator("main button")).to_have_count(0)
     go("health")
     expect(p.locator("#localHealth")).to_contain_text("Verified" if online else "Offline preview")
     go("forward")
@@ -870,6 +932,7 @@ if __name__=='__main__':
         try:
             b=pw.chromium.launch(executable_path=os.getenv('ORACLE_TEST_BROWSER') or None)
             check_private_view(b)
+            check_connections(b)
             check_cpi_lock(b)
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')

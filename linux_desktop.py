@@ -11,17 +11,20 @@ import subprocess
 import sys
 import webbrowser
 
-from kalshi_balance import ERRORS
+from connections import helper_env
+from key_store import ERRORS
 
 ROOT = Path(__file__).resolve().parent
 
 
 def preflight() -> str:
-    """Only the isolated helper has to open the two local files."""
-    check = subprocess.run(
-        [sys.executable, "-I", "-B", str(ROOT / "kalshi_balance.py")],
-        stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
-        env={"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8"})
+    """Only the isolated helper has to open the saved key. An empty result means it is usable."""
+    try:
+        check = subprocess.run(
+            [sys.executable, "-I", "-B", str(ROOT / "kalshi_balance.py")],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=30, env=helper_env())
+    except (OSError, subprocess.SubprocessError):
+        return ERRORS["failed"]
     if check.returncode:
         error = check.stderr.decode("utf-8", "replace").strip()
         return error if error in ERRORS.values() else ERRORS["failed"]
@@ -170,9 +173,9 @@ def run(args, server_type) -> int:
             if not activation.claim(args.home):
                 return 0
             error = preflight()
-            if error:
-                return alert(error)
             with server_type(args.home, args.port, kalshi_balance=True) as server:
+                # A missing or unusable key turns off the private balance, not Oracle.
+                server.balance_ready = not error
                 # Finish outstanding requests before releasing the ledger.
                 server.daemon_threads = False
                 server.service_actions = lambda: activation.poll(server.launch_url)
