@@ -232,6 +232,12 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
+            elif action == "fleetUpdate" and payload == {"optIn": True}:
+                from fleet_watch import Unavailable, update
+                try:
+                    result = update(self.server.fleet_home)
+                except Unavailable as exc:
+                    return self._error(503, str(exc))
             elif action == "field55":
                 from field55 import api
                 try:

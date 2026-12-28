@@ -79,7 +79,7 @@ function fleetPanel(ticker,series,link) {
     ${current?`<p>Observed ${esc(last.observed)}${last.published?" · release "+esc(last.published.slice(0,10)):""} · ${num(current.units,0)} power units · ${num(current.drivers,0)} drivers · MCS-150 ${esc(current.form)}${old?" · Stale form":""}</p>`:
     "<p>No local observations available. The standalone preview cannot read the private fleet journal.</p>"}
     ${events.length?table(["Observed","MCS-150","Power units","Change","Drivers Δ","Review"],events.map(e=>[esc(e.day),esc(e.form),num(e.units,0),sign(e.delta)+num(e.delta,0),num(e.driverDelta,0),esc(e.direction)])):"<p>No recorded changes in this window.</p>"}
-    ${source(link("https://data.transportation.gov/d/az4n-8mr2","FMCSA")+" · up to 40 recent changes across both carriers in 366 observations. Same-form revisions require review.")}
+    ${source(link("https://data.transportation.gov/d/az4n-8mr2","FMCSA")+" · up to 40 recent changes for this carrier in 366 observations. Same-form revisions require review.")}
     <details open><summary>Annual owned tractors · ${ticker} · through ${series.at(-1).year}</summary>
     ${table(["FY","Filed UTC","Tractors","Change","Growth","Direction"],annual)}
     ${source("SEC annual reports · "+globalThis.EquitAI.physical.companies[ticker].scope+" · excludes FMCSA counts")}</details>
