@@ -4,7 +4,7 @@
 
 ## Operator guide
 
-Open **Markets & data → Forecast center**. Today shows intake status. Calendar marks upcoming scheduled releases and recorded weather targets. Forecast shows the five locked distributions, their inputs and subsequent issues. Journal keeps separate morning and afternoon entries. Models and Calibration let you switch between historical CPI and the selected prospective weather panel. Errors replays disagreements. Evidence shows provenance. Market handles temporary hypothetical costs. Health shows source failures, receipt tip, disk usage and timer status.
+Open **Your records → Forecast center**. Today shows intake status. Calendar marks upcoming scheduled releases and recorded weather targets. Forecast shows the five locked distributions, their inputs and subsequent issues. Journal keeps separate morning and afternoon entries. Models and Calibration let you switch between historical CPI and the selected prospective weather panel. Errors replays disagreements. Evidence shows provenance. Market handles temporary hypothetical costs. Health shows source failures, receipt tip, disk usage and timer status.
 
 Run the following from the checkout on Linux. The app and CLI use the same [home selection](STORAGE.md). A custom desktop home must be repeated with `--home`. Use a private owner-only directory outside Git. Keep an approved storage mount available before writing to it. There is no archive downloader.
 

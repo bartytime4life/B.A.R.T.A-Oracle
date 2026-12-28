@@ -263,9 +263,9 @@ function download(data, name) {
 }
 // The menu lists pages by purpose. A test checks that every page appears once.
 const groups = {
-  "Markets & data": ["overview", "stocks", "regimes", "forward55", "eventDesk", "kalshi", "discovery"],
+  "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "kalshi", "discovery"],
   "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
-  "Your records": ["journal", "data", "health", "connections"],
+  "Your records": ["forward55", "journal", "data", "health", "connections"],
   "Company studies": [
     "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
     "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
@@ -289,7 +289,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "forward55", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1988,6 +1988,8 @@ const studies = {
   allocation: ["allocation"],
 };
 function openStudy(key) {
+  // The station journal is local even though the historical study ships in the public build.
+  if (key === "forward55") $('#top [data-action="export"]')?.remove();
   const missing = studies[key].filter((name) => !Object.hasOwn(globalThis.EquitAI, name));
   if (!missing.length && typeof globalThis[key] === "function") return globalThis[key]();
   main.innerHTML =
@@ -2103,6 +2105,7 @@ async function action(code) {
     preview = null;
     return;
   }
+  if (page === "forward55" && ["export", "json", "print", "saveEvents"].includes(a)) return;
   if (a === "export")
     return dialog(
       "Export this view",

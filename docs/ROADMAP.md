@@ -1,11 +1,5 @@
 # Oracle architecture and living roadmap
 
-## Phase 55 · Prospective collection
-
-The [forecast center](FORWARD55.md) registers receipt-time weather forecasts under a [frozen daily protocol](FORWARD55-PROTOCOL.md). Separate leads, dependent thresholds, disputed reports and late or missed collection windows remain visible. The 72 earlier CPI diagnostics and 24 earlier policy meetings extend historical coverage only. Core CPI has no consistent incremental advantage. **ABSTAIN**.
-
-Next verify sustained afternoon intake and overnight coverage on an explicitly approved schedule. Audit unresolved targets and receipt completeness before interpreting any interim scores. Keep experimental slices separate. No model promotion or execution.
-
 ## Phase 54 · Integrated event research
 
 [Event intelligence](EVENT54.md) brings together the original CPI panel, scheduled Federal Reserve decisions and 724 usable Central Park forecast pairs. Historical logistic comparisons warrant an independent test. Reject the CPI blend. Withhold fitting on the sparse FOMC sample. The [journal](PREDICTION-LAB.md) preserves versions, rejected entries, misses and comparisons. No promotion. **ABSTAIN**.
@@ -13,6 +7,12 @@ Next verify sustained afternoon intake and overnight coverage on an explicitly a
 1. Freeze prospective Central Park collection and compare the raw forecast with a calibrated forecast-error baseline over new seasons. Record both issuance and local receipt times. Preserve corrections and exclusions.
 2. Extend public decision coverage outside reserved periods. Require credible indicator availability and sufficient policy changes before fitting.
 3. Recover missing original CPI releases where possible and evaluate new hypotheses only on newly designated cohorts. Keep the CPI53 rule and existing holdouts frozen.
+
+## Phase 55 · Prospective collection
+
+The [forecast center](FORWARD55.md) registers receipt-time weather forecasts under a [frozen daily protocol](FORWARD55-PROTOCOL.md). Separate leads, dependent thresholds, disputed reports and late or missed collection windows remain visible. The 72 earlier CPI diagnostics and 24 earlier policy meetings extend historical coverage only. Core CPI has no consistent incremental advantage. **ABSTAIN**.
+
+Next verify sustained afternoon intake and overnight coverage on an explicitly approved schedule. Audit unresolved targets and receipt completeness before interpreting any interim scores. Keep experimental slices separate. No model promotion or execution.
 
 ## CPI research · Phase 53
 

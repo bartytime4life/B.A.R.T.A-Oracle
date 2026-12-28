@@ -1166,6 +1166,49 @@ dialog::backdrop {
 #cpiRows .scroll { max-height:420px; }
 #cpiRows th { position:sticky; top:0; background:var(--layer); }
 
+/* Prospective research */
+#fc55, #fc55 .stack {grid-template-columns:minmax(0,1fr); min-width:0}
+#fc55 :is(.card,.row,.split,.scroll,select,label,details,svg,code) {min-width:0;max-width:100%}
+#fc55 :is(.row,.split) {flex-wrap:wrap;gap:10px}
+#fc55 :is(button,small,code,.value,p,summary) {white-space:normal;overflow-wrap:anywhere}
+#fc55 summary {cursor:pointer;color:var(--accent);font-weight:bold}
+#fc55 details[open] summary {margin-bottom:14px}
+#fc55 .scroll {max-height:410px}
+#fc55 th {position:sticky;top:0;background:var(--layer);z-index:1}
+#fc55 h3 {line-height:1.45}
+#fc55 svg[role=img] {width:100%;display:block}
+.fcNav,.fcHeat,.fcColumns,.fcCalendar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fcNav {grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fcNav button {padding:10px 6px}
+#fc55 [aria-pressed=true],.fcChosen {border-color:var(--accent);color:var(--accent);background:var(--tint)}
+#fc55 .fcHero {background:linear-gradient(128deg,var(--tint),var(--panel) 68%)}
+.fcInset,.fcHeat>div {background:var(--layer);border:1px solid var(--line);padding:16px;border-radius:12px;min-width:0}
+.fcInset.fcChosen {border-color:var(--accent)}
+.fcBig {color:var(--accent);font-size:clamp(24px,3.3vw,44px);line-height:1.1;letter-spacing:-.045em;font-weight:700}
+.fcCountdown {font-variant-numeric:tabular-nums;color:var(--blue)}
+#fcMessage {color:var(--amber)}
+#fcMessage:empty {display:none}
+.fcBars {display:grid;gap:10px}
+.fcBars>div {display:grid;gap:10px;align-items:center;grid-template-columns:minmax(78px,28%) 1fr 54px;font-variant-numeric:tabular-nums;font-size:13px}
+.fcBars>div>div {background:var(--grid);border-radius:4px}
+.fcBars i {display:block;height:13px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--accent))}
+.fcBars b {text-align:right}
+.fcHeat {grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px}
+.fcHeat>div {display:grid;gap:6px;background:linear-gradient(rgba(202,136,45,var(--loss)),rgba(202,136,45,var(--loss))), var(--layer)}
+.fcCalendar {grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:6px}
+#fc55 .fcCalendar button {padding:8px 0;min-height:42px}
+.fcMarked {color:var(--accent);border-color:var(--accent)}
+@media(max-width:800px){
+ .fcColumns {grid-template-columns:minmax(0,1fr)}
+ .fcNav {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .fcCalendar {gap:3px}
+}
+@media(max-width:500px){
+ .fcNav {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fcInset {padding:12px}
+}
+@media(max-width:500px) { #fc55 .labInputs { grid-template-columns:minmax(0,1fr) } }
+
 /* Connections */
 #connections .split {flex-wrap:wrap;gap:12px}
 @media (max-width:480px) {#connections .row button {width:100%}}
@@ -1209,46 +1252,3 @@ dialog::backdrop {
   #eventFamilies button span { display:flex; flex:1; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
   #eventFamilies .sym { width:17px; height:17px; }
 }
-
-/* Prospective research */
-#fc55, #fc55 .stack {grid-template-columns:minmax(0,1fr); min-width:0}
-#fc55 :is(.card,.row,.split,.scroll,select,label,details,svg,code) {min-width:0;max-width:100%}
-#fc55 :is(.row,.split) {flex-wrap:wrap;gap:10px}
-#fc55 :is(button,small,code,.value,p,summary) {white-space:normal;overflow-wrap:anywhere}
-#fc55 summary {cursor:pointer;color:var(--accent);font-weight:bold}
-#fc55 details[open] summary {margin-bottom:14px}
-#fc55 .scroll {max-height:410px}
-#fc55 th {position:sticky;top:0;background:var(--layer);z-index:1}
-#fc55 h3 {line-height:1.45}
-#fc55 svg[role=img] {width:100%;display:block}
-.fcNav,.fcHeat,.fcColumns,.fcCalendar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.fcNav {grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.fcNav button {padding:10px 6px}
-#fc55 [aria-pressed=true],.fcChosen {border-color:var(--accent);color:var(--accent);background:var(--tint)}
-#fc55 .fcHero {background:linear-gradient(128deg,var(--tint),var(--panel) 68%)}
-.fcInset,.fcHeat>div {background:var(--layer);border:1px solid var(--line);padding:16px;border-radius:12px;min-width:0}
-.fcInset.fcChosen {border-color:var(--accent)}
-.fcBig {color:var(--accent);font-size:clamp(24px,3.3vw,44px);line-height:1.1;letter-spacing:-.045em;font-weight:700}
-.fcCountdown {font-variant-numeric:tabular-nums;color:var(--blue)}
-#fcMessage {color:var(--amber)}
-#fcMessage:empty {display:none}
-.fcBars {display:grid;gap:10px}
-.fcBars>div {display:grid;gap:10px;align-items:center;grid-template-columns:minmax(78px,28%) 1fr 54px;font-variant-numeric:tabular-nums;font-size:13px}
-.fcBars>div>div {background:var(--grid);border-radius:4px}
-.fcBars i {display:block;height:13px;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--accent))}
-.fcBars b {text-align:right}
-.fcHeat {grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px}
-.fcHeat>div {display:grid;gap:6px;background:linear-gradient(rgba(202,136,45,var(--loss)),rgba(202,136,45,var(--loss))), var(--layer)}
-.fcCalendar {grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:6px}
-#fc55 .fcCalendar button {padding:8px 0;min-height:42px}
-.fcMarked {color:var(--accent);border-color:var(--accent)}
-@media(max-width:800px){
- .fcColumns {grid-template-columns:minmax(0,1fr)}
- .fcNav {grid-template-columns:repeat(3,minmax(0,1fr))}
- .fcCalendar {gap:3px}
-}
-@media(max-width:500px){
- .fcNav {grid-template-columns:repeat(2,minmax(0,1fr))}
- .fcInset {padding:12px}
-}
-@media(max-width:500px) { #fc55 .labInputs { grid-template-columns:minmax(0,1fr) } }
