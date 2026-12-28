@@ -1,0 +1,7 @@
+[
+ ["CPI-U", "2026-11", "2026-12-10T13:30:00Z", "26-1764", "https://www.bls.gov/news.release/archives/cpi_12102026.htm", "SA monthly %", {"Headline":-0.1,"Core":0.2,"Energy":-4.6,"Gasoline":-8.6,"Food":0.5,"Shelter":0.4}],
+ ["Final demand", "2026-11", "2026-12-15T13:30:00Z", "26-1858", "https://www.bls.gov/news.release/archives/ppi_12152026.htm", "SA monthly %", {"PPI":-0.1}],
+ ["Trade prices", "2026-11", "2026-12-17T13:30:00Z", "26-1861", "https://www.bls.gov/news.release/archives/ximpim_12172026.htm", "monthly %", {"Imports":0.8,"Exports":-0.7}],
+ ["Employment", "2026-11", "2026-12-04T13:30:00Z", "26-1747", "https://www.bls.gov/news.release/archives/empsit_12042026.htm", "SA", {"Payroll change (thousands)":-6,"Unemployment (%)":4.0}],
+ ["Fed projections", "2027", "2026-12-09T19:00:00Z", "SEP Dec 2026", "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm", "median %", {"PCE inflation Q4/Q4":2.4,"Year-end policy midpoint":4.6}]
+]
