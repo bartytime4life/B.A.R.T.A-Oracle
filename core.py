@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import forward_lab
 import io
 import json
 import os
@@ -133,6 +134,8 @@ class _Book:
     turnover: dict = field(default_factory=dict)
     pending: dict | None = None
     datasets: dict = field(default_factory=dict)
+    forecasts: dict = field(default_factory=dict)
+    last_forward: str = ""
     seq: int = 0
     head: str = ZERO
 
@@ -214,6 +217,10 @@ class _Book:
                 self.pending = None
         else:
             _check(kind in NOTES)
+            if kind == "prediction" and d.get("protocol") == forward_lab.MARKER:
+                _check(stamp >= self.last_forward, "Forecast clock moved backwards. Check the system clock.")
+                forward_lab.apply(self.forecasts, d, stamp)
+                self.last_forward = stamp
 
     def status(self) -> dict:
         return dict(cash=self.cash / 100, shares=self.shares, price=self.price / 100,
@@ -392,7 +399,7 @@ class Core:
                     self._verified(deep=True)
                     name = f"Oracle-{int(time.time())}-{secrets.token_hex(5)}.sqlite3"
                     return _copy(self.db, self.path.parent / "backups" / name)
-                read_only = action in ("verify", "events", "dataset", "status", "trials")
+                read_only = action in ("verify", "events", "dataset", "status", "trials", "forwardReport")
                 self.db.execute("BEGIN" if read_only else "BEGIN IMMEDIATE")
                 try:
                     book = self._verified(deep=action == "verify")
@@ -457,10 +464,18 @@ class Core:
             return {"events": [dict(seq=i, time=t, kind=k, data=json.loads(b), prev=v, hash=h)
                                for i, t, k, b, v, h in self.db.execute(
                                "SELECT seq,time,kind,body,prev,hash FROM events ORDER BY seq DESC LIMIT 200")]}
+        if action == "forwardReport":
+            _keys(p)
+            return forward_lab.report(book.forecasts, now)
+        if action == "forwardEntry":
+            _keys(p, "step", "input")
+            entry = {"protocol": forward_lab.MARKER, **p}
+            return {"hash": _append(self.db, book, "prediction", entry, stamp)}
         if action == "record":
             _keys(p, "kind", "data")
             _check(p["kind"] in NOTES and type(p["data"]) is dict and p["data"],
                    "Supply a note, experiment, decision or prediction with data.")
+            _check(p["data"].get("protocol") != forward_lab.MARKER, "Use the forward lab.")
             _check(len(_encode(p["data"]).encode()) <= 65536, "Journal data exceeds 64 KiB.")
             return {"hash": _append(self.db, book, p["kind"], p["data"], stamp)}
         if action == "import":

@@ -56,6 +56,8 @@ const ico = (k) =>
   `<svg viewBox="0 0 24 24" class="sym" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
 paths.stocks = paths.wealth;
 paths.forecast = paths.pulse;
+paths.forward = paths.calendar;
+paths.health = paths.shield;
 const pages = {
   overview: "Overview",
   stocks: "Equity history",
@@ -63,6 +65,8 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   kalshi: "Kalshi markets",
+  forward: "Forecast journal",
+  health: "System health",
   wealth: "Wealth simulator",
   physical: "Physical economy",
   radar: "Distress radar",
@@ -219,7 +223,12 @@ async function api(action, payload = {}) {
     body: JSON.stringify({ action, payload }),
   });
   const body = await res.json();
-  if (!res.ok) throw Error(body.error || "Local request failed.");
+  if (!res.ok) {
+    const failure = Error(body.error || "Local request failed.");
+    if (Number.isInteger(body.retryAfter) && body.retryAfter > 0 && body.retryAfter <= 60)
+      failure.retryAfter = body.retryAfter;
+    throw failure;
+  }
   return body;
 }
 async function log(kind, data) {
@@ -247,8 +256,8 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const groups = {
   "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
-  "Practice": ["lab", "replay", "wealth", "forecast", "desk"],
-  "Your records": ["journal", "data"],
+  "Practice": ["lab", "replay", "wealth", "forecast", "forward", "desk"],
+  "Your records": ["journal", "data", "health"],
   "Company studies": [
     "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
     "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
@@ -272,7 +281,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${page === "kalshi" ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -2011,6 +2020,8 @@ async function navigate(key, top = true) {
     regimes,
     replay: machine,
     kalshi: kalshiMarkets,
+    forward: forwardLab,
+    health: systemHealth,
     wealth: planner,
     graph: map,
     forecast: forecasts,

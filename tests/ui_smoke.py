@@ -71,11 +71,17 @@ def check_private_view(browser):
             expect(p.locator("#ksReadBalance")).to_be_disabled()
             p.check("#ksReadOnly")
             from kalshi import Unavailable
+            reader.return_value.cooldown.return_value = 5
             read.side_effect = Unavailable("Synthetic access denied")
             p.click("#ksReadBalance")
             expect(box).to_contain_text("Synthetic access denied")
             expect(box).not_to_contain_text("123.45")
             expect(p.locator("#ksReadBalance")).to_have_text("Retry balance")
+            expect(p.locator("#ksReadBalance")).to_be_disabled()
+            expect(p.locator("#ksRetry")).to_contain_text("Retry manually")
+            p.clock.fast_forward(6000)
+            expect(p.locator("#ksReadBalance")).to_be_enabled()
+            assert read.call_count == 4
             read.side_effect = None
             p.click("#ksReadBalance")
             expect(box).to_contain_text("123.45")
@@ -97,7 +103,7 @@ def check_private_view(browser):
 
 def check_kalshi(p, go, online, check_size):
     def markets():
-        return listing(market(title="<b>Synthetic</b>", close_time="2099-01-01T12:00:00Z"),
+        return listing(market(title="<b>Synthetic</b>", rules_primary="Example settlement only", close_time="2099-01-01T12:00:00Z"),
                        market("DEMO-A-T2", yes_sub_title="Second", close_time="2099-01-01T12:00:00Z"))
 
     with patch("kalshi._get") as get:
@@ -113,7 +119,7 @@ def check_kalshi(p, go, online, check_size):
         get.assert_not_called()
         get.return_value = markets()
         p.click("#ksForm button")
-        expect(p.locator("#ksDetail h2")).to_have_text("<b>Synthetic</b>")
+        expect(p.locator("#ksDetail h2").first).to_have_text("<b>Synthetic</b>")
         expect(p.locator("#ksDetail h2 b")).to_have_count(0)
         expect(p.locator("#ksList")).to_contain_text("2.4¢")
         get.assert_called_once()
@@ -124,6 +130,24 @@ def check_kalshi(p, go, online, check_size):
         for width in (390, 820, 1360):
             p.set_viewport_size({"width": width, "height": 900})
             check_size()
+        expect(p.locator("#ksEstimate")).to_contain_text("two-sided book")
+        get.return_value = book([["0.2110", "42.25"]], [["0.7650", "4.50"]])
+        p.click("#ksBook")
+        p.fill('#ksLab input[name="yes"]', "60")
+        p.fill('#ksLab input[name="multiplier"]', "1")
+        expect(p.locator("#ksEstimate")).to_contain_text("Confirm")
+        p.check('#ksLab input[name="fees"]')
+        expect(p.locator("#ksEstimate")).to_contain_text("Break-even")
+        expect(p.locator("#ksEstimate")).to_contain_text("$0.2476")
+        p.locator("#ksLab details").first.locator("summary").click()
+        expect(p.locator("#ksPair")).to_contain_text("Second")
+        for width in (390, 820, 1360):
+            p.set_viewport_size({"width": width, "height": 900})
+            check_size()
+        p.fill('#ksLab input[name="count"]', "5")
+        expect(p.locator("#ksEstimate")).to_contain_text("Insufficient visible depth")
+        p.select_option('#ksLab select[name="side"]', "no")
+        expect(p.locator("#ksEstimate")).to_contain_text("Break-even")
         # Let an old contract's book arrive after the selection has changed.
         delayed = []
         p.route("**/api", lambda route: delayed.append(route), times=1)
@@ -145,7 +169,7 @@ def check_kalshi(p, go, online, check_size):
         p.click("#ksForm button")
         expect(p.locator("#ksResult")).to_contain_text("No open contracts")
         expect(p.locator("#ksDetail")).to_have_count(0)
-        assert get.call_count == 4
+        assert get.call_count == 5
 
 def exercise(p, url, online, screenshots=None):
     errors=[]
@@ -193,6 +217,42 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
     check_kalshi(p, go, online, check_size)
+    go("health")
+    expect(p.locator("#localHealth")).to_contain_text("Verified" if online else "Offline preview")
+    go("forward")
+    expect(p.locator("#forwardLab")).to_contain_text("Forecast performance" if online else "Offline preview")
+    if online:
+        from datetime import datetime, timezone
+        from time import time
+        mark = int(time()) + 3600
+        p.fill('#forecastLock input[name="case"]', 'STUDY-01')
+        p.fill('#forecastLock input[name="prob"]', '70')
+        p.select_option('#forecastLock select[name="cohort"]', 'holdout')
+        p.fill('#forecastLock input[name="rule"]', 'Synthetic threshold <b>test</b>')
+        p.fill('#forecastLock input[name="cutoff"]', datetime.fromtimestamp(mark,timezone.utc).strftime("%Y-%m-%dT%H:%M"))
+        p.click('#forecastLock button')
+        expect(p.locator("#forwardStatus")).to_contain_text("Saved STUDY-01")
+        p.click('.forwardCase summary')
+        expect(p.locator(".forwardCase strong")).to_have_text("Synthetic threshold <b>test</b>")
+        for field,value in dict(ask="52", bid="48", fee="1.75", slip="0.25").items():
+            p.fill('.forwardCase input[name="'+field+'"]',value)
+        p.click('.forwardCase button')
+        expect(p.locator('.forwardCase')).to_contain_text("Yes cost")
+        with patch("core.time") as clock:
+            clock.time.return_value = mark + 60
+            p.click('#forwardRefresh')
+            expect(p.locator('.forwardCase')).to_contain_text("Awaiting evidence")
+            p.click('.forwardCase summary')
+            p.select_option('.forwardCase select', 'yes')
+            p.fill('.forwardCase input', 'Synthetic release')
+            p.click('.forwardCase button')
+            expect(p.locator('#forwardResult')).to_contain_text("0.0900")
+            expect(p.locator('#forwardResult')).to_contain_text("$0.4600")
+        for width in (390,820,1360):
+            p.set_viewport_size({"width":width,"height":900})
+            check_size()
+        p.click('#forwardCohorts [value=practice]')
+        expect(p.locator('#forwardResult')).to_contain_text("No resolved cases")
     go('stocks')
     expect(p.locator('main')).to_contain_text('$516.98')
     p.locator('#stockForm select').select_option('2')
@@ -700,7 +760,7 @@ def exercise(p, url, online, screenshots=None):
         expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
+        for mode in ['overview','health','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()
