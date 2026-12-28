@@ -53,6 +53,17 @@ Run `/usr/bin/python3 -I -B kalshi_balance.py` in the checkout to validate the f
 
 The command prints only a status. If access is denied, check that the files belong to the same production key, confirm its balance permission and check the clock. For rate limiting, wait at least one minute. For a stopped server, reopen the shortcut. Never send these files for troubleshooting.
 
+### Check or stop the Linux desktop from a terminal
+
+Closing a browser tab leaves the desktop server running. From the same checkout use either command as the same Linux user. If you started Oracle with a custom `--home`, use that same directory here.
+
+```sh
+sh Start-Kalshi.sh --status
+sh Start-Kalshi.sh --stop
+```
+
+These commands do not open a dashboard, start a server, read API keys or contact Kalshi. The stop request closes the desktop server for all its tabs. The server acknowledges after its listeners and ledger are closed. Stopping twice is safe. A different ledger, a timeout or an older server returns an unconfirmed result. For an older session, reopen the shortcut and choose **Shut down Oracle**. Start the updated desktop once before using the new controls. A standard terminal-only research server still uses Ctrl+C in its own terminal.
+
 ### Boundaries
 
 The opt-in launcher uses `oracle.py --kalshi-balance`. The Linux launcher uses a per-user abstract socket to prevent duplicate private servers. It checks peer ownership and sends only an acknowledgment to the second launcher. The session link goes to the local browser. In private mode `--no-browser` starts the server silently with respect to the link. Activate the shortcut again to open it.

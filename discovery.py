@@ -125,6 +125,7 @@ def attrition(raw):
 STUDIES = {
     "allocation": ("allocation", "release"),
     "assetQuality": ("asset_quality", "release"),
+    "bankruptcy": ("bankruptcy", "release"),
     "chronology": ("chronology", "release"),
     "coverage": ("coverage_lab", "release"),
     "creditStudy": ("credit_study", "release"),
