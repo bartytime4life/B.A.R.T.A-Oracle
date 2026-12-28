@@ -8,6 +8,7 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 from functools import lru_cache
+from importlib import import_module
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlencode
@@ -120,8 +121,62 @@ def attrition(raw):
     return result
 
 
-@lru_cache(maxsize=1)
+# Dashboard data key: module and the function that verifies and returns its evidence.
+STUDIES = {
+    "allocation": ("allocation", "release"),
+    "assetQuality": ("asset_quality", "release"),
+    "chronology": ("chronology", "release"),
+    "coverage": ("coverage_lab", "release"),
+    "creditStudy": ("credit_study", "release"),
+    "distressStudy": ("distress", "release"),
+    "economic": ("economic", "release"),
+    "filingReview": ("filing_review", "receipts"),
+    "financing": ("financing", "release"),
+    "ghost": ("ghost", "release"),
+    "liquidity": ("liquidity", "release"),
+    "macro": ("macro", "release"),
+    "payroll": ("payroll", "release"),
+    "physical": ("physical", "release"),
+    "policy": ("policy", "release"),
+    "population": ("population", "release"),
+    "preservation": ("preservation", "release"),
+    "proof": ("accounting", "release"),
+    "quarterly": ("quarterly", "timeline"),
+    "reconstruction": ("reconstruct", "release"),
+    "recovery": ("recovery", "dashboard"),
+    "returnStudy": ("return_study", "release"),
+    "rollover": ("rollover", "release"),
+    "statement16": ("statement16", "release"),
+    "surveillance": ("surveillance", "release"),
+    "timing": ("timing", "release"),
+    "trajectory": ("trajectory", "release"),
+    "xray": ("xray", "release"),
+}
+
+
+def load_studies():
+    """Return verified studies, and an error type for each one that failed its checks.
+
+    A failed study is withheld, never shown partly or unverified."""
+    data, unavailable = {}, {}
+    for key, (module, function) in STUDIES.items():
+        try:
+            data[key] = getattr(import_module(module), function)()
+        except Exception as exc:
+            unavailable[key] = type(exc).__name__
+    return data, unavailable
+
+
 def bundle():
+    """Return the dashboard script. Tests, previews and --verify need every study."""
+    script, unavailable = dashboard()
+    require(not unavailable, "Studies unavailable: " + ", ".join(sorted(unavailable)))
+    return script
+
+
+@lru_cache(maxsize=1)
+def dashboard():
+    """Return the dashboard script and the studies it had to leave out."""
     compressed = (ROOT / "sample_2018_2023_scores.csv.gz").read_bytes()
     terms = (ROOT / "DATA_LICENSE.md").read_bytes().replace(b"\r\n", b"\n")
     require(digest(compressed) == GZ_HASH and digest(terms) == LICENSE_HASH, "EquitAI release changed")
@@ -145,23 +200,17 @@ def bundle():
              removal=x["removal"], suspended=x["suspended"], source=x["url"]) for x in evidence["exits"]]
     audit["filingSpotChecks"] = len(evidence["filings"])
     audit["linkedScoreRows"] = 0
-    from physical import release as physical_release
-    from financing import release as financing_release
-    from credit_study import release as credit_release
-    from return_study import release as return_release
-    from distress import release as distress_release
-    from asset_quality import release as quality_release
-    from liquidity import release as liquidity_release
-    from quarterly import timeline
-    import surveillance, preservation, timing, allocation, payroll, economic, macro, policy, rollover, recovery, coverage_lab, xray, reconstruct, accounting, trajectory, population, chronology, filing_review, ghost, statement16
-    data = dict(statement16=statement16.release(), ghost=ghost.release(), chronology=chronology.release(), filingReview=filing_review.receipts(), population=population.release(), trajectory=trajectory.release(), proof=accounting.release(), reconstruction=reconstruct.release(), xray=xray.release(), coverage=coverage_lab.release(), recovery=recovery.dashboard(), rollover=rollover.release(), policy=policy.release(), macro=macro.release(), economic=economic.release(), payroll=payroll.release(), allocation=allocation.release(), timing=timing.release(), preservation=preservation.release(), surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    data, unavailable = load_studies()
+    data.update(unavailable=unavailable,
+                closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
                 source="https://github.com/equitai/point-in-time-quant-benchmark",
                 licenseUrl="https://creativecommons.org/licenses/by/4.0/")
-    return ("globalThis.EquitAI=" + canonical(data).replace("<", "\\u003c") + ";").encode()
+    script = ("globalThis.EquitAI=" + canonical(data).replace("<", "\\u003c") + ";").encode()
+    return script, unavailable
 
 
 def candidates(provider, raw, now):
