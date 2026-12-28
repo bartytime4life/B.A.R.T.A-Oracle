@@ -4,6 +4,8 @@ The [CPI lab](CPI53.md) adds a fixed practice rule with a separate publication t
 
 Use this workspace privately for your own research. Only the local Python app can access the ledger. **System health** verifies the ledger, shows whether the optional reader was enabled at launch, and links to recovery and backup controls. It makes no provider requests. A verified ledger says nothing about the validity of forecasts or the permissions of an API key.
 
+The [Forecast center](FORWARD55.md) adds a separate time-locked station cohort under the same home. Its backup and integrity checks are independent. No automatically collected event enters a manual holdout.
+
 ## Keep a versioned record
 
 Record a short model version for each new forecast. Use a new version for any rule, data or parameter change. Legacy entries replay unchanged with display labels `legacy-manual` or `CPI53-12m`. The latter stays governed by its separate fixed protocol. Server receipt times order events. A local hash chain detects inconsistent edits but cannot establish external time or prevent a machine owner from rewriting the database.

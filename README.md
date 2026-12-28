@@ -27,6 +27,8 @@ No key is needed for public markets. Use this view only for your own trading as 
 
 ## Contract research and forecast validation
 
+Open **Markets & data → [Forecast center](docs/FORWARD55.md)** to inspect scheduled events, prospective weather records, calibration, evidence, model comparisons and collection health. Collection is opt-in. The research journal is separate from the manual ledger and has its own backup command. Build a public, disconnected review with `python3 build_preview.py --forecast-center preview.html`. All research remains **ABSTAIN**.
+
 Open **Markets & data → [Event intelligence](docs/EVENT54.md)** for CPI, Fed decisions and the Central Park high. Review release clocks, historical distributions, calibration, misses, model comparisons, data gaps and hypothetical costs. The public snapshot works offline. All three studies abstain. The [paper journal](docs/PREDICTION-LAB.md) keeps model versions and cumulative results separate by cohort.
 
 Open **[CPI forecast lab](docs/CPI53.md)** to replay 95 first releases, compare probability scores, test hypothetical costs and review a separate practice question. The result remains **ABSTAIN**.
