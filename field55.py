@@ -13,6 +13,7 @@ from time import monotonic, sleep
 from urllib.error import HTTPError
 
 import forecast55 as model
+import operations57 as ops
 from physical import canonical, digest, require
 import sources55 as sources
 from sources55 import DAY, eastern, utc
@@ -253,6 +254,8 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
     folder = directory(home)
     with guard(folder):
         model.verify()
+        sync = ops.sync_state() if clock is now else "unknown"
+        require(sync!="unsynchronized","Synchronize the computer clock before collecting.")
         require(shutil.disk_usage(folder).free>=128*1024**2,"Insufficient free space.")
         with database(folder/"public.sqlite3",True) as db:
             events = replay(db)
@@ -271,6 +274,7 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
             for group in groups:
                 results, checks, byte_count = {}, {}, 0
                 elapsed = monotonic()
+                batch_start = clock() if clock is now else started
                 queue = list(group.items())
                 while queue:
                     name,url = queue.pop(0)
@@ -329,13 +333,15 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                 ended = clock()
                 times = [stamp(started), *checks.values(), stamp(ended)]
                 require(times==sorted(times), "Clock moved backwards during collection.")
+                if clock is now:
+                    ops.check_elapsed(batch_start,ended,monotonic()-elapsed)
                 if group is sources.BULLETINS:
                     for row in cases.values():
                         if row["status"] in ("pending","resolved"):
                             update = settlement(row,obs,runs,ended)
                             if update:
                                 append(db,events,ended,"outcome",update)
-                run = dict(results=results, checks=checks, bytes=byte_count,
+                run = dict(results=results, checks=checks, bytes=byte_count, sync=sync,
                            elapsedMs=round((monotonic()-elapsed)*1000))
                 append(db,events,ended,"run",run)
                 db.commit()
@@ -377,8 +383,11 @@ def report(home, at=None):
                          status="rejected" if status=="rejected" else "insufficient evidence"))
 
     comparisons = {lead:{str(t):model.prospective(records,lead,t) for t in model.CUTS} for lead in WINDOWS}
-    return dict(asOf=stamp(at),watching=watching(folder),count=len(events),head=events[-1]["hash"] if events else GENESIS,
-                intake=intake(at,cases,runs),observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
+    current = intake(at,cases,runs)
+    history = ops.missed(at,cases,runs,gaps,WINDOWS)
+    health = ops.health(at,current,latest,records,history,comparisons["afternoon"]["60"])
+    return dict(asOf=stamp(at),operations=health,watching=watching(folder),count=len(events),head=events[-1]["hash"] if events else GENESIS,
+                intake=current,observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
                 bytes=path.stat().st_size if path.exists() else 0,free=shutil.disk_usage(folder).free,
                 verdict="ABSTAIN",tradeEligible=False)
 
@@ -468,7 +477,7 @@ def watching(folder):
         return True
 
 
-def scheduler(home, action="status", approved=False):
+def scheduler(home, action="status", approved=False, alerts=False):
     """Transient user timer. No install, no login persistence and no silent activation."""
     require(sys.platform=="linux", "Scheduling requires Linux.")
     def command(*args):
@@ -484,7 +493,8 @@ def scheduler(home, action="status", approved=False):
                 "--property=UMask=0077", "--property=NoNewPrivileges=yes",
                 "--property=StandardOutput=null","--property=StandardError=null",
                 "--property=TimeoutStartSec=180", sys.executable,"-E","-s","-B",str(ROOT/"field55.py"),
-                "collect","--weather-only","--home",str(Path(home).resolve()))
+                "collect","--weather-only","--home",str(Path(home).resolve()),
+                *(["--notify"] if alerts else []))
             require(result.returncode==0,"Could not create user timer. Check its status.")
         elif action=="disable":
             result = command("/usr/bin/systemctl","--user","stop",UNIT+".timer")
@@ -525,12 +535,14 @@ def api(home, payload):
     require(type(payload) is dict and type(payload.get("mode")) is str, "Specify a research control.")
     mode = payload["mode"]
     if mode=="report" and set(payload)=={"mode"}:
-        return dict(report(home), timer=scheduler(home))
+        return dict(report(home), timer=scheduler(home), sync=ops.sync_state())
     if mode=="weather" and payload=={"mode":"weather","confirm":"weather-once"}:
         return {"checked":len(collect(home,weather_only=True))}
     if mode=="collect" and payload=={"mode":"collect","confirm":"public-once"}:
         results = collect(home)
         return {"checked":len(results)}
+    if mode=="alerts" and payload=={"mode":"alerts","confirm":"alerts-public-timer"}:
+        return {"timer":scheduler(home,"enable",approved=True,alerts=True)}
     if mode in ("enable","disable") and payload=={"mode":mode,"confirm":mode+"-public-timer"}:
         return {"timer":scheduler(home,mode,approved=True)}
     raise ValueError("Unknown or unconfirmed research control.")
@@ -543,6 +555,7 @@ def main():
     parser.add_argument("action",choices=("collect","status","enable","disable","watch","backup","restore","verify"))
     parser.add_argument("--home",type=Path)
     parser.add_argument("--confirm-recurring",action="store_true")
+    parser.add_argument("--notify",action="store_true",help="Generic local notification if intervention is needed")
     parser.add_argument("--weather-only",action="store_true",help="Limit a one-time collection to NWS")
     parser.add_argument("--source",type=Path)
     parser.add_argument("--sha256")
@@ -550,7 +563,14 @@ def main():
     args = parser.parse_args()
     home = ledger_home(args.home)
     if args.action=="collect":
-        results = collect(home,weather_only=args.weather_only)
+        try:
+            results = collect(home,weather_only=args.weather_only)
+            if args.notify and results and report(home)["operations"]["alerts"]:
+                ops.notify()
+        except Exception:
+            if args.notify:
+                ops.notify()
+            raise
         print(canonical(results) if results else "Cooldown. No requests sent.")
     elif args.action=="watch":
         try:
@@ -558,7 +578,9 @@ def main():
         except KeyboardInterrupt:
             print("Foreground collection stopped.")
     elif args.action in ("enable","disable"):
-        print(scheduler(home,args.action,args.confirm_recurring))
+        result = scheduler(home,args.action,args.confirm_recurring,alerts=args.notify)
+        print(result)
+        require(result==("active" if args.action=="enable" else "off"),"Timer state unconfirmed.")
     elif args.action=="backup":
         name,h = backup(home)
         print(name,h)
@@ -576,6 +598,7 @@ def main():
             print(canonical(dict(repeated,verdict="ABSTAIN")))
             return
         print(canonical(dict(timer=scheduler(home),watching=data["watching"],intake=data["intake"],
+                             sync=ops.sync_state(),operations=data["operations"],
                              entries=data["count"],head=data["head"],
                              cases=len(data["rows"]),verdict="ABSTAIN")))
 

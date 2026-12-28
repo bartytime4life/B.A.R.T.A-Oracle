@@ -20,6 +20,10 @@ The [study](INVESTMENT.md) asked whether heavy capital spending comes before fas
 2. Extend public decision coverage outside reserved periods. Require credible indicator availability and sufficient policy changes before fitting.
 3. Recover missing original CPI releases where possible and evaluate new hypotheses only on newly designated cohorts. Keep the CPI53 rule and existing holdouts frozen.
 
+## Phase 57 · Forecast operations
+
+[Inspect collection and validation progress](OPERATIONS57.md) before adding challengers. Prioritize timely afternoon captures, overnight report continuity, independent receipt checks and duplicate prevention. Review the composition of each chronological block separately. Keep supplemental release figures out of the frozen predictors.
+
 ## Phase 56 · Collection continuity
 
 [Weather collection and replay](CONTINUITY56.md) isolate the weather transaction, record response clocks, and replay journal decisions against their historical inputs. The dashboard shows deadlines, coverage gaps and the direction of calibration errors. Public rate panels are unscored context. **ABSTAIN**.
