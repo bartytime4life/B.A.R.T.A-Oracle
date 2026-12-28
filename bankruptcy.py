@@ -7,7 +7,7 @@ import statement16
 from physical import digest,require
 
 FILE=ghost.ROOT/"evidence/bankruptcy.json"
-PIN="e9bbcfef812588e0ec758ece74920383390eee5c08e00c5c7464e15f9a6eae7b"
+PIN="1dfd698940a410e6f7be053ed25ea95b35f6a553ce0d3a5fed55d36966307bb0"
 SEALED="2016"
 AMBIENT=1047919
 AFTER="Petition after signal"
@@ -35,7 +35,15 @@ def check(case,pool):
     require(case["chapter"] in (7,11) and case["registrant"] is True,"scope")
 
 
-def linked(pool):
+def amend(rows,corrections):
+    """Apply dated corrections on display. The earlier pinned record keeps its original value."""
+    for fix in corrections:
+        found=[r for r in rows if (r["cik"],r["register"])==(fix["cik"],fix["register"])]
+        require(len(found)==1 and found[0]["petition"]==fix["recorded"]!=fix["corrected"],"correction does not match the record")
+        found[0].update(petition=fix["corrected"],recorded=fix["recorded"])
+
+
+def linked(pool,corrections):
     """Point to bankruptcies recorded by earlier phases without copying them into the new file."""
     rows=[]
     for q in pool.values():
@@ -48,6 +56,7 @@ def linked(pool):
             q=pool[AMBIENT]
             rows.append(dict(cik=q["cik"],issuer=q["issuer"],signal=q["accepted"][:10],petition=day,
                 acc=acc,url=ghost.SEC+str(q["cik"])+"/"+acc+".txt",register="statement16.py"))
+    amend(rows,corrections)
     for row in rows:
         require(row["petition"]<SEALED,"sealed period")
         row["timing"]=timing(row["petition"],row["signal"])
@@ -66,7 +75,7 @@ def release():
         q=pool[case["cik"]]
         case.update(issuer=q["issuer"],signal=q["accepted"][:10],timing=timing(case["petition"],q["accepted"][:10]))
     d["cases"].sort(key=lambda c:(c["signal"],c["cik"]))
-    d["linked"]=linked(pool)
+    d["linked"]=linked(pool,d["corrections"])
     require(not {c["cik"] for c in d["cases"]}&{r["cik"] for r in d["linked"]},"already recorded")
     d["unknown"]=len(pool)
     return d

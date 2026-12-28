@@ -39,4 +39,11 @@ Both datasets include 2016 and later. Those years stay sealed and none of their 
 
 - The search covered petitions from one year before the signal to 540 days after it. Companies outside that window, or missing from both datasets, are not shown. Absence here does not mean that a company avoided bankruptcy.
 - Counts are not a failure rate, and a petition does not establish what shareholders received.
-- K-V Pharmaceutical needs a dated correction. `ghost-events.json` records its petition as 2012-08-06, while its [8-K](https://www.sec.gov/Archives/edgar/data/57055/000143774912007870/kvpharm_8k-080412.htm) says 2012-08-04. The earlier evidence is unchanged and the difference is shown on the page. The timing group is the same either way.
+
+## Corrections
+
+| Company | Recorded | Corrected | Made | Source |
+|---|---|---|---|---|
+| K-V Pharmaceutical | 2012-08-06 | 2012-08-04 | 2026-12-28 | [8-K](https://www.sec.gov/Archives/edgar/data/57055/000143774912007870/kvpharm_8k-080412.htm) |
+
+`ghost-events.json` keeps the original date. Its hash is part of the v13 receipt, which the v14 receipt and existing local databases also check, so an edit there would break them. The correction is stored in `bankruptcy.json` and applied when the page is built. It must match the original value, or loading fails. The filing cited in the earlier record mentions August 6 only as the date of a previous 8-K. The timing group, labels and scores do not change.

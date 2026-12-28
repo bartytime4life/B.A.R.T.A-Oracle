@@ -176,10 +176,12 @@
    "voluntary": true
   }
  ],
- "dateReview": [
+ "corrections": [
   {
    "cik": 57055,
-   "filing": "2012-08-04",
+   "corrected": "2012-08-04",
+   "made": "2026-12-28",
+   "note": "The filing cited in the earlier record mentions August 6 only as the date of a previous 8-K.",
    "recorded": "2012-08-06",
    "register": "ghost-events.json",
    "url": "https://www.sec.gov/Archives/edgar/data/57055/000143774912007870/kvpharm_8k-080412.htm"

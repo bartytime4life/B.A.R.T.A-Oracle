@@ -452,6 +452,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#ghostLab')).to_contain_text('20 of the 405')
     expect(p.locator('#ghostLab')).to_contain_text('hindsight, not an outcome')
     expect(p.locator('#ghostLab')).to_contain_text('TENGION')
+    expect(p.locator('#ghostLab')).to_contain_text('from 2012-08-06 to 2012-08-04')
     p.select_option('#ghMode','terms')
     expect(p.locator('#ghCount')).to_be_visible()
     p.locator('#ghCount').fill('0')

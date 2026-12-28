@@ -22,7 +22,7 @@ function ghost(){
       `<p>${esc(q.issuer)} · ${q.train?"Training":"Evaluation"} · ${esc(q.initial)} · ${esc(q.lead)}</p>
       <p>${q.accepted.slice(0,10)} · Initial signal · ${link("https://www.sec.gov/Archives/edgar/data/"+q.cik+"/"+q.signal+".txt",q.signal)}</p>
       ${q.filing?`<p>${q.filing.accepted.slice(0,10)} · ${link(q.filing.url,q.filing.form)} · filing notice only</p>`:""}
-      ${e?`<p>${link(e.url,e.kind)} · ${e.eventDate||"Event date unconfirmed"} · disclosed in reviewed filing ${esc(e.accepted)}</p>`:""}
+      ${e?`<p>${link(e.url,e.kind)} · ${b?.recorded?esc(b.petition)+" (corrected from "+esc(b.recorded)+")":e.eventDate||"Event date unconfirmed"} · disclosed in reviewed filing ${esc(e.accepted)}</p>`:""}
       ${b?`<p>${link(b.url,"Bankruptcy filing")} · petition ${esc(b.petition)} · ${esc(b.timing)} · hindsight only, not an outcome</p>`:""}
       ${o?`<p>Direct operating cash flow · USD ${num(o.usd,0)} · ${facts.start} through ${facts.end}</p><p>Statement table ${facts.proof.table}, row ${facts.proof.row}, amount column ${facts.proof.column} · ${num(facts.proof.displayed,0)} × ${num(facts.proof.scale,0)} · XBRL context ${esc(facts.context)}</p>`:"<p>Cash flow remains unknown. A filing notice or corporate event cannot determine the sign.</p>"}
       ${q.docs.length?table(["Filing","Accepted","Review"],q.docs.map(x=>[link(x.url,x.acc),esc(x.accepted||"Withheld"),esc(x.result)])):"No candidate in the search window. Further review required."}
@@ -47,7 +47,7 @@ function ghost(){
     return card("Bankruptcies among the unknown cases",`<p>${filings.length} of the ${bk.unknown} companies with no known outcome have a recorded bankruptcy petition. ${count("Petition after signal")} came after the study signal. ${count("Already in bankruptcy at signal")} came before it.</p>
       <p><strong>This is hindsight, not an outcome.</strong> A petition does not reveal next year's operating cash flow, so every case stays unknown. No label, model or score uses it. Treat a petition as public from the SEC filing date, not the petition date.</p>`+
       ["Petition after signal","Already in bankruptcy at signal"].map(k=>`<h3>${k} · ${count(k)}</h3>`+table(["Company","Signal","Petition","Made public","Chapter","Source"],filings.filter(x=>x.timing===k).map(x=>[esc(x.issuer),esc(x.signal),esc(x.petition),esc(x.filed||"See filing"),esc(x.chapter||11),link(x.url,x.acc)]))).join("").replaceAll('class="scroll"','class="scroll" style="max-height:none"')+
-      "<h3>Review notes</h3><ul>"+[...bk.cases.filter(x=>x.note).map(x=>[esc(x.issuer),esc(x.note)]),...bk.dateReview.map(x=>[esc(filings.find(y=>y.cik===x.cik).issuer),`Oracle records the petition as ${esc(x.recorded)}. ${link(x.url,"The company's 8-K")} says ${esc(x.filing)}. Correction pending.`])].map(([name,note])=>`<li>${name}: ${note}</li>`).join("")+"</ul>"+
+      "<h3>Review notes</h3><ul>"+[...bk.cases.filter(x=>x.note).map(x=>[esc(x.issuer),esc(x.note)]),...bk.corrections.map(x=>[esc(filings.find(y=>y.cik===x.cik).issuer),`Petition date corrected on ${esc(x.made)} from ${esc(x.recorded)} to ${esc(x.corrected)}, as stated in ${link(x.url,"the company's 8-K")}. ${esc(x.note)} The original record is unchanged.`])].map(([name,note])=>`<li>${name}: ${note}</li>`).join("")+"</ul>"+
       `<p>Leads and cross-checks: ${bk.sources.map(x=>link(x.url,x.name)+" ("+esc(x.license)+")").join(", ")}. Petition details for the ${bk.cases.length} new cases were read from the linked SEC filings.</p>`);
   }
   function terms(){
