@@ -258,7 +258,7 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const groups = {
   "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
-  "Practice": ["lab", "replay", "wealth", "forecast", "forward", "cpi", "desk"],
+  "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
   "Your records": ["journal", "data", "health"],
   "Company studies": [
     "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
