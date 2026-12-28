@@ -194,7 +194,8 @@ def check_news(browser, screenshots=None):
     from test_expansion import facts, two
     sent = []
     folder = "https://www.sec.gov/Archives/edgar/data/"
-    rows = [row("4", 1), row("8-K", 2, items="1.03,9.01", hour=14, document="e.htm"), row("10-Q", 3, document="q.htm", hour=10)]
+    rows = [row("4", 1), row("8-K", 2, items="1.03,9.01", hour=14, document="e.htm"), row("10-Q", 3, document="q.htm", hour=10),
+            row("S-3ASR", 4, document="s.htm", hour=9)]
     fund = [row("13F-HR", 5, "2030-02-10", "2029-12-31"), row("13F-HR", 6, "2029-11-10", "2029-09-30")]
     hostile = form4(trade("P", "A"), trade("S", "D"), trade("F", "D"), owners=("&lt;img src=x onerror=alert(1)&gt;",))
     replies = {
@@ -246,6 +247,7 @@ def check_news(browser, screenshots=None):
             expect(p.locator("#nwFilings")).to_contain_text("Could not reach the SEC")
             p.click('[data-company="0000000101"]')
             expect(p.locator("#nwFilings")).to_contain_text("1.03 Bankruptcy or receivership")
+            expect(p.locator("#nwFilings")).to_contain_text("Registration to sell securities")
             p.click(".nwInsider summary")
             box = p.locator(".nwInsider")
             expect(box).to_contain_text("<img src=x onerror=alert(1)>")

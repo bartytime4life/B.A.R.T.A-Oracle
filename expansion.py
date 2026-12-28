@@ -49,6 +49,7 @@ MEASURES = (
         (("UnrecordedUnconditionalPurchaseObligationBalanceSheetAmount",), "Unconditional commitments only"))),
     ("debt", POINT, (
         (("DebtLongtermAndShorttermCombinedAmount",), "Long and short term"),
+        (("DebtAndCapitalLeaseObligations",), "Debt and finance leases"),
         (("LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",),
          "Long-term debt and finance leases. Leaves out other short-term borrowing"),
         (("LongTermDebt",), "Long-term debt. Leaves out other short-term borrowing"),

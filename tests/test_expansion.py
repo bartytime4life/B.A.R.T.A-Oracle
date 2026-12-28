@@ -65,6 +65,18 @@ class NumberTests(unittest.TestCase):
         self.assertEqual([y["value"] for y in rows["debt"]["years"]], [55, 44])
         self.assertIn("Leaves out other short-term", rows["debt"]["note"])
 
+    def test_total_debt_with_leases_is_read(self):
+        """Some carriers report total debt only under this tag."""
+        day, before = (None, Y29[1]), (None, Y28[1])
+        tags = {"Revenues": two(500, 400), "DebtAndCapitalLeaseObligations": two(40, 60, day, before),
+                "LongTermDebtAndCapitalLeaseObligations": two(20, 40, day, before),
+                "LongTermDebtCurrent": two(20, 20, day, before)}
+        _, rows = self.read(tags)
+        self.assertEqual([y["value"] for y in rows["debt"]["years"]], [40, 60])
+        self.assertEqual(rows["debt"]["note"], "Debt and finance leases")
+        del tags["DebtAndCapitalLeaseObligations"]
+        self.assertEqual(self.read(tags)[1]["debt"]["years"], [None, None])
+
     def test_zero_or_negative_depreciation_gives_no_ratio(self):
         for wear in (0, -3):
             found, rows = self.read({"PaymentsToAcquireProductiveAssets": two(10, 10), "Depreciation": two(wear, 5)})

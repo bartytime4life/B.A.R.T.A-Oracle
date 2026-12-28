@@ -56,7 +56,7 @@ This section puts signs of growth and retreat side by side for the selected comp
 | Money raised | 2.03, 3.02 | S-1, S-3, 424B5 |
 | Pulling back | 1.02, 2.05, 2.06 | |
 
-Item 5.02 also covers departures and routine pay changes. An S-3 is often routine. One filing can appear in two groups.
+Item 5.02 also covers departures and routine pay changes. An S-3 can cover shares or debt and is often routine. One filing can appear in two groups.
 
 **Truck counts.** **Check truck registry** asks the federal registry about ten public carriers, at most once a day. This needs no SEC contact. See [Fleet monitoring](FLEET.md) for the list and its limits.
 
