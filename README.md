@@ -1,30 +1,17 @@
 # B.A.R.T.A Oracle · Equity research preview
 
-See [Statement lab](docs/STATEMENT16.md) for the v14 cash bridges, issuer discontinuities and filing lag test.
-See [Financial ghost registry](docs/GHOST.md) for the 461-case investigation, recovered operating cash flow, separate event register and offline v13 rebuild.
-See [Recovery replay](docs/CHRONOLOGY.md) for v12, chronological selection, filing investigation and prediction uncertainty.
-See [Population lab](docs/POPULATION.md) for v11, the expanded cash-flow experiment and a selection bias warning.
-See [Financial trajectories](docs/TRAJECTORIES.md) for the version 10 recovery study, cash-flow controls and model limitations.
-See [Accounting proof](docs/ACCOUNTING.md) for the version 9 source ledger, quarterly comparisons and remaining limitations.
-See [Quarter bridge](docs/RECONSTRUCTION.md) for v8 filing reconciliation, provisional arithmetic and the frozen cash-flow experiment.
-See [Financial X-Ray](docs/XRAY.md) for the quarterly evidence database, filing reviews and inconclusive recovery screen.
-A local investment research workbench. **Research only.** Historical data includes [daily ECB exchange rates and regime research](docs/REGIMES.md), Treasury yields and selected Apple and NVIDIA corporate-action windows. See the [equity replay guide](docs/EQUITIES.md). LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting. The default app runs without account access. Linux users can opt in to a separate Kalshi balance reader. Oracle has no live execution route or automatic promotion.
-See [continuous U.S. stock imports and delisting controls](docs/US-HISTORY.md) for the optional private archive.
-See [Financial Data Discovery Engine](docs/DISCOVERY.md) for EquitAI scores, source search and filing and delisting checks.
-See [Security history](docs/SECURITY-HISTORY.md) for issue identifiers, original SEC figures, private daily prices and exit outcomes.
-See [Physical economy](docs/PHYSICAL-ECONOMY.md) for carrier histories, trade flows, federal contracts and revenue experiments.
-See [Fleet monitoring and equipment finance](docs/FLEET.md) for the optional daily watcher, offline CSV delivery and Colorado UCC sample.
-See [Multi-state secured parties and forecasting](docs/CREDIT-STUDY.md) for organization matches and the two-issuer financing test.
-See [Lender distress](docs/DISTRESS.md) for the Chapter 11 warning test and acquisition exclusions.
-See [Distress radar](docs/LIQUIDITY.md) for maturity schedules, cash shocks, warning tests and limitations.
+Oracle is a local workbench for studying markets and testing ideas on historical data. **It is for research only.** It cannot place a real order. The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view. Most studies here end in ABSTAIN, and failed results stay visible.
 
-See [After-cost return study](docs/CREDIT-RETURNS.md) for historical UCC exhibits, bankruptcy cases and the rejected two-stock rule.
+- **Try it:** follow [Start here](#start-here), then the [five-minute evaluation](#a-five-minute-evaluation).
+- **Read a study:** pick one from [Study guides](#study-guides).
+- **Change the code:** run the checks in [Rebuild and test](#rebuild-and-test).
 
+Historical data includes daily ECB exchange rates, Treasury yields and selected Apple and NVIDIA corporate-action windows. LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting.
 
 ## Start here
 
 1. Extract the entire ZIP to a directory you control. Keep the web folder with the Python files. For actual research data use a private encrypted volume. Ledger files, CSV archives, journals and exports are unencrypted at the application layer. Keep personal account data and credentials out.
-2. With Python 3.11 or newer including SQLite, double-click **Start-Oracle.cmd** on Windows. On macOS use **Start-Oracle.command** or run `python3 oracle.py` in Terminal. On Linux run `sh Start-Oracle.command`. If the Windows launcher is unavailable, open a terminal in the extracted folder and run `py -3 oracle.py`. No administrator rights, Node packages, Python packages, API keys or GPU required for the app.
+2. With Python 3.12 or newer including SQLite, double-click **Start-Oracle.cmd** on Windows. On macOS use **Start-Oracle.command** or run `python3 oracle.py` in Terminal. On Linux run `sh Start-Oracle.command`. If the Windows launcher is unavailable, open a terminal in the extracted folder and run `py -3 oracle.py`. No administrator rights, Node packages, Python packages, API keys or GPU required for the app.
 3. A browser window opens on a random loopback port. Keep that terminal open. If the launch page is missing, stop with Ctrl+C and run `python3 oracle.py --no-browser` (Windows uses `py -3` in place of `python3`). Open the printed private session link on that same computer. Never share this link.
 4. Press Ctrl+C in the terminal when done. Closing the tab alone leaves the local process running. The [storage guide](docs/STORAGE.md) describes the shared Linux workspace, default directory and explicit overrides. Use one process per ledger. Verify any DATA14TB mount before writing to it. Store large files outside this source tree on designated high-capacity storage. Direct the optional archive commands there explicitly.
 
@@ -61,6 +48,17 @@ Open **Kalshi markets** and load a contract and its bids to examine the **Contra
 
 Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme. The download button exports the selected view to JSON or opens the print dialog. The latter can save a PDF through the browser. No telemetry, scheduled polling or unattended data refresh runs.
 
+## Study guides
+
+| Topic | Guides |
+|---|---|
+| Stocks and prices | [Equity replay](docs/EQUITIES.md) · [U.S. stock history and delisting controls](docs/US-HISTORY.md) · [Security history and exits](docs/SECURITY-HISTORY.md) · [Exchange rates and regimes](docs/REGIMES.md) · [Data discovery](docs/DISCOVERY.md) |
+| Company filings | [Financial X-Ray](docs/XRAY.md) · [Quarter bridge](docs/RECONSTRUCTION.md) · [Accounting proof](docs/ACCOUNTING.md) · [Trajectories](docs/TRAJECTORIES.md) · [Population lab](docs/POPULATION.md) · [Recovery replay](docs/CHRONOLOGY.md) · [Ghost registry](docs/GHOST.md) · [Bankruptcy evidence](docs/BANKRUPTCY.md) · [Statement lab](docs/STATEMENT16.md) · [Coverage lab](docs/COVERAGE.md) · [Recovery lab](docs/RECOVERY.md) · [Capital review](docs/ROLLOVER.md) · [Quarterly watch](docs/QUARTERLY.md) |
+| Credit and distress | [Distress radar](docs/LIQUIDITY.md) · [Lender distress](docs/DISTRESS.md) · [Secured parties and forecasting](docs/CREDIT-STUDY.md) · [After-cost return study](docs/CREDIT-RETURNS.md) · [Disclosure lab](docs/SURVEILLANCE.md) · [Capital preservation](docs/CAPITAL-REVIEW.md) · [Event timing](docs/TIMING.md) |
+| Economy | [Fed and refinancing](docs/POLICY.md) · [Inflation and rates](docs/INFLATION-RATES.md) · [Economic vintages](docs/ECONOMIC-VINTAGES.md) · [Payroll replay](docs/PAYROLL.md) · [Allocation lab](docs/ALLOCATION.md) |
+| Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) |
+| Freight and equipment | [Physical economy](docs/PHYSICAL-ECONOMY.md) · [Fleet monitoring](docs/FLEET.md) |
+
 ## What the checks establish
 
 - [Verification report](docs/VERIFICATION.md) records measured results and remaining gaps.
@@ -77,7 +75,7 @@ Run from this directory. The test suite needs Python with SQLite and Node.js 22 
 
 ```sh
 python3 -W error -m unittest discover -s tests
-node --test tests/quant.test.cjs tests/science.test.cjs tests/policy.cjs tests/contracts.test.cjs
+node --test tests/*.cjs
 node --check web/app.js
 node --check web/kalshi.js
 python3 build_preview.py ../Oracle-Preview.html
@@ -91,9 +89,9 @@ python3 -m playwright install chromium
 python3 tests/ui_smoke.py
 ```
 
-Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. The included GitHub Actions definition is a proposed CI matrix, with no publishing step.
+Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. GitHub Actions runs the checks on every pull request. It publishes nothing.
 
-The private GitHub source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.
+**This GitHub repository is public.** Never commit private archives, ledgers, exports or personal data. The source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.
 
 ### Final listed sessions
 
@@ -134,27 +132,3 @@ Explore the [filing review queue and six-horizon warning study](docs/SURVEILLANC
 ### Financial distress timing
 
 Open **Event timing** to replay SEC acceptance, compare delayed entries and measure results against an equal-cash control. [Study, source limits and archive replay](docs/TIMING.md).
-
-## Allocation lab
-
-[Phase 30 historical comparison, evidence and replication](docs/ALLOCATION.md) · exploratory only · ABSTAIN.
-
-## Payroll replay
-
-[Phase 30C-1 · first estimates, revisions and as-of controls](docs/PAYROLL.md). Historical research only.
-
-## Economic vintages
-
-[Phase 30C-2A · SQLite reconstruction, original and as-known payroll releases](docs/ECONOMIC-VINTAGES.md).
-
-## Inflation and interest rates
-
-[Phase 30C-2B · CPI editions, retrospective curves and SQLite v2](docs/INFLATION-RATES.md).
-
-[Phase 30C-2B-4/5 · Federal Reserve timeline, corporate refinancing stress and SQLite v3](docs/POLICY.md).
-
-[Phase 30C-2B-6 · Reconciled schedules and annual after-cost capital review](docs/ROLLOVER.md).
-
-[Phase 30C-2B-7 · Recovery lab, SEC panel and financing events](docs/RECOVERY.md).
-
-[Phase 30C-2B-8 · Filing coverage, fiscal-year comparisons and security history](docs/COVERAGE.md).

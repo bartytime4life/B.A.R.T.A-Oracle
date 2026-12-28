@@ -14,6 +14,8 @@ Desktop installation and terminal startup share [ledger selection and conflict h
 
 [Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. Hosted checks pending publication.
 
+[Bankruptcy evidence](BANKRUPTCY.md) records petitions for 20 of the 405, 12 of them new. Retrospective only. All 405 stay unknown.
+
 ## Research progress · 27 December 2026
 
 | Phase | GitHub checkpoint | Evidence |

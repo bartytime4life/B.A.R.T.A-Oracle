@@ -255,19 +255,35 @@ function download(data, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// The menu lists pages by purpose. A test checks that every page appears once.
+const groups = {
+  "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
+  "Practice": ["lab", "replay", "wealth", "forecast", "forward", "cpi", "desk"],
+  "Your records": ["journal", "data", "health"],
+  "Company studies": [
+    "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
+    "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
+    "capitalAudit", "physical",
+  ],
+  "Economy studies": ["policy", "macro", "economic", "payroll", "allocation"],
+  "Ideas": ["council", "graph"],
+};
+const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
 function frame() {
-  const sections = { overview: "Workspace", physical: "Intelligence", coverageLab: "Controls" };
-  $("nav").innerHTML = Object.entries(pages)
+  $("nav").innerHTML = Object.entries(groups)
     .map(
-      ([k, v]) =>
-        (sections[k] ? `<div class="eyebrow">${sections[k]}</div>` : "") +
-        button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
+      ([name, keys], i) =>
+        `<div role="group" aria-labelledby="group${i}"><div class="eyebrow" id="group${i}">${esc(name)}</div>` +
+        keys
+          .map((k) => button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : ""))
+          .join("") +
+        "</div>",
     )
     .join("");
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>Workspace</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "cpi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "cpi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1938,6 +1954,37 @@ function reportError(e) {
   if (modal.open && $("#err")) $("#err").textContent = msg;
   else toast(msg);
 }
+// Pages with their own script, and the verified data each one needs.
+const studies = {
+  physical: ["physical", "assetQuality", "creditStudy", "distressStudy", "financing", "returnStudy"],
+  radar: ["liquidity"],
+  quarterly: ["quarterly"],
+  surveillance: ["surveillance", "preservation"],
+  timing: ["timing"],
+  statement16: ["statement16", "ghost"],
+  ghost: ["ghost", "bankruptcy"],
+  chronology: ["chronology", "filingReview"],
+  population: ["population"],
+  trajectory: ["trajectory"],
+  proof: ["proof"],
+  reconstruction: ["reconstruction"],
+  xray: ["xray"],
+  coverageLab: ["coverage"],
+  recovery: ["recovery"],
+  capitalAudit: ["rollover"],
+  policy: ["policy"],
+  macro: ["macro"],
+  economic: ["economic"],
+  payroll: ["payroll"],
+  allocation: ["allocation"],
+};
+function openStudy(key) {
+  const missing = studies[key].filter((name) => !Object.hasOwn(globalThis.EquitAI, name));
+  if (!missing.length && typeof globalThis[key] === "function") return globalThis[key]();
+  main.innerHTML =
+    title(pages[key], "Study unavailable", tag("ABSTAIN", "gold")) +
+    `<section class="card stack"><h2>This study did not load</h2><p>Its files are missing or did not pass their checks, so no results are shown. Restore the original Oracle files and start it again. Other pages and your ledger still work.</p><p>${missing.map((name) => esc(name + " · " + (globalThis.EquitAI.unavailable[name] || "missing"))).join("<br>") || "Page script missing"}</p></section>`;
+}
 async function navigate(key, top = true) {
   if (!Object.hasOwn(pages, key)) return;
   $("#ksHideBalance")?.click();
@@ -1977,32 +2024,12 @@ async function navigate(key, top = true) {
     if (request !== version) return;
     events = rows;
   }
+  if (Object.hasOwn(studies, key)) return openStudy(key);
   ({
     overview,
     stocks,
     lab,
     discovery,
-    physical,
-    radar,
-    quarterly,
-    surveillance,
-    timing,
-    statement16,
-    ghost,
-    chronology,
-    population,
-    trajectory,
-    proof,
-    reconstruction,
-    xray,
-    coverageLab,
-    recovery,
-    capitalAudit,
-    policy,
-    macro,
-    economic,
-    payroll,
-    allocation,
     regimes,
     replay: machine,
     kalshi: kalshiMarkets,
@@ -2221,7 +2248,9 @@ async function action(code) {
     return;
   }
   if (a === "stop") {
-    state = await api("stop", { stopped: !state.stopped });
+    // "stop:on" can wait behind other work, so it must never resume trading.
+    if (v === "on" && state?.stopped) return;
+    state = await api("stop", { stopped: v === "on" || !state.stopped });
     preview = null;
     if (page === "desk") desk();
     return;
@@ -2272,6 +2301,9 @@ async function action(code) {
   }
 }
 let busy = false;
+// One action runs at a time. An emergency stop or a page change that arrives
+// meanwhile waits its turn. Other clicks are ignored so nothing runs twice.
+const waiting = { stop: null, go: null };
 async function guard(fn) {
   if (busy) return;
   busy = true;
@@ -2282,6 +2314,10 @@ async function guard(fn) {
   } finally {
     busy = false;
   }
+  const next = waiting.stop ? "stop" : "go";
+  const queued = waiting[next];
+  waiting[next] = null;
+  if (queued) await guard(queued);
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
@@ -2293,13 +2329,19 @@ document.addEventListener("click", (e) => {
   }
   const focus = el.matches(":focus-visible"),
     key = el.dataset.action;
-  guard(async () => {
+  if (busy && key === "stop" && !state?.stopped) {
+    waiting.stop = () => action("stop:on");
+    return;
+  }
+  const run = async () => {
     await action(key);
     if (focus && !modal.open) {
       if (key.startsWith("go:")) main.focus({ preventScroll: true });
       else document.querySelector('[data-action="' + key + '"]')?.focus({ preventScroll: true });
     }
-  });
+  };
+  if (busy && key.startsWith("go:")) waiting.go = run;
+  else guard(run);
 });
 document.addEventListener("change", (e) => {
   if (busy) return;

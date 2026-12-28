@@ -1,0 +1,207 @@
+{
+ "cases": [
+  {
+   "acc": "0001127855-11-000665",
+   "caseNumbers": [
+    "11-35466",
+    "11-35468"
+   ],
+   "chapter": 11,
+   "cik": 1137239,
+   "court": "U.S. Bankruptcy Court, Eastern District of Tennessee",
+   "filed": "2011-12-13",
+   "note": "Joint filing with its subsidiary Evans Coal Corporation.",
+   "petition": "2011-12-07",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1137239/000112785511000665/aeco8k121311.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001193125-11-350898",
+   "caseNumbers": [],
+   "chapter": 11,
+   "cik": 821483,
+   "court": "U.S. Bankruptcy Court, District of Delaware",
+   "filed": "2011-12-22",
+   "note": "Joint filing with certain subsidiaries. The filing gives no case number.",
+   "petition": "2011-12-16",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/821483/000119312511350898/d274736d8k.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001471242-12-001053",
+   "caseNumbers": [
+    "12-12291"
+   ],
+   "chapter": 11,
+   "cik": 22551,
+   "court": "U.S. Bankruptcy Court, District of Delaware",
+   "filed": "2012-08-09",
+   "note": "Joint filing with two subsidiaries and a drilling partnership.",
+   "petition": "2012-08-07",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/22551/000147124212001053/tvly8k8812.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001445866-12-000763",
+   "caseNumbers": [
+    "6:12-bk-10958-KSJ"
+   ],
+   "chapter": 11,
+   "cik": 1443818,
+   "court": "U.S. Bankruptcy Court, Middle District of Florida, Orlando Division",
+   "filed": "2012-09-28",
+   "note": "Authority to file was disputed. The court suspended the case on 2012-09-04.",
+   "petition": "2012-08-13",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1443818/000144586612000763/frdm8k.htm",
+   "voluntary": null
+  },
+  {
+   "acc": "0001065949-12-000127",
+   "caseNumbers": [
+    "2:12-bk-41206-NB"
+   ],
+   "chapter": 11,
+   "cik": 1205181,
+   "court": "U.S. Bankruptcy Court, Central District of California, Los Angeles Division",
+   "filed": "2012-09-20",
+   "note": null,
+   "petition": "2012-09-13",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1205181/000106594912000127/i3form8ksept2012.txt",
+   "voluntary": true
+  },
+  {
+   "acc": "0001185185-12-002462",
+   "caseNumbers": [
+    "12-46295-7"
+   ],
+   "chapter": 7,
+   "cik": 1477961,
+   "court": "U.S. Bankruptcy Court, Northern District of Texas",
+   "filed": "2012-11-13",
+   "note": "The filing does not say whether the petition was voluntary.",
+   "petition": "2012-11-09",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1477961/000118518512002462/latitudesolutions8k110712_2.htm",
+   "voluntary": null
+  },
+  {
+   "acc": "0001213900-13-002272",
+   "caseNumbers": [],
+   "chapter": 11,
+   "cik": 1176325,
+   "court": "U.S. Bankruptcy Court, Eastern District of Pennsylvania",
+   "filed": "2013-05-08",
+   "note": "The filing gives no case number.",
+   "petition": "2013-05-03",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1176325/000121390013002272/f8k050313_skinnynutr.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001014763-13-000007",
+   "caseNumbers": [
+    "13-20393-11"
+   ],
+   "chapter": 11,
+   "cik": 1014763,
+   "court": "U.S. Bankruptcy Court, Northern District of Texas, Amarillo Division",
+   "filed": "2013-11-01",
+   "note": null,
+   "petition": "2013-10-31",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1014763/000101476313000007/form8k_10312013.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001065059-14-000008",
+   "caseNumbers": [
+    "14-10475"
+   ],
+   "chapter": 11,
+   "cik": 1065059,
+   "court": "U.S. Bankruptcy Court, District of Delaware",
+   "filed": "2014-03-05",
+   "note": "The subsidiaries did not file.",
+   "petition": "2014-03-05",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1065059/000106505914000008/form8-k_20140303.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0000950159-14-000558",
+   "caseNumbers": [
+    "14-12829"
+   ],
+   "chapter": 7,
+   "cik": 1296391,
+   "court": "U.S. Bankruptcy Court, District of Delaware",
+   "filed": "2014-12-29",
+   "note": null,
+   "petition": "2014-12-29",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1296391/000095015914000558/tengion8k.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001437749-15-003891",
+   "caseNumbers": [],
+   "chapter": 11,
+   "cik": 1377053,
+   "court": "U.S. Bankruptcy Court, Central District of California, Santa Ana Division",
+   "filed": "2015-03-03",
+   "note": "Joint filing with its subsidiary AtheroNova Operations. The filing gives no case number.",
+   "petition": "2015-03-02",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/1377053/000143774915003891/ahro20150302_8k.htm",
+   "voluntary": true
+  },
+  {
+   "acc": "0001445866-15-000994",
+   "caseNumbers": [
+    "15-11764"
+   ],
+   "chapter": 11,
+   "cik": 851726,
+   "court": "U.S. Bankruptcy Court, District of Delaware",
+   "filed": "2015-08-28",
+   "note": "Joint filing with certain subsidiaries.",
+   "petition": "2015-08-26",
+   "registrant": true,
+   "url": "https://www.sec.gov/Archives/edgar/data/851726/000144586615000994/santafe8k08262015.htm",
+   "voluntary": true
+  }
+ ],
+ "corrections": [
+  {
+   "cik": 57055,
+   "corrected": "2012-08-04",
+   "made": "2026-12-28",
+   "note": "The filing cited in the earlier record mentions August 6 only as the date of a previous 8-K.",
+   "recorded": "2012-08-06",
+   "register": "ghost-events.json",
+   "url": "https://www.sec.gov/Archives/edgar/data/57055/000143774912007870/kvpharm_8k-080412.htm"
+  }
+ ],
+ "reviewed": "2026-12-28",
+ "sources": [
+  {
+   "license": "CC0 1.0",
+   "name": "US Bankruptcy Dataset",
+   "url": "https://github.com/NathanZane/us-bankruptcy-dataset",
+   "use": "Leads"
+  },
+  {
+   "license": "CC BY 4.0",
+   "name": "Canli Capital bankruptcy filings",
+   "url": "https://github.com/arhancanli/canlicapital/tree/main/public/datasets/bankruptcy-filings",
+   "use": "Cross-check"
+  }
+ ],
+ "state": "ABSTAIN",
+ "tradeEligible": false
+}
