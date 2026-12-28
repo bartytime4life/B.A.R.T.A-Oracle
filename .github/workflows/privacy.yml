@@ -1,0 +1,23 @@
+# Runs on every push and pull request, and again when a pull request's text is edited.
+# Messages name a file, line and rule, never the matched text, because these logs are public.
+name: Keep personal data out
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python check_public.py --ci
