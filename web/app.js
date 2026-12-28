@@ -2218,7 +2218,9 @@ async function action(code) {
     return;
   }
   if (a === "stop") {
-    state = await api("stop", { stopped: !state.stopped });
+    // "stop:on" can wait behind other work, so it must never resume trading.
+    if (v === "on" && state?.stopped) return;
+    state = await api("stop", { stopped: v === "on" || !state.stopped });
     preview = null;
     if (page === "desk") desk();
     return;
@@ -2269,6 +2271,9 @@ async function action(code) {
   }
 }
 let busy = false;
+// One action runs at a time. An emergency stop or a page change that arrives
+// meanwhile waits its turn. Other clicks are ignored so nothing runs twice.
+const waiting = { stop: null, go: null };
 async function guard(fn) {
   if (busy) return;
   busy = true;
@@ -2279,6 +2284,10 @@ async function guard(fn) {
   } finally {
     busy = false;
   }
+  const next = waiting.stop ? "stop" : "go";
+  const queued = waiting[next];
+  waiting[next] = null;
+  if (queued) await guard(queued);
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
@@ -2290,13 +2299,19 @@ document.addEventListener("click", (e) => {
   }
   const focus = el.matches(":focus-visible"),
     key = el.dataset.action;
-  guard(async () => {
+  if (busy && key === "stop" && !state?.stopped) {
+    waiting.stop = () => action("stop:on");
+    return;
+  }
+  const run = async () => {
     await action(key);
     if (focus && !modal.open) {
       if (key.startsWith("go:")) main.focus({ preventScroll: true });
       else document.querySelector('[data-action="' + key + '"]')?.focus({ preventScroll: true });
     }
-  });
+  };
+  if (busy && key.startsWith("go:")) waiting.go = run;
+  else guard(run);
 });
 document.addEventListener("change", (e) => {
   if (busy) return;
