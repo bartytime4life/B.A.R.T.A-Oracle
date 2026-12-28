@@ -400,6 +400,8 @@ def check_center(p, go, online, check_size):
             patch("field55.collect",return_value={"forecast":"unchanged"}) as collector:
         go("forward55")
         expect(p.locator("#fc55")).to_contain_text("ABSTAIN")
+        expect(p.locator("#fc55 .fcBlock")).to_have_count(2)
+        expect(p.locator("#fc55 .fcBlock").last).to_contain_text("Independent replication")
         expect(p.locator("#top [data-action=export]")).to_have_count(0)
         if online:
             expect(p.locator("#fc55")).to_contain_text("59°F")
@@ -455,6 +457,8 @@ def check_center(p, go, online, check_size):
                 if i==9 and online:
                     p.once("dialog",lambda dialog:dialog.dismiss())
                     p.click("#fcEnable")
+                    p.once("dialog",lambda dialog:dialog.dismiss())
+                    p.click("#fcAlerts")
                     assert all(len(call.args)==1 for call in timer.call_args_list)
                 check_size()
             p.locator('button[data-action="theme"]').first.click()
