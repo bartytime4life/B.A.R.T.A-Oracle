@@ -17,7 +17,7 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 
 **Company filings.** Add up to 25 US tickers. Oracle matches each to an SEC company ID and saves the ID, because a ticker can later belong to another company. **Refresh all** asks the SEC about each company in turn and shows its newest 40 filings of the kinds that matter here. 8-K filings show their item numbers with short labels.
 
-**Insider trades.** Oracle reads up to six new insider reports per company on each refresh. Refresh again to read more. Purchases, sales and everything else, such as grants, option exercises and shares withheld for tax, stay in separate lists and are never added together.
+**Insider trades.** Oracle reads up to six new insider reports per company on each refresh. Refresh again to read more. A report with more than 200 trades in one table is not shown, only linked. Purchases, sales and everything else, such as grants, option exercises and shares withheld for tax, stay in separate lists and are never added together.
 - Codes P and S include private deals as well as open-market trades.
 - The 10b5-1 mark covers the whole form, not one trade.
 - A missing price is shown as not stated. It is often explained in a footnote of the original.

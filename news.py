@@ -30,6 +30,7 @@ FED = "https://www.federalreserve.gov/feeds/press_monetary.xml"
 FED_LINK = "https://www.federalreserve.gov/"
 MAX_COMPANIES, MAX_MANAGERS = 25, 5
 MAX_ROWS = 40             # Filings shown per company
+MAX_TRADES = 200          # Rows read from each table of an insider report
 MAX_DETAILS = 6           # Insider reports read per refresh, newest first
 MAX_REPORTS = 4           # 13F filings read per quarter, original plus amendments
 MAX_HOLDINGS = 60
@@ -72,6 +73,7 @@ class Unavailable(Exception):
     """Only fixed, operator-safe messages cross the loopback API."""
 
 
+TOO_LONG = "This report is too long to show here. Open the filing."
 BAD_DATA = "The reply was not in the expected format, so nothing from it is shown."
 BUSY = "Another refresh is still running. Try again in a moment."
 
@@ -138,8 +140,10 @@ def ownership(raw: bytes, cik: str) -> dict:
     _check(root.tag == "ownershipDocument" and _text(root, "documentType").split("/")[0] in INSIDER)
     issuer = _text(root, "issuer/issuerCik")
     _check(re.fullmatch(r"[0-9]{1,10}", issuer))
+    people = root.findall("reportingOwner")
+    _check(len(people) <= 20, TOO_LONG)
     owners = []
-    for owner in root.findall("reportingOwner")[:20]:
+    for owner in people:
         link = owner.find("reportingOwnerRelationship")
         roles = [label for name, label in (("isDirector", "Director"), ("isOfficer", "Officer"),
                                            ("isTenPercentOwner", "10% owner"), ("isOther", "Other"))
@@ -153,7 +157,9 @@ def ownership(raw: bytes, cik: str) -> dict:
     groups = {"purchases": [], "sales": [], "other": []}
     for table, derivative in (("nonDerivativeTable/nonDerivativeTransaction", False),
                               ("derivativeTable/derivativeTransaction", True)):
-        for row in root.findall(table)[:200]:
+        rows = root.findall(table)
+        _check(len(rows) <= MAX_TRADES, TOO_LONG)
+        for row in rows:
             code = _text(row, "transactionCoding/transactionCode", 2)
             direction = _text(row, "transactionAmounts/transactionAcquiredDisposedCode", 2)
             _check(re.fullmatch(r"[A-Z]", code) and direction in ("A", "D"))
@@ -283,7 +289,10 @@ class NewsDesk:
         self._lock = threading.Lock()
         self._sent = self._blocked = float("-inf")
         self._tickers = None
-        self._reports: dict[str, dict] = {}   # Parsed filings by accession. A filing never changes.
+        # Parsed filings by the company asked about and accession. A filing never changes, but
+        # whether an insider report concerns another issuer depends on the company.
+        self._reports: dict[tuple, dict] = {}
+        self._failed: dict[tuple, str] = {}    # Why an insider report could not be read last time
         self._recent: dict[tuple, tuple] = {}  # Last result per item, to space out repeat requests
 
     # The private watchlist
@@ -369,8 +378,8 @@ class NewsDesk:
             row["items"] = items.get(row["accession"]) or ""
         return source, rows
 
-    def _report(self, row: dict, read) -> dict:
-        key = row["accession"]
+    def _report(self, cik: str, row: dict, read) -> dict:
+        key = cik, row["accession"]
         if key not in self._reports:
             self._reports[key] = read()
         return self._reports[key]
@@ -476,20 +485,24 @@ class NewsDesk:
         more = len(rows) > MAX_ROWS
         rows = rows[:MAX_ROWS]
         insider = [row for row in rows if row["form"].split("/")[0] in INSIDER]
-        details, problems, read, unread = {}, {}, 0, 0
+        # Try new reports before failed ones, so failures cannot use up every refresh.
+        waiting = [row["accession"] for row in insider if (cik, row["accession"]) not in self._reports]
+        chosen = set(sorted(waiting, key=lambda key: (cik, key) in self._failed)[:MAX_DETAILS])
+        details, problems, unread = {}, {}, 0
         for row in insider:
             key = row["accession"]
-            if key not in self._reports:
-                if read == MAX_DETAILS:
+            if key in waiting and key not in chosen:
+                if (cik, key) in self._failed:
+                    problems[key] = self._failed[cik, key]
+                else:
                     unread += 1
-                    continue
-                read += 1
+                continue
             try:
                 _check(row["primaryUrl"] and row["primaryUrl"].endswith(".xml"), "No readable details. Open the filing.")
-                details[key] = self._report(row, lambda row=row: ownership(
+                details[key] = self._report(cik, row, lambda row=row: ownership(
                     self._sec(row["primaryUrl"], FORM4_BYTES, "application/xml"), cik))
             except Unavailable as problem:
-                problems[key] = str(problem)
+                problems[key] = self._failed[cik, key] = str(problem)
         tickers = source.get("tickers")
         listed = type(tickers) is list and saved["ticker"] in [
             str(value).upper().replace(".", "-") for value in tickers]
@@ -519,7 +532,7 @@ class NewsDesk:
             table, notes, used = None, set(), []
             for row in filed:
                 url = row["indexUrl"].replace("-index.html", ".txt")
-                report = self._report(row, lambda url=url, row=row: holdings(
+                report = self._report(cik, row, lambda url=url, row=row: holdings(
                     self._sec(url, REPORT_BYTES, "text/plain"), row["filingDate"]))
                 _check(report["period"] == period)
                 if report["kind"] == "NEW HOLDINGS":

@@ -108,6 +108,12 @@ class ParserTests(unittest.TestCase):
         self.assertFalse(news.ownership(form4(trade("P", "A")), CIK)["otherIssuer"])
         self.assertTrue(news.ownership(form4(trade("P", "A"), issuer="202"), CIK)["otherIssuer"])
 
+    def test_long_insider_reports_are_refused_not_cut(self):
+        full = [trade("S", "D")] * news.MAX_TRADES
+        self.assertEqual(len(news.ownership(form4(*full), CIK)["sales"]), news.MAX_TRADES)
+        with self.assertRaisesRegex(news.Unavailable, "too long"):
+            news.ownership(form4(*full, trade("S", "D")), CIK)
+
     def test_hostile_or_malformed_xml_is_refused(self):
         good = form4(trade("P", "A"))
         for bad in (form4(trade("P", "A"), head='<!DOCTYPE x [<!ENTITY a "b">]>'), b"", b"<html></html>", b"\xff\xfe<\x00",
@@ -267,6 +273,28 @@ class DeskTests(DeskCase):
         self.assertEqual(found[accession(1)]["problem"], news.BAD_DATA)
         self.assertIn("Open the filing", found[accession(3)]["problem"])
         self.assertTrue(found[accession(2)]["insider"])
+
+    def test_repeated_failures_do_not_block_other_reports(self):
+        self.add()
+        self.replies[filings.endpoint(CIK)] = submissions([row("4", n) for n in range(1, 8)])
+        self.replies.update({self.url(n): b"<html>" for n in range(1, 8)})
+        newest = [r["accession"] for r in self.company()["rows"]]
+        good = newest[-1]
+        self.replies[self.url(next(n for n in range(1, 8) if accession(n) == good))] = form4(trade("P", "A"))
+        found = self.company()
+        self.assertEqual(found["unread"], 0)
+        self.assertTrue(found["rows"][-1]["insider"])
+        self.assertEqual({r["problem"] for r in found["rows"][:-1]}, {news.BAD_DATA})
+
+    def test_shared_report_is_judged_for_each_company(self):
+        rows = [dict(form="4", accession=accession(1), acceptedUTC="2030-02-20T14:00:00Z", filingDate="2030-02-20",
+                     periodEnd=None, indexUrl="x", items="", amendment=False, primaryUrl=self.url(1))]
+        other = "0000000202"
+        self.desk._store({"companies": [{"cik": c, "name": "Demo", "ticker": "DEMO"} for c in (CIK, other)], "managers": []})
+        self.replies[self.url(1)] = form4(trade("P", "A"))
+        with patch.object(self.desk, "_submissions", return_value=({"tickers": ["DEMO"]}, rows)):
+            flags = [self.company(c)["rows"][0]["insider"]["otherIssuer"] for c in (CIK, other)]
+        self.assertEqual(flags, [False, True])
 
     def test_amendments_link_only_to_a_certain_original(self):
         self.add()
