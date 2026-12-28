@@ -231,32 +231,37 @@ def _set_choice(value):
 
 def _write_folder(key_id, pem):
     directory = _writable_folder()
-    drafts, backup = [], ".old-" + secrets.token_hex(8)
+    drafts, backups = {}, {}
     try:
         # Finish both files first, so a full disk cannot touch the current key.
-        for data in (key_id, pem):
-            drafts.append(_draft(directory, data + b"\n"))
+        for name, data in ((ID_FILE, key_id), (KEY_FILE, pem)):
+            drafts[name] = _draft(directory, data + b"\n")
+        for name in drafts:
+            backup = ".old-" + secrets.token_hex(8)
+            try:
+                os.link(name, backup, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+                backups[name] = backup
+            except FileNotFoundError:
+                pass
+        placed = []
         try:
-            os.link(ID_FILE, backup, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
-            saved = True
-        except FileNotFoundError:
-            saved = False
-        _place(directory, drafts[0], ID_FILE)
-        try:
-            _place(directory, drafts[1], KEY_FILE)
+            for name, draft in drafts.items():
+                _place(directory, draft, name)
+                placed.append(name)
+            os.fsync(directory)
         except BaseException:
-            # The key was not replaced, so put its matching ID back.
-            if saved:
-                _place(directory, backup, ID_FILE)
-            else:
-                _drop(directory, ID_FILE)
+            # Put the earlier pair back, even if the failure came after both files changed.
+            for name in placed:
+                if name in backups:
+                    _place(directory, backups[name], name)
+                else:
+                    _drop(directory, name)
             raise
         _drop(directory, OLD_ID_FILE)
-        os.fsync(directory)
     except OSError:
         raise Failure("files") from None
     finally:
-        for name in (*drafts, backup):
+        for name in (*drafts.values(), *backups.values()):
             _drop(directory, name)
         os.close(directory)
 
