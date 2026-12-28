@@ -100,6 +100,12 @@ def summary(data):
         lines.append(label+" · "+w["state"]+" · "+local(w["start"])+" to "+local(w["end"])+" (end excluded)")
     for n in data["intake"]["nights"]:
         lines.append("Overnight "+n["state"]+" · "+local(n["due"] or n["start"]))
+    projection=station["annualProjection"]
+    if projection:
+        lines.append("Approximate journal growth, excluding backups")
+        lines.extend(f'{y}y  {value/2**20:.1f} MiB' for y,value in projection.items())
+    else:
+        lines.append("Growth estimate pending seven days of weather history.")
     lines.extend(data["operations"]["alerts"])
     lines.append(f'Receipts {data["count"]}  |  Forecasts {len(data["rows"])}  |  {data["free"]/2**30:.1f} GiB free on journal volume')
     lines.append("Backup file dated "+local(station["backup"]) if station["backup"] else "No station backup detected.")

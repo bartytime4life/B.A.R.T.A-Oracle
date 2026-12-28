@@ -27,6 +27,8 @@ No key is needed for public markets. Use this view only for your own trading as 
 
 ## Contract research and forecast validation
 
+Open the [Linux station menu](docs/STATION58.md) with `sh Station.sh menu` for cooldowns, individual weather checks, backup verification and optional timer controls. Recurring operation requires explicit approval.
+
 Use [Forecast operations](docs/OPERATIONS57.md) to review missed windows, seasonal coverage and progress through the primary and replication samples. An eligible outcome requires a qualifying afternoon forecast and verified climate report. All counts are for research only.
 
 For [station checks and recovery](docs/CONTINUITY56.md), select **Check weather once**. The optional Linux weather timer stays off until confirmed. Use Health to inspect overnight gaps and verify the public journal before interpreting results.

@@ -164,3 +164,28 @@ class Station(unittest.TestCase):
             self.assertIsNone(snap["nextTick"])
             self.assertIn("ABSTAIN",station.summary(snap))
         self.assertEqual(before,f.audit(self.home))
+
+@unittest.skipUnless(sys.platform=="linux","Linux station")
+class Update(unittest.TestCase):
+    def test_changed_revision_and_busy_ledger_prevent_update(self):
+        from scripts import station_update as u
+        from storage import exclusive_ledger
+        base="a"*40
+        target="b"*40
+        def git(*args):
+            return {"remote":next(iter(u.ORIGINS)),"branch":"main","status":"","rev-parse":
+                    target if args[-1]=="FETCH_HEAD" else base}.get(args[0],"")
+        with TemporaryDirectory() as t, patch.object(u,"git",side_effect=git) as commands, \
+                patch.object(u,"ledger_home",return_value=Path(t)), patch.object(f,"scheduler",return_value="off"):
+            with self.assertRaises(ValueError):
+                u.update("c"*40)
+            with exclusive_ledger(Path(t)),self.assertRaises(ValueError):
+                u.update(target)
+            self.assertFalse(any(c.args[0]=="merge" for c in commands.call_args_list))
+
+    def test_interrupted_fetch_never_applies(self):
+        from scripts import station_update as u
+        with patch.object(u,"git",side_effect=[next(iter(u.ORIGINS)),"main","","a"*40,TimeoutError()]) as calls:
+            with self.assertRaises(TimeoutError):
+                u.update("b"*40)
+            self.assertEqual(calls.call_args.args[0],"fetch")

@@ -13,7 +13,7 @@ case "${1:-menu}" in
     command -v zenity >/dev/null || fail 'Run Station.sh help for terminal controls.'
     choice=$(zenity --list --title='Oracle · Public weather' --height=530 --width=470 \
         --column=Action --column='Central Park · Research only' --hide-column=1 --print-column=1 \
-        next 'Show next forecast and cooldowns' weather 'Check weather once and lock eligible paper forecasts' \
+        check-update 'Check merged main' next 'Show next forecast and cooldowns' weather 'Check weather once and lock eligible paper forecasts' \
         health 'Check storage and launcher' verify 'Verify the public journal' backup 'Back up and check the public journal' \
         recovery 'Check the latest backup against the journal' timer-on 'Enable weather timer for this session…' \
         timer-restart 'Restart active weather timer…' timer-off 'Stop weather timer' \
@@ -23,7 +23,7 @@ case "${1:-menu}" in
       timer-on|timer-restart)
         zenity --question --text='Approve public NWS checks twice an hour for this user session, including overnight? Eligible forecasts will be permanent.' || exit 0
         set -- "$choice" --confirm-recurring ;;
-      next|weather|health|verify|backup|recovery|timer-off|desktop-status|desktop-stop) set -- "$choice" ;;
+      check-update|next|weather|health|verify|backup|recovery|timer-off|desktop-status|desktop-stop) set -- "$choice" ;;
       *) exit 0 ;;
     esac
     if msg=$(/bin/sh "$self" "$@" 2>&1);then
@@ -34,6 +34,8 @@ case "${1:-menu}" in
   next|status) station next ;;
   json) station next --json ;;
   weather) station collect --weather-only ;;
+  check-update) "$py" -I -B scripts/station_update.py ;;
+  update) [ "$#" = 2 ] || fail 'Supply the full reviewed main revision.'; "$py" -I -B scripts/station_update.py "$2" ;;
   health) "$py" -I -B scripts/desktop_check.py ;;
   verify) station verify ;;
   backup) station backup-check ;;
@@ -45,5 +47,5 @@ case "${1:-menu}" in
   desktop-status) exec /bin/sh Start-Kalshi.sh --status ;;
   desktop-stop) exec /bin/sh Start-Kalshi.sh --stop ;;
   open) exec "$py" -E -s -B oracle.py ;;
-  *) echo 'Choose menu, next, json, weather, verify, backup, recovery, health, open, desktop-status, desktop-stop, timer-on, timer-restart or timer-off.' ;;
+  *) echo 'Choose menu, check-update, update, next, json, weather, verify, backup, recovery, health, open, desktop-status, desktop-stop, timer-on, timer-restart or timer-off.' ;;
 esac
