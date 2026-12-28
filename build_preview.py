@@ -23,7 +23,7 @@ def build() -> str:
     page = page.replace('<link rel="stylesheet" href="styles.css">','<style>'+style+'</style>')
     page = page.replace('<script src="equitai.js"></script>', '<script>'+bundle().decode('ascii')+'</script>')
     for name in ('treasury','quant','science','ecb','regimes','physical','radar','quarterly','surveillance','timing','allocation','payroll','economic','statement16','ghost','chronology','population','trajectory','proof','reconstruction','xray','coverage','recovery','rollover','policy','macro',
-                 'contract_math','research','kalshi','app'):
+                 'contract_math','cpi','research','kalshi','app'):
         src = (WEB / (name+'.js')).read_text('utf-8')
         if '</script' in src.lower():
             raise ValueError('Unexpected script closing tag')

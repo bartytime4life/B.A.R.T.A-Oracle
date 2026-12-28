@@ -1,5 +1,9 @@
 # Oracle architecture and living roadmap
 
+## CPI research · in review
+
+[First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. No reliable improvement over baselines. Fed and weather remain source examples. ABSTAIN.
+
 ## Linux storage and prediction research · in review
 
 Desktop installation and terminal startup share [ledger selection and conflict handling](STORAGE.md). Temporary-ledger checks cover alternate launch order, duplicate access, backup verification and recovery to an unused destination.

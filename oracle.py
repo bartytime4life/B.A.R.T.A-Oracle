@@ -29,6 +29,7 @@ STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
     "/contract_math.js": "contract_math.js",
+    "/cpi.js": "cpi.js",
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
     "/physical.js": "physical.js",

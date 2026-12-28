@@ -171,6 +171,29 @@ def check_kalshi(p, go, online, check_size):
         expect(p.locator("#ksDetail")).to_have_count(0)
         assert get.call_count == 5
 
+def check_cpi_lock(browser):
+    # Fixed time, disposable ledger. No account reader or live quote requests.
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, patch("core.time") as clock:
+        clock.time.return_value = 1799700000
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1300, "height": 800})
+        p.set_default_timeout(5000)
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:cpi"]')
+            expect(p.locator("#cpiLock button")).to_be_disabled()
+            p.check("#cpiLock input")
+            p.click("#cpiLock button")
+            expect(p.locator("#cpiLock")).to_contain_text("Practice forecast saved")
+            p.click('nav [data-action="go:forward"]')
+            expect(p.locator(".forwardCase")).to_contain_text("CPI53-202612")
+            p.click('nav [data-action="go:cpi"]')
+            expect(p.locator("#cpiLock")).to_contain_text("already in use")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def exercise(p, url, online, screenshots=None):
     errors=[]
     rejected=[]
@@ -217,6 +240,27 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
     check_kalshi(p, go, online, check_size)
+    go("cpi")
+    expect(p.locator("#cpiLab")).to_contain_text("64.29%")
+    expect(p.locator("#cpiScore")).to_contain_text("0.2465")
+    expect(p.locator("#top [data-action=export]")).to_have_count(0)
+    if not online:
+        expect(p.locator("#cpiLock")).to_contain_text("Offline preview")
+    p.click("#cpiAudit summary")
+    p.select_option("#cpiFilter", "miss")
+    expect(p.locator("#cpiRows tbody tr")).to_have_count(39)
+    p.select_option("#cpiPeriod", "2")
+    p.select_option("#cpiLoss", "log")
+    expect(p.locator("#cpiScore")).to_contain_text("0.5977")
+    for key,value in dict(bid="48",ask="52",slip=".25",fee="1.75").items():
+        p.fill("#cpiCosts input[name="+key+"]",value)
+    expect(p.locator("#cpiNet")).to_contain_text("54.00%")
+    p.fill("#cpiCosts input[name=bid]","52")
+    expect(p.locator("#cpiNet")).to_contain_text("bid below")
+    for key,content in (("fed","4.25%"),("nyc","CLINYC"),("cpi","first-print")):
+        p.select_option("#cpiSource",key)
+        expect(p.locator("#cpiExample")).to_contain_text(content)
+    check_size()
     go("health")
     expect(p.locator("#localHealth")).to_contain_text("Verified" if online else "Offline preview")
     go("forward")
@@ -754,7 +798,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('main')).to_contain_text('<b>probe</b>')
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','health','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
+        for mode in ['overview','health','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()
@@ -771,6 +815,7 @@ if __name__=='__main__':
         try:
             b=pw.chromium.launch(executable_path=os.getenv('ORACLE_TEST_BROWSER') or None)
             check_private_view(b)
+            check_cpi_lock(b)
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')
             for online,url in [(True,s.launch_url),(False,preview.as_uri())]:
