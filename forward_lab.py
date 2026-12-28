@@ -1,10 +1,11 @@
 """Append-only, operator-entered binary forecasts. No provider or account imports."""
 from datetime import datetime
-from math import sqrt
+from math import log, sqrt
 import re
 from statistics import fmean
 
 MARKER = "oracle-forward-v1"
+CPI_CASE = "CPI53-202612"
 
 
 def require(ok, reason="Invalid paper forecast."):
@@ -66,9 +67,15 @@ def band(hits, n):
     return [max(0, (center - radius)/scale), min(1, (center + radius)/scale)]
 
 
+def log_loss(p, y):
+    # Clip both endpoints only for this metric. Brier retains the exact forecast.
+    return -log(max(1e-6, min(1 - 1e-6, p if y else 1 - p)))
+
+
 def scores(rows):
     bins = [[] for _ in range(5)]
     scores, model, baseline, net = [], [], [], []
+    logs, paired_logs, market_logs = [], [], []
     for r in rows:
         if r.get("outcome") not in ("yes", "no"):
             continue
@@ -77,9 +84,12 @@ def scores(rows):
         bins[min(r["prob"] // 2000, 4)].append((estimate, y))
         score = (estimate - y)**2
         scores.append(score)
+        logs.append(log_loss(estimate, y))
         if "benchmarked" in r:
             midpoint = (r["ask"] + r["bid"]) / 20000
             model.append(score)
+            paired_logs.append(logs[-1])
+            market_logs.append(log_loss(midpoint, y))
             baseline.append((midpoint - y)**2)
             net.append(y * 10000 - r["ask"] - r["slip"] - r["fee"])
     calibration = []
@@ -92,6 +102,9 @@ def scores(rows):
                 void=sum(r.get("outcome") == "void" for r in rows),
                 brier=fmean(scores) if scores else None, matched=len(model),
                 paired=fmean(model) if model else None, midpoint=fmean(baseline) if model else None,
+                logLoss=fmean(logs) if logs else None,
+                pairedLog=fmean(paired_logs) if model else None,
+                midpointLog=fmean(market_logs) if model else None,
                 netUnits=sum(net) if net else None, calibration=calibration)
 
 

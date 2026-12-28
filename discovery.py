@@ -135,6 +135,7 @@ STUDIES = {
     "financing": ("financing", "release"),
     "ghost": ("ghost", "release"),
     "liquidity": ("liquidity", "release"),
+    "cpi": ("cpi_lab", "release"),
     "macro": ("macro", "release"),
     "payroll": ("payroll", "release"),
     "physical": ("physical", "release"),
