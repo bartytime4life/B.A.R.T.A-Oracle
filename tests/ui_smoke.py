@@ -479,6 +479,8 @@ def check_center(p, go, online, check_size):
                     p.fill("#fcInputs [name=depth]","0")
                     expect(p.locator("#fcNet")).to_contain_text("ABSTAIN")
                 if i in (0,9) and online:
+                    expect(p.locator("#fc55 .fcSignal")).to_have_count(3)
+                    expect(p.locator("#fc55 .fcLocal")).to_be_visible()
                     notice=p.locator("#fc55 .fcAdvice")
                     expect(notice).to_be_visible()
                     expect(notice).to_have_css("position","static")
@@ -487,6 +489,8 @@ def check_center(p, go, online, check_size):
                     p.click("#fcEnable")
                     p.once("dialog",lambda dialog:dialog.dismiss())
                     p.click("#fcAlerts")
+                    p.once("dialog",lambda dialog:dialog.dismiss())
+                    p.click("#fcBackup")
                     assert all(len(call.args)==1 for call in timer.call_args_list)
                 check_size()
             p.locator('button[data-action="theme"]').first.click()

@@ -1,0 +1,14 @@
+{
+  "source": "U.S. Energy Information Administration · Gasoline and Diesel Fuel Update",
+  "url": "https://www.eia.gov/petroleum/gasdiesel/",
+  "terms": "https://www.eia.gov/about/copyrights_reuse.php",
+  "release": "2026-12-22",
+  "reviewed": "2026-12-28",
+  "issued": null,
+  "received": null,
+  "units": "US dollars per gallon",
+  "series": ["Week of", "US regular gasoline", "US on-highway diesel"],
+  "rows": [["2026-12-07",3.464,5.286],["2026-12-14",3.393,5.015],["2026-12-21",3.324,4.786]],
+  "vintage": "One rotating bulletin. Earlier weeks as shown in this edition. Original publication times and revision history unavailable.",
+  "predictor": false
+}

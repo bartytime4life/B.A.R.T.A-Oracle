@@ -1302,3 +1302,18 @@ dialog::backdrop {
   #nwSignals td, #nwSignals th {white-space:normal;padding-inline:4px}
   #nwSignals td:last-child {white-space:nowrap}
 }
+
+/* Keep the monitor within the page grid, outside the navigation rail. */
+#fc55 .fcRibbon {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#fc55 .fcSignal {display:grid;gap:12px;align-content:start;min-width:0;padding:16px;border-radius:14px;
+  border:1px solid var(--line);background:linear-gradient(135deg,var(--tint),var(--panel));overflow-wrap:anywhere}
+#fc55 .fcSignal .split {flex-wrap:wrap;gap:6px}
+#fc55 .fcWait {font-size:clamp(17px,1.6vw,25px);font-weight:700;line-height:1.15}
+#fc55 .fcWait,#fc55 .fcLocal {font-variant-numeric:tabular-nums}
+#fc55 .fcStation p {margin:.45rem 0}
+#fc55 .fcStation>.split {flex-wrap:wrap;gap:8px}
+#fc55 .fcInset svg {display:block;width:100%;height:auto}
+@media(max-width:790px) {
+  #fc55 .fcRibbon {grid-template-columns:1fr}
+  #fc55 .fcSignal {gap:8px}
+}
