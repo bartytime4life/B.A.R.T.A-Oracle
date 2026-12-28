@@ -10,6 +10,29 @@ from build_preview import build
 from test_kalshi import book, listing, market
 
 
+def check_cpi_lock(browser):
+    # Fixed time, disposable ledger. No account reader or live quote requests.
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, patch("core.time") as clock:
+        clock.time.return_value = 1799700000
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1300, "height": 800})
+        p.set_default_timeout(5000)
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:cpi"]')
+            expect(p.locator("#cpiLock button")).to_be_disabled()
+            p.check("#cpiLock input")
+            p.click("#cpiLock button")
+            expect(p.locator("#cpiLock")).to_contain_text("Practice forecast saved")
+            p.click('nav [data-action="go:forward"]')
+            expect(p.locator(".forwardCase")).to_contain_text("CPI53-202612")
+            p.click('nav [data-action="go:cpi"]')
+            expect(p.locator("#cpiLock")).to_contain_text("already in use")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_private_view(browser):
     # Substitute the reader before the server starts. Never use operator files.
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.BalanceReader") as reader, \
@@ -170,29 +193,6 @@ def check_kalshi(p, go, online, check_size):
         expect(p.locator("#ksResult")).to_contain_text("No open contracts")
         expect(p.locator("#ksDetail")).to_have_count(0)
         assert get.call_count == 5
-
-def check_cpi_lock(browser):
-    # Fixed time, disposable ledger. No account reader or live quote requests.
-    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, patch("core.time") as clock:
-        clock.time.return_value = 1799700000
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        p = browser.new_page(viewport={"width": 1300, "height": 800})
-        p.set_default_timeout(5000)
-        try:
-            p.goto(server.launch_url)
-            p.click('nav [data-action="go:cpi"]')
-            expect(p.locator("#cpiLock button")).to_be_disabled()
-            p.check("#cpiLock input")
-            p.click("#cpiLock button")
-            expect(p.locator("#cpiLock")).to_contain_text("Practice forecast saved")
-            p.click('nav [data-action="go:forward"]')
-            expect(p.locator(".forwardCase")).to_contain_text("CPI53-202612")
-            p.click('nav [data-action="go:cpi"]')
-            expect(p.locator("#cpiLock")).to_contain_text("already in use")
-        finally:
-            p.close()
-            server.shutdown()
-
 
 def exercise(p, url, online, screenshots=None):
     errors=[]

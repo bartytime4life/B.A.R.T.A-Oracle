@@ -48,6 +48,11 @@ class FirstPrintTests(unittest.TestCase):
                 self.assertLess(lo, 0)
                 self.assertGreater(hi, 0)
 
+    def test_damaged_study_is_withheld(self):
+        from discovery import cpi_dashboard
+        with patch.object(lab, "RECENT", "0"*64):
+            self.assertIsNone(cpi_dashboard())
+
     def test_tampering_missingness_and_late_reports(self):
         with self.assertRaises(ValueError):
             lab.checked("evidence/cpi53-releases.json", "0"*64)
@@ -125,7 +130,7 @@ class FirstPrintTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     db.dispatch("cpiLock", payload)
                 self.assertEqual(db.dispatch("forwardReport")["rows"][0]["cohort"], "practice")
-                outcome = dict(step="resolve", input=dict(case=lab.CASE, outcome="no", evidence="Fixture"))
+                outcome = dict(step="resolve", input=dict(case=lab.CPI_CASE, outcome="no", evidence="Fixture"))
                 clock.time.return_value = 1799760600
                 with self.assertRaises(ValueError):
                     db.dispatch("forwardEntry", outcome)

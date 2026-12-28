@@ -8,7 +8,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import forward_lab
-import cpi_lab
 import io
 import json
 import os
@@ -470,7 +469,8 @@ class Core:
             _keys(p)
             return forward_lab.report(book.forecasts, now)
         if action in ("cpiStatus", "cpiLock"):
-            forecast = cpi_lab.practice()
+            import cpi_lab
+            forecast = cpi_lab.release()["practice"]
             spec = forecast["entry"]
             if action == "cpiStatus":
                 _keys(p)
@@ -483,9 +483,9 @@ class Core:
             return {"hash": _append(self.db, book, "prediction", entry, stamp)}
         if action == "forwardEntry":
             _keys(p, "step", "input")
-            if isinstance(p["input"], dict) and p["input"].get("case") == cpi_lab.CASE:
+            if isinstance(p["input"], dict) and p["input"].get("case") == forward_lab.CPI_CASE:
                 _check(p["step"] != "lock", "Use the CPI lab to lock this case.")
-                row = book.forecasts.get(cpi_lab.CASE)
+                row = book.forecasts.get(forward_lab.CPI_CASE)
                 if row and p["step"] == "resolve" and p["input"].get("outcome") != "void":
                     _check(now >= row["cutoff"] + 86400, "Wait for the scheduled CPI release.")
             entry = {"protocol": forward_lab.MARKER, **p}

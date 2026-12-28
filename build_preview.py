@@ -2,6 +2,7 @@
 from base64 import b64encode
 from pathlib import Path
 import argparse
+import re
 from datetime import datetime, timezone
 from feeds import read_snapshot, APP
 from discovery import bundle
@@ -22,8 +23,7 @@ def build() -> str:
     page = page.replace('<head>', f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     page = page.replace('<link rel="stylesheet" href="styles.css">','<style>'+style+'</style>')
     page = page.replace('<script src="equitai.js"></script>', '<script>'+bundle().decode('ascii')+'</script>')
-    for name in ('treasury','quant','science','ecb','regimes','physical','radar','quarterly','surveillance','timing','allocation','payroll','economic','statement16','ghost','chronology','population','trajectory','proof','reconstruction','xray','coverage','recovery','rollover','policy','macro',
-                 'contract_math','cpi','research','kalshi','app'):
+    for name in re.findall(r'<script src="([a-z0-9_]+)\.js"></script>', page):
         src = (WEB / (name+'.js')).read_text('utf-8')
         if '</script' in src.lower():
             raise ValueError('Unexpected script closing tag')

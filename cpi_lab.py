@@ -5,13 +5,12 @@ from math import log, sqrt
 from statistics import fmean
 
 import macro
-from forward_lab import band
+from forward_lab import CPI_CASE, band
 from physical import digest, require
 
 DESIGN = "5b39acb6c81dbed7b1ddc5eafc5a5d7fb46be6063e54a9eb52ea75afb99cfb15"
 CALENDAR = "ed251a7013117c6c006d73579be0e65aa34944675c7b3f2d0c1cea4f095bd524"
 RECENT = "07735cd0a61e6204b105cdfe7080bfdedd66294f37fc571123011e4eee70b8cb"
-CASE = "CPI53-202612"
 MODELS = ("year", "six", "expanding", "flat")
 
 
@@ -103,7 +102,7 @@ def practice():
     cutoff = datetime.fromisoformat(data["scheduled"]) - timedelta(days=1)
     estimates = probabilities(rows, data["month"], cutoff.strftime("%Y-%m-%dT%H:%M:%SZ"))
     require(rows[-1][1][:10] <= data["reviewed"] < cutoff.date().isoformat(), "CPI timing.")
-    entry = dict(case=CASE, cohort="practice", prob=round(10000*estimates["year"]),
+    entry = dict(case=CPI_CASE, cohort="practice", prob=round(10000*estimates["year"]),
                  cutoff=int(cutoff.timestamp()),
                  rule="BLS Dec 2026 US city CPI-U all items SA monthly first print > +0.2%. "
                       "CPI53 12m. Ignore revisions. Void if schedule changes or ambiguous.")

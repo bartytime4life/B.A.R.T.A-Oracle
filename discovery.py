@@ -154,16 +154,24 @@ def bundle():
     from liquidity import release as liquidity_release
     from quarterly import timeline
     import surveillance, preservation, timing, allocation, payroll, economic, macro, policy, rollover, recovery, coverage_lab, xray, reconstruct, accounting, trajectory, population, chronology, filing_review, ghost, statement16
-    import cpi_lab
-    data = dict(cpi=cpi_lab.release(),
-                statement16=statement16.release(), ghost=ghost.release(), chronology=chronology.release(), filingReview=filing_review.receipts(), population=population.release(), trajectory=trajectory.release(), proof=accounting.release(), reconstruction=reconstruct.release(), xray=xray.release(), coverage=coverage_lab.release(), recovery=recovery.dashboard(), rollover=rollover.release(), policy=policy.release(), macro=macro.release(), economic=economic.release(), payroll=payroll.release(), allocation=allocation.release(), timing=timing.release(), preservation=preservation.release(), surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
+    data = dict(statement16=statement16.release(), ghost=ghost.release(), chronology=chronology.release(), filingReview=filing_review.receipts(), population=population.release(), trajectory=trajectory.release(), proof=accounting.release(), reconstruction=reconstruct.release(), xray=xray.release(), coverage=coverage_lab.release(), recovery=recovery.dashboard(), rollover=rollover.release(), policy=policy.release(), macro=macro.release(), economic=economic.release(), payroll=payroll.release(), allocation=allocation.release(), timing=timing.release(), preservation=preservation.release(), surveillance=surveillance.release(), quarterly=timeline(), liquidity=liquidity_release(), assetQuality=quality_release(), distressStudy=distress_release(), returnStudy=return_release(), creditStudy=credit_release(), financing=financing_release(), physical=physical_release(), closeReview=settlements.close_review(), settlementSha256=settlements.PIN,
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
+                cpi=cpi_dashboard(),
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
                 source="https://github.com/equitai/point-in-time-quant-benchmark",
                 licenseUrl="https://creativecommons.org/licenses/by/4.0/")
     return ("globalThis.EquitAI=" + canonical(data).replace("<", "\\u003c") + ";").encode()
+
+
+def cpi_dashboard():
+    """A changed public receipt disables only the CPI lab."""
+    try:
+        import cpi_lab
+        return cpi_lab.release()
+    except (ImportError, OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
 
 
 def candidates(provider, raw, now):

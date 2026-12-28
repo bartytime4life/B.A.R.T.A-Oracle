@@ -5,6 +5,7 @@ import re
 from statistics import fmean
 
 MARKER = "oracle-forward-v1"
+CPI_CASE = "CPI53-202612"
 
 
 def require(ok, reason="Invalid paper forecast."):

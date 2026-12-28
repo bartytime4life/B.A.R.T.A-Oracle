@@ -2,7 +2,13 @@
 
 // Public receipts only. No provider requests, account imports or automatic journal writes.
 async function cpiLab() {
-  const d = globalThis.EquitAI.cpi, f = d.practice;
+  const d = globalThis.EquitAI.cpi;
+  if (!d) {
+    main.innerHTML = title("CPI forecast lab","Evidence unavailable",tag("ABSTAIN","gold")) +
+      '<section class="card">Restore the reviewed CPI evidence before using this study.</section>';
+    return;
+  }
+  const f = d.practice;
   const link = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
   const change = x => (x > 0 ? "+" : "") + num(x / 10, 1) + "%";
   const utc = stamp => stamp.slice(0, 16).replace("T", " ") + " UTC";
