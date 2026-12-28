@@ -454,6 +454,10 @@ def check_center(p, go, online, check_size):
                     expect(p.locator("#fcNet")).to_contain_text("54.00%")
                     p.fill("#fcInputs [name=depth]","0")
                     expect(p.locator("#fcNet")).to_contain_text("ABSTAIN")
+                if i in (0,9) and online:
+                    notice=p.locator("#fc55 .fcAdvice")
+                    expect(notice).to_be_visible()
+                    expect(notice).to_have_css("position","static")
                 if i==9 and online:
                     p.once("dialog",lambda dialog:dialog.dismiss())
                     p.click("#fcEnable")

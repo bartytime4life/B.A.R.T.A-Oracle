@@ -105,7 +105,7 @@ function forward55() {
     if(live.sync==="unknown")messages.push("Clock status unknown. Verify the system time locally.");
     if(!live.watching&&live.timer!=="active")messages.push(live.timer==="off"?
         "No collector is running. Check weather manually to record eligible forecasts.":"Timer status unknown. Check the Linux session.");
-    return messages.length?`<aside class="fcAdvice"><b>Needs attention</b><ul>${messages.map(s=>"<li>"+esc(s)+"</li>").join("")}</ul></aside>`:"";
+    return messages.length?`<section class="fcAdvice" aria-label="Collection notices"><b>Needs attention</b><ul>${messages.map(s=>"<li>"+esc(s)+"</li>").join("")}</ul></section>`:"";
   }
   function explain(r){
     if(!r)return "";
