@@ -66,10 +66,13 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=desktop())
-    parser.add_argument("--home", type=Path, default=os.environ.get("ORACLE_HOME") or "~/.barta-oracle")
+    parser.add_argument("--home", type=Path)
     args = parser.parse_args()
     try:
-        trusted = install(args.folder.expanduser().absolute(), args.home.expanduser().absolute())
+        # The recommended -I invocation excludes the checkout from the import path.
+        sys.path.insert(0, str(ROOT))
+        from storage import ledger_home
+        trusted = install(args.folder.expanduser().absolute(), ledger_home(args.home))
     except (ValueError, OSError) as exc:
         raise SystemExit(str(exc) if isinstance(exc, ValueError) else
                          "Could not write the desktop shortcut. Choose a writable folder.") from None

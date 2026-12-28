@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import os
 from pathlib import Path
 import socket
@@ -67,7 +68,9 @@ class Activation:
         self.address = address
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 
-    def claim(self) -> bool:
+    def claim(self, home=None) -> bool:
+        # Compare directories without passing a local path or session link.
+        self.identity = hashlib.sha256(os.fsencode(Path(home or ".").resolve())).digest()
         try:
             self.listener.bind(self.address)
         except OSError as error:
@@ -76,7 +79,8 @@ class Activation:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
                 peer.settimeout(15)
                 peer.connect(self.address)
-                if peer.recv(1) != b"1":
+                peer.sendall(self.identity)
+                if peer.recv(1) != b"Y":
                     raise OSError("Reopen failed.")
             return False
         self.listener.listen(4)
@@ -92,8 +96,10 @@ class Activation:
             try:
                 credentials = connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
                 _, uid, _ = struct.unpack("iII", credentials)
-                ok = uid == os.geteuid() and open_dashboard(url)
-                connection.sendall(b"1" if ok else b"0")
+                connection.settimeout(0.5)
+                ok = (uid == os.geteuid() and connection.recv(32, socket.MSG_WAITALL) == self.identity
+                      and open_dashboard(url))
+                connection.sendall(b"Y" if ok else b"N")
             except OSError:
                 pass
 
@@ -107,7 +113,7 @@ def run(args, server_type) -> int:
     activation = Activation(f"\0barta-oracle-kalshi-{os.geteuid()}")
     with activation.listener:
         try:
-            if not activation.claim():
+            if not activation.claim(args.home):
                 return 0
             error = preflight()
             if error:
