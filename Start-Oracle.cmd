@@ -11,7 +11,7 @@ if errorlevel 1 goto missing
 python.exe oracle.py
 goto finished
 :missing
-echo Oracle needs Python 3.11 or later. Nothing was installed.
+echo Oracle needs Python 3.12 or later. Nothing was installed.
 pause
 exit /b 1
 :finished

@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Use the source tree with Python 3.11+ and a new folder on private high-capacity storage. Confirm the mount first. Run only for your own non-commercial research, subject to current provider terms. This command makes 13 HTTPS requests to public provider examples. It uses no brokerage, paid trial, customer key or background process.
+Use the source tree with Python 3.12+ and a new folder on private high-capacity storage. Confirm the mount first. Run only for your own non-commercial research, subject to current provider terms. This command makes 13 HTTPS requests to public provider examples. It uses no brokerage, paid trial, customer key or background process.
 
 ```sh
 python3 us_history.py /mnt/DATA14TB/Oracle/us/2026-12-26
