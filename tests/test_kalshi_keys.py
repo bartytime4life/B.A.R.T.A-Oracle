@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -125,7 +126,21 @@ class StorageTests(unittest.TestCase):
         with patch.object(ks.os, "fsync", side_effect=OSError("synthetic")), self.assertRaises(ks.Failure):
             ks.save(*new_key(), "folder")
         self.assertEqual(self.loaded(), old)
+        # The folder itself can fail to sync after both files were replaced.
+        sync = os.fsync
+
+        def late(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("synthetic")
+            sync(fd)
+        with patch.object(ks.os, "fsync", late), self.assertRaisesRegex(ks.Failure, "files"):
+            ks.save(*new_key(), "folder")
+        self.assertEqual(self.loaded(), old)
+        self.assertEqual(len(list(self.folder.iterdir())), 2)
         ks.remove()
+        with patch.object(ks.os, "fsync", late), self.assertRaisesRegex(ks.Failure, "files"):
+            ks.save(*new_key(), "folder")
+        self.assertEqual(list(self.folder.iterdir()), [])
         ks.save(*old, "store")
         with patch.object(FakeStore, "broken", True), self.assertRaisesRegex(ks.Failure, "store"):
             ks.save(*new_key(), "store")
