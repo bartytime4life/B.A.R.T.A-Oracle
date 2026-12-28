@@ -1,5 +1,7 @@
 # Testing a probability before the outcome
 
+The [CPI lab](CPI53.md) adds a fixed practice rule with a separate publication time. The journal also reports mean natural log loss, limiting probabilities to 0.000001–0.999999 for that metric only. Matched forecast and midpoint log losses use the same resolved pairs. Lower scores are better.
+
 Use this workspace privately for your own research. Only the local Python app can access the ledger. **System health** verifies the ledger, shows whether the optional reader was enabled at launch, and links to recovery and backup controls. It makes no provider requests. A verified ledger says nothing about the validity of forecasts or the permissions of an API key.
 
 ## Record a prospective forecast

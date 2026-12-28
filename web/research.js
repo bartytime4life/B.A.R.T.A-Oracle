@@ -140,10 +140,13 @@ async function forwardLab() {
       ${heading("Forecast performance",tag("Paper only","blue"))}
       <div class="labFacts">
         ${metric("Brier score",num(group.brier,4),group.resolved+" resolved")}
+        ${metric("Log loss",num(group.logLoss,4),"Natural logarithm")}
         ${metric("Matched score",num(group.paired,4),group.matched+" paired")}
         ${metric("Midpoint score",num(group.midpoint,4),"Same cases")}
         ${metric("Paper net",group.netUnits == null ? "—" : usd(group.netUnits/10000,4),"One Yes per pair")}
       </div>
+      <p>Log loss penalizes confident misses. Probabilities are clipped to 0.000001–0.999999 for this score.
+      Matched log loss · forecast ${num(group.pairedLog,4)} · midpoint ${num(group.midpointLog,4)}.</p>
       <p>Brier score is the mean squared difference between the forecast and the outcome (Yes = 1, No = 0).
       Lower is better. The matched columns compare the same cases. Paper net buys one Yes at the entered ask
       plus slippage and fee, then holds to settlement. This is a cost illustration, independent of your forecasts.</p>

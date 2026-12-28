@@ -399,7 +399,8 @@ class Core:
                     self._verified(deep=True)
                     name = f"Oracle-{int(time.time())}-{secrets.token_hex(5)}.sqlite3"
                     return _copy(self.db, self.path.parent / "backups" / name)
-                read_only = action in ("verify", "events", "dataset", "status", "trials", "forwardReport")
+                read_only = action in ("verify", "events", "dataset", "status", "trials", "forwardReport",
+                                       "cpiStatus")
                 self.db.execute("BEGIN" if read_only else "BEGIN IMMEDIATE")
                 try:
                     book = self._verified(deep=action == "verify")
@@ -467,8 +468,26 @@ class Core:
         if action == "forwardReport":
             _keys(p)
             return forward_lab.report(book.forecasts, now)
+        if action in ("cpiStatus", "cpiLock"):
+            import cpi_lab
+            forecast = cpi_lab.release()["practice"]
+            spec = forecast["entry"]
+            if action == "cpiStatus":
+                _keys(p)
+                return dict(asOf=now, registered=spec["case"] in book.forecasts)
+            _keys(p, "confirmed", "receipt")
+            _check(p["confirmed"] is True and p["receipt"] == forecast["receipt"],
+                   "Review the current BLS schedule and practice rules first.")
+            _check(stamp[:10] >= forecast["reviewed"], "Check the local clock.")
+            entry = dict(protocol=forward_lab.MARKER, step="lock", input=spec)
+            return {"hash": _append(self.db, book, "prediction", entry, stamp)}
         if action == "forwardEntry":
             _keys(p, "step", "input")
+            if isinstance(p["input"], dict) and p["input"].get("case") == forward_lab.CPI_CASE:
+                _check(p["step"] != "lock", "Use the CPI lab to lock this case.")
+                row = book.forecasts.get(forward_lab.CPI_CASE)
+                if row and p["step"] == "resolve" and p["input"].get("outcome") != "void":
+                    _check(now >= row["cutoff"] + 86400, "Wait for the scheduled CPI release.")
             entry = {"protocol": forward_lab.MARKER, **p}
             return {"hash": _append(self.db, book, "prediction", entry, stamp)}
         if action == "record":
