@@ -1126,3 +1126,32 @@ dialog::backdrop {
 #ksAccount .ksPermission {flex-direction:row;gap:10px;align-items:center;color:var(--ink);cursor:pointer;font-size:14px}
 #ksReadOnly {width:19px;height:19px;min-height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
 #ksShutdown {font-size:13px;color:var(--muted)}
+
+/* Local research tools */
+#forwardLab, #localHealth, #ksLab {min-width:0;overflow-wrap:anywhere}
+.labFacts, .labInputs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:12px;min-width:0}
+.labFacts .metric {min-width:0;padding:15px;background:var(--layer);border-radius:10px;border:1px solid var(--line)}
+.labFacts .value {font-size:clamp(16px,1.4vw,23px);font-variant-numeric:tabular-nums;margin:6px 0}
+.labInputs label {min-width:0}
+.labInputs select {width:100%}
+.labCheck {flex-direction:row;align-items:center;gap:12px;color:var(--ink);cursor:pointer}
+.labCheck input {width:18px;min-height:18px;flex:none;accent-color:var(--accent)}
+#ksLab .split, #forwardLab .split, #localHealth .split {flex-wrap:wrap;gap:10px}
+#ksLab details, .forwardCase {min-width:0}
+#ksLab summary, .forwardCase summary {cursor:pointer;font-weight:600}
+#ksLab details[open] summary, .forwardCase[open] summary {margin-bottom:16px}
+#ksPair {margin-top:10px}
+#ksLab .statline {flex-wrap:wrap}
+.labRange, .calBin {display:grid;align-items:center;grid-template-columns:65px minmax(70px,1fr) max-content;gap:14px;font-size:12px;font-variant-numeric:tabular-nums}
+.labRange div, .calTrack {position:relative;height:9px;border-radius:6px;background:var(--grid)}
+.labRange i, .calTrack i {display:block;height:100%;background:var(--blue);border-radius:6px}
+.labRange b, .calTrack b {position:absolute;top:-4px;height:17px;width:2px;background:var(--amber)}
+.calTrack i {position:absolute;opacity:.55}
+.calTrack em {position:absolute;top:-2px;margin-left:-6px;width:13px;height:13px;background:var(--accent);border:2px solid var(--panel);border-radius:50%}
+#forwardLab [role=alert]:empty {display:none}
+#forwardLab .card {min-width:0}
+@media (max-width:560px) {
+  .calBin, .labRange {grid-template-columns:auto 1fr;gap:9px}
+  .calTrack, .labRange div {grid-row:2;grid-column:1/-1;margin:0 6px}
+  .calBin span, .labRange strong {text-align:right}
+}

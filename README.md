@@ -13,7 +13,7 @@ Historical data includes daily ECB exchange rates, Treasury yields and selected 
 1. Extract the entire ZIP to a directory you control. Keep the web folder with the Python files. For actual research data use a private encrypted volume. Ledger files, CSV archives, journals and exports are unencrypted at the application layer. Keep personal account data and credentials out.
 2. With Python 3.12 or newer including SQLite, double-click **Start-Oracle.cmd** on Windows. On macOS use **Start-Oracle.command** or run `python3 oracle.py` in Terminal. On Linux run `sh Start-Oracle.command`. If the Windows launcher is unavailable, open a terminal in the extracted folder and run `py -3 oracle.py`. No administrator rights, Node packages, Python packages, API keys or GPU required for the app.
 3. A browser window opens on a random loopback port. Keep that terminal open. If the launch page is missing, stop with Ctrl+C and run `python3 oracle.py --no-browser` (Windows uses `py -3` in place of `python3`). Open the printed private session link on that same computer. Never share this link.
-4. Press Ctrl+C in the terminal when done. Closing the tab alone leaves the local process running. The ledger remains at `~/.barta-oracle/oracle.sqlite3` unless overridden by `--home` or `ORACLE_HOME`. Use one process per ledger. Verify any DATA14TB mount before writing to it. Store large files outside this source tree on designated high-capacity storage. Direct the optional archive commands there explicitly.
+4. Press Ctrl+C in the terminal when done. Closing the tab alone leaves the local process running. The [storage guide](docs/STORAGE.md) describes the shared Linux workspace, default directory and explicit overrides. Use one process per ledger. Verify any DATA14TB mount before writing to it. Store large files outside this source tree on designated high-capacity storage. Direct the optional archive commands there explicitly.
 
 The companion single-file HTML works offline in a modern browser, including the strategy engine and simulator. The preview keeps its journal only in memory. Export it before reloading. Use the Python launchers for the persistent ledger, validated imports, paper orders, verification and backups. A mobile file previewer may block JavaScript. Do not expose the local server to the LAN to get around that.
 
@@ -24,6 +24,10 @@ Launch the local Python app, open **Kalshi markets** and choose **Load markets**
 No key is needed for public markets. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
 
 **Optional Linux balance view.** Review [local setup and read-only permissions](docs/KALSHI.md#private-balance-on-linux). Run `/usr/bin/python3 -I -B install_desktop.py` once from this directory, then open **B.A.R.T.A Oracle** on the desktop. Alternatively run `sh Start-Kalshi.sh`. Launch checks the files offline. After you confirm permissions, **Check connection** makes one read without displaying amounts. **Show balance** and **Refresh balance** each make a separate read. Use **Shut down Oracle** when finished. The usual research launcher leaves private access off.
+
+## Contract research and forecast validation
+
+Open **Kalshi markets** and load a contract and its bids to examine the **Contract lab**. Check the applicable fee model first. The calculator uses only the displayed public book. No data flows from this view into the **Forecast journal**. The journal records your own locked probabilities, optional benchmarks and sourced outcomes in the local paper ledger. Use **System health** for deep verification, backup controls and recovery guidance. See the [walkthrough, calculations and limitations](docs/PREDICTION-LAB.md).
 
 ## A five-minute evaluation
 
@@ -50,6 +54,7 @@ Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme
 | Company filings | [Financial X-Ray](docs/XRAY.md) · [Quarter bridge](docs/RECONSTRUCTION.md) · [Accounting proof](docs/ACCOUNTING.md) · [Trajectories](docs/TRAJECTORIES.md) · [Population lab](docs/POPULATION.md) · [Recovery replay](docs/CHRONOLOGY.md) · [Ghost registry](docs/GHOST.md) · [Statement lab](docs/STATEMENT16.md) · [Coverage lab](docs/COVERAGE.md) · [Recovery lab](docs/RECOVERY.md) · [Capital review](docs/ROLLOVER.md) · [Quarterly watch](docs/QUARTERLY.md) |
 | Credit and distress | [Distress radar](docs/LIQUIDITY.md) · [Lender distress](docs/DISTRESS.md) · [Secured parties and forecasting](docs/CREDIT-STUDY.md) · [After-cost return study](docs/CREDIT-RETURNS.md) · [Disclosure lab](docs/SURVEILLANCE.md) · [Capital preservation](docs/CAPITAL-REVIEW.md) · [Event timing](docs/TIMING.md) |
 | Economy | [Fed and refinancing](docs/POLICY.md) · [Inflation and rates](docs/INFLATION-RATES.md) · [Economic vintages](docs/ECONOMIC-VINTAGES.md) · [Payroll replay](docs/PAYROLL.md) · [Allocation lab](docs/ALLOCATION.md) |
+| Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) |
 | Freight and equipment | [Physical economy](docs/PHYSICAL-ECONOMY.md) · [Fleet monitoring](docs/FLEET.md) |
 
 ## What the checks establish
@@ -77,7 +82,7 @@ python3 build_preview.py ../Oracle-Preview.html
 The optional browser test requires Playwright for Python and a matching installed Chromium. The test uses a disposable home, a new browser profile and no account. Use a dedicated virtual environment if installing QA tools.
 
 ```sh
-python3 -m pip install playwright==1.62.0
+python3 -m pip install playwright==1.66.1
 python3 -m playwright install chromium
 python3 tests/ui_smoke.py
 ```

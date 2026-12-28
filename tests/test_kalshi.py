@@ -73,6 +73,13 @@ class KalshiTests(unittest.TestCase):
                 self.reader.read(payload)
         self.opener.assert_not_called()
 
+    def test_resolution_is_distinct_from_trading_close(self):
+        self.reply(listing(market(expected_expiration_time="2030-01-03T19:00:00Z")))
+        row = self.reader.read(self.series)["markets"][0]
+        self.assertEqual(row["expected"], "2030-01-03T19:00:00+00:00")
+        self.assertNotEqual(row["close"], row["expected"])
+        self.assertIsNone(kalshi._market(market(), "DEMO")["expected"])
+
     def test_bounded_pages_sort_dedup_and_scheduled_close(self):
         self.reply(listing(market(), cursor="next+/=&"),
                    listing(market(), market("DEMO-Z-T3", close_time="2030-01-01T00:00:00Z"),

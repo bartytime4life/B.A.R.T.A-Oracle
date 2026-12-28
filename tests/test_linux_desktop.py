@@ -75,6 +75,25 @@ class DesktopTests(unittest.TestCase):
             runner.return_value = subprocess.CompletedProcess([], 0, b"", b"")
             self.assertEqual(desktop.preflight(), "")
 
+    def test_other_ledger_does_not_reopen_previous_session(self):
+        address = b"\0oracle-test-" + uuid.uuid4().bytes
+        first, second = desktop.Activation(address), desktop.Activation(address)
+        with first.listener, second.listener, patch("linux_desktop.open_dashboard") as launch:
+            self.assertTrue(first.claim("alpha"))
+            result = queue.Queue()
+            def claim():
+                try:
+                    second.claim("beta")
+                except OSError:
+                    result.put("rejected")
+            worker = threading.Thread(target=claim, daemon=True)
+            worker.start()
+            self.assertTrue(select.select([first.listener], [], [], 3)[0])
+            first.poll("synthetic")
+            worker.join(3)
+            self.assertEqual(result.get_nowait(), "rejected")
+            launch.assert_not_called()
+
     def test_reopen_then_restart(self):
         address = b"\0oracle-test-" + uuid.uuid4().bytes
         first = desktop.Activation(address)

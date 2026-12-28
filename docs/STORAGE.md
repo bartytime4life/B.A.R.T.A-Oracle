@@ -6,7 +6,9 @@ This is a single-operator research workspace. It stores synthetic LAB fills, not
 
 From the Oracle directory, run `python oracle.py` on Windows or `python3 oracle.py` on Linux or macOS. Add `--no-browser` to print a private, one-session launch link. Open it locally. Treat that link as a secret. Closing a browser tab leaves the server running. Press Ctrl+C in its terminal to stop it.
 
-The default ledger is `~/.barta-oracle/oracle.sqlite3`. The command-line `--home` directory takes precedence over `ORACLE_HOME`, which takes precedence over the default. For example, if DATA14TB is already mounted and writable on this computer, point Oracle to its verified local directory.
+The terminal and desktop installer share one selection rule. An explicit `--home` wins, followed by `ORACLE_HOME`. Without either override, Linux also checks for an existing private `.oracle-local/oracle.sqlite3` beside the checkout. A single existing workspace ledger is reused. If both it and the normal `~/.barta-oracle/oracle.sqlite3` exist, startup requires an explicit choice. No automatic merging, copying or deletion occurs. New installations default to `~/.barta-oracle`. A generated desktop shortcut keeps the directory chosen at installation. Linux servers hold an exclusive directory lock until the session closes. Stop the first server before switching directories or launch modes.
+
+For example, if DATA14TB is already mounted and writable on this computer, point Oracle to its verified local directory.
 
 ```sh
 python3 oracle.py --home /mount/actual-DATA14TB/oracle --no-browser
