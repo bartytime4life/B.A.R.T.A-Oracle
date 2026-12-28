@@ -6,11 +6,11 @@
 
 ## Expansion signals
 
-[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. Live provider replies have not been tested. Next: run the study below.
+[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. Live provider replies have not been tested. The study below found no forecasting value in capital spending.
 
-## Investment and revenue study · rules frozen, not run
+## Investment and revenue study · failed
 
-The [study](INVESTMENT.md) asks whether heavy capital spending comes before faster sales growth. Its [rules](INVESTMENT-PROTOCOL.md) were fixed first. It needs an SEC contact and 28 SEC files. Until it runs and is reviewed, the decision is ABSTAIN.
+The [study](INVESTMENT.md) asked whether heavy capital spending comes before faster sales growth. Both signals failed under [rules](INVESTMENT-PROTOCOL.md) fixed first. They added almost nothing to a forecast based on last year's growth. The decision is **ABSTAIN**. Do not retune the signals on 2009 to 2015 data. A new question needs its own protocol and unused data.
 
 ## Phase 54 · Integrated event research
 
