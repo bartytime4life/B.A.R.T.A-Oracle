@@ -1936,6 +1936,37 @@ function reportError(e) {
   if (modal.open && $("#err")) $("#err").textContent = msg;
   else toast(msg);
 }
+// Pages with their own script, and the verified data each one needs.
+const studies = {
+  physical: ["physical", "assetQuality", "creditStudy", "distressStudy", "financing", "returnStudy"],
+  radar: ["liquidity"],
+  quarterly: ["quarterly"],
+  surveillance: ["surveillance", "preservation"],
+  timing: ["timing"],
+  statement16: ["statement16", "ghost"],
+  ghost: ["ghost", "bankruptcy"],
+  chronology: ["chronology", "filingReview"],
+  population: ["population"],
+  trajectory: ["trajectory"],
+  proof: ["proof"],
+  reconstruction: ["reconstruction"],
+  xray: ["xray"],
+  coverageLab: ["coverage"],
+  recovery: ["recovery"],
+  capitalAudit: ["rollover"],
+  policy: ["policy"],
+  macro: ["macro"],
+  economic: ["economic"],
+  payroll: ["payroll"],
+  allocation: ["allocation"],
+};
+function openStudy(key) {
+  const missing = studies[key].filter((name) => !Object.hasOwn(globalThis.EquitAI, name));
+  if (!missing.length && typeof globalThis[key] === "function") return globalThis[key]();
+  main.innerHTML =
+    title(pages[key], "Study unavailable", tag("ABSTAIN", "gold")) +
+    `<section class="card stack"><h2>This study did not load</h2><p>Its files are missing or did not pass their checks, so no results are shown. Restore the original Oracle files and start it again. Other pages and your ledger still work.</p><p>${missing.map((name) => esc(name + " · " + (globalThis.EquitAI.unavailable[name] || "missing"))).join("<br>") || "Page script missing"}</p></section>`;
+}
 async function navigate(key, top = true) {
   if (!Object.hasOwn(pages, key)) return;
   $("#ksHideBalance")?.click();
@@ -1975,32 +2006,12 @@ async function navigate(key, top = true) {
     if (request !== version) return;
     events = rows;
   }
+  if (Object.hasOwn(studies, key)) return openStudy(key);
   ({
     overview,
     stocks,
     lab,
     discovery,
-    physical,
-    radar,
-    quarterly,
-    surveillance,
-    timing,
-    statement16,
-    ghost,
-    chronology,
-    population,
-    trajectory,
-    proof,
-    reconstruction,
-    xray,
-    coverageLab,
-    recovery,
-    capitalAudit,
-    policy,
-    macro,
-    economic,
-    payroll,
-    allocation,
     regimes,
     replay: machine,
     kalshi: kalshiMarkets,

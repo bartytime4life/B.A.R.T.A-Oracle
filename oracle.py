@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
-from discovery import bundle
+from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
 from storage import exclusive_ledger, ledger_home
@@ -240,7 +240,10 @@ class OracleServer(ThreadingHTTPServer):
     def __init__(self, home: Path, port: int = 0, *, kalshi_balance: bool = False):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
-        self.scores = bundle()
+        self.scores, unavailable = dashboard()
+        for study, reason in sorted(unavailable.items()):
+            print(f"Study unavailable: {study} ({reason}). Its page is off. "
+                  "Restore the original files to use it.", file=sys.stderr)
         read_ecb()
         super().__init__((HOST, port), Handler)
         try:
