@@ -281,7 +281,12 @@ def main() -> int:
     parser.add_argument("--no-browser", action="store_true", help="Skip opening a browser. Only the standard launcher prints a link.")
     parser.add_argument("--kalshi-balance", action="store_true",
                         help="Enable manual production balance reads for this Linux session")
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument("--status", action="store_true", help="Check the matching Linux desktop server")
+    controls.add_argument("--stop", action="store_true", help="Stop the matching Linux desktop server")
     args = parser.parse_args()
+    if (args.stop or args.status) and not args.kalshi_balance:
+        parser.error("Use Start-Kalshi.sh for desktop controls.")
     try:
         args.home = ledger_home(args.home)
     except (ValueError, OSError) as error:
@@ -292,6 +297,9 @@ def main() -> int:
         parser.error(message)
     try:
         if args.kalshi_balance:
+            if args.stop or args.status:
+                from linux_desktop import control
+                return control(args.home, "stop" if args.stop else "status")
             from linux_desktop import run
             return run(args, OracleServer)
         with OracleServer(args.home, args.port) as server:
