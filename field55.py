@@ -174,7 +174,7 @@ def coverage(runs, day, until):
     midnight = local_time(day+DAY, 0).astimezone(timezone.utc)
     checks = [datetime.fromisoformat(checked(r,"climate")) for r in runs
               if r["results"].get("climate") in ("recorded","unchanged","partial")]
-    checkpoints = [t for t in checks if t <= until and t.tzinfo is not None]
+    checkpoints = [t for t in checks if t.tzinfo is not None and t <= until]
     before = [t for t in checkpoints if t < midnight]
     if until < midnight:
         return dict(state="scheduled", start=stamp(midnight), last=None, due=None, longest=None)
@@ -265,8 +265,10 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
             endpoints = sources.endpoints(started)
             # Persist the station run before starting any economic work. A timeout,
             # interruption or slow release page must not erase the weather journal.
-            for group in (sources.BULLETINS, {} if weather_only else
-                          {n:u for n,u in endpoints.items() if n not in sources.BULLETINS}):
+            groups = [sources.BULLETINS]
+            if not weather_only:
+                groups.append({n:u for n,u in endpoints.items() if n not in sources.BULLETINS})
+            for group in groups:
                 results, checks, byte_count = {}, {}, 0
                 elapsed = monotonic()
                 queue = list(group.items())
@@ -327,12 +329,12 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                 ended = clock()
                 times = [stamp(started), *checks.values(), stamp(ended)]
                 require(times==sorted(times), "Clock moved backwards during collection.")
-                for row in cases.values():
-                    if row["status"] in ("pending","resolved"):
-                        update = settlement(row,obs,runs,ended)
-                        if update:
-                            append(db,events,ended,"outcome",update)
-                            row.update(update)
+                if group is sources.BULLETINS:
+                    for row in cases.values():
+                        if row["status"] in ("pending","resolved"):
+                            update = settlement(row,obs,runs,ended)
+                            if update:
+                                append(db,events,ended,"outcome",update)
                 run = dict(results=results, checks=checks, bytes=byte_count,
                            elapsedMs=round((monotonic()-elapsed)*1000))
                 append(db,events,ended,"run",run)

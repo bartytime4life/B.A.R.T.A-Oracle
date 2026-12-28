@@ -72,7 +72,7 @@ def main():
     if sys.platform!="linux" or os.geteuid()==0:
         raise SystemExit("Use your regular Linux desktop session.")
     for label, check in (("Launcher",shortcut),("DATA14TB",mount_state),
-                         ("Private folder",lambda:folder_state(Path.home()/key_store.FOLDER)),
+                         ("Credential files",lambda:folder_state(Path.home()/key_store.FOLDER)),
                          ("Desktop store",store_state)):
         try:
             status = check()
