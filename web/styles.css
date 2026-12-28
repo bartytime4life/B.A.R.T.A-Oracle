@@ -1183,6 +1183,16 @@ dialog::backdrop {
 #fc55 [aria-pressed=true],.fcChosen {border-color:var(--accent);color:var(--accent);background:var(--tint)}
 #fc55 .fcHero {background:linear-gradient(128deg,var(--tint),var(--panel) 68%)}
 .fcInset,.fcHeat>div {background:var(--layer);border:1px solid var(--line);padding:16px;border-radius:12px;min-width:0}
+/* Local station intake and signed reliability differences */
+.fcNight {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;border-left:3px solid var(--blue);padding:10px 14px;background:var(--layer)}
+.fcGap {display:grid;gap:12px;align-items:center;grid-template-columns:86px 1fr minmax(185px,auto);font-size:13px;font-variant-numeric:tabular-nums}
+.fcGap>div {position:relative;height:16px;background:var(--grid);border-radius:4px}
+.fcGap>div:after {content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:currentColor}
+.fcGap i {position:absolute;top:2px;bottom:2px;background:var(--blue);border-radius:3px}
+@media(max-width:650px) {
+  .fcGap {grid-template-columns:1fr auto;gap:6px}
+  .fcGap>div {grid-column:1 / -1;grid-row:2}
+}
 .fcInset.fcChosen {border-color:var(--accent)}
 .fcBig {color:var(--accent);font-size:clamp(24px,3.3vw,44px);line-height:1.1;letter-spacing:-.045em;font-weight:700}
 .fcCountdown {font-variant-numeric:tabular-nums;color:var(--blue)}
