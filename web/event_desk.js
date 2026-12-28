@@ -42,7 +42,7 @@ function eventDesk() {
     }
   };
   main.innerHTML = title("Event intelligence","Public releases · Local paper research",
-    button("go:forward","Forecast journal") + button("go:cpi","CPI forecast lab"))+
+    button("go:forward55","Forecast center") + button("go:forward","Forecast journal") + button("go:cpi","CPI forecast lab"))+
     `<div class="stack" id="eventDesk">
       <div id="eventFamilies" role="group" aria-label="Choose an event">
         ${Object.entries(labels).map(([k,v])=>`<button type="button" value="${k}">

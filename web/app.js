@@ -56,6 +56,7 @@ const ico = (k) =>
   `<svg viewBox="0 0 24 24" class="sym" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
 paths.stocks = paths.wealth;
 paths.forecast = paths.pulse;
+paths.forward55 = paths.pulse;
 paths.eventDesk = paths.pulse;
 paths.cpi = paths.calendar;
 paths.forward = paths.calendar;
@@ -68,6 +69,7 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   kalshi: "Kalshi markets",
+  forward55: "Forecast center",
   eventDesk: "Event intelligence",
   cpi: "CPI forecast lab",
   forward: "Forecast journal",
@@ -263,7 +265,7 @@ function download(data, name) {
 const groups = {
   "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "kalshi", "discovery"],
   "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
-  "Your records": ["journal", "data", "health", "connections"],
+  "Your records": ["forward55", "journal", "data", "health", "connections"],
   "Company studies": [
     "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
     "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
@@ -1977,6 +1979,7 @@ const studies = {
   recovery: ["recovery"],
   capitalAudit: ["rollover"],
   policy: ["policy"],
+  forward55: ["research55"],
   eventDesk: ["eventStudy"],
   cpi: ["cpi"],
   macro: ["macro"],
@@ -1985,6 +1988,8 @@ const studies = {
   allocation: ["allocation"],
 };
 function openStudy(key) {
+  // The station journal is local even though the historical study ships in the public build.
+  if (key === "forward55") $('#top [data-action="export"]')?.remove();
   const missing = studies[key].filter((name) => !Object.hasOwn(globalThis.EquitAI, name));
   if (!missing.length && typeof globalThis[key] === "function") return globalThis[key]();
   main.innerHTML =
@@ -2100,6 +2105,7 @@ async function action(code) {
     preview = null;
     return;
   }
+  if (page === "forward55" && ["export", "json", "print", "saveEvents"].includes(a)) return;
   if (a === "export")
     return dialog(
       "Export this view",
@@ -2549,4 +2555,5 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => redraw(), 80);
 });
 const { kalshiBalance, kalshiKey } = document.body.dataset;
-navigate(!connected || kalshiBalance !== "yes" ? "overview" : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);
+const firstPage = !connected && document.body.dataset.start === "forward55" ? "forward55" : "overview";
+navigate(!connected || kalshiBalance !== "yes" ? firstPage : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);

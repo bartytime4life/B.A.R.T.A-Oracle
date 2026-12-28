@@ -8,6 +8,12 @@
 2. Extend public decision coverage outside reserved periods. Require credible indicator availability and sufficient policy changes before fitting.
 3. Recover missing original CPI releases where possible and evaluate new hypotheses only on newly designated cohorts. Keep the CPI53 rule and existing holdouts frozen.
 
+## Phase 55 · Prospective collection
+
+The [forecast center](FORWARD55.md) registers receipt-time weather forecasts under a [frozen daily protocol](FORWARD55-PROTOCOL.md). Separate leads, dependent thresholds, disputed reports and late or missed collection windows remain visible. The 72 earlier CPI diagnostics and 24 earlier policy meetings extend historical coverage only. Core CPI has no consistent incremental advantage. **ABSTAIN**.
+
+Next verify sustained afternoon intake and overnight coverage on an explicitly approved schedule. Audit unresolved targets and receipt completeness before interpreting any interim scores. Keep experimental slices separate. No model promotion or execution.
+
 ## CPI research · Phase 53
 
 [First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. The original 12-month estimate did not improve over expanding history. ABSTAIN.

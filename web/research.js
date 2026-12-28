@@ -104,7 +104,7 @@ function contractPanel(host, market, received, candidates, when) {
 
 async function forwardLab() {
   main.innerHTML = title("Forecast journal", "Binary events · Local paper research",
-    button("go:journal","Decision journal") + button("go:data","Backup & integrity")) +
+    button("go:forward55","Prospective forecasts") + button("go:journal","Decision journal") + button("go:data","Backup & integrity")) +
     '<div id="forwardLab" class="stack"></div>';
   const root = $("#forwardLab");
   if (!connected) {

@@ -30,6 +30,7 @@ STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
     "/contract_math.js": "contract_math.js",
+    "/forward55.js": "forward55.js",
     "/event_desk.js": "event_desk.js",
     "/cpi.js": "cpi.js",
     "/research.js": "research.js",
@@ -227,6 +228,15 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
+            elif action == "field55":
+                from field55 import api
+                try:
+                    result = api(self.server.fleet_home,payload)
+                except Exception:
+                    return self._error(400, "Research operation unavailable. Check the timer, clock, storage and receipt integrity.")
+            elif action == "forwardReview":
+                from council import forward_review
+                result = forward_review(payload)
             elif action == "eventReview":
                 from council import event_review
                 result = event_review(payload)

@@ -292,6 +292,72 @@ def delayed_clicks(p, url):
     print('PASS delayed clicks')
     p.close()
 
+def check_center(p, go, online, check_size):
+    """No requests to the outside world. The collection API uses disposable receipts."""
+    import field55
+    from test_forward55 import AT, fake
+    with tempfile.TemporaryDirectory() as temp:
+        home=Path(temp)
+        field55.collect(home,fake,lambda:AT)
+        sample=field55.report(home,AT)
+    with patch("field55.report",return_value=sample), patch("field55.scheduler",return_value="off") as timer, \
+            patch("field55.collect",return_value={"forecast":"unchanged"}) as collector:
+        go("forward55")
+        expect(p.locator("#fc55")).to_contain_text("ABSTAIN")
+        expect(p.locator("#top [data-action=export]")).to_have_count(0)
+        if online:
+            expect(p.locator("#fc55")).to_contain_text("59°F")
+            p.click("#fcRun")
+            expect(p.locator("#fcMessage")).to_contain_text("1 feeds checked")
+            collector.assert_called_once()
+        else:
+            expect(p.locator("#fc55")).to_contain_text("Offline preview")
+            expect(p.locator("#fcRun")).to_have_count(0)
+        def tab(i):
+            p.click('.fcNav [data-fc="'+str(i)+'"]')
+        for width in (390,820,1360):
+            p.set_viewport_size({"width":width,"height":900})
+            for i in range(10):
+                tab(i)
+                if i==1:
+                    p.click('#fcView [data-shift="1"]')
+                    p.locator("#fcView [data-day]").first.click()
+                if i==2 and online:
+                    p.select_option("#fcCut","50")
+                    expect(p.locator("#fcView")).to_contain_text("above 50°F")
+                if i==3 and online:
+                    p.select_option("#fcStatus","resolved")
+                    expect(p.locator("#fcView")).to_contain_text("No matching")
+                    p.select_option("#fcStatus","all")
+                    p.click("#fcView [data-case-id]")
+                    expect(p.locator("#fcView")).to_contain_text("Registration".lower())
+                if i in (4,5):
+                    p.select_option("#fcSource","0")
+                    p.select_option("#fcMethod","core")
+                    expect(p.locator("#fcView")).to_contain_text("0.25541")
+                    p.locator("#fcView details summary").first.click()
+                    expect(p.locator("#fcView details tbody tr")).to_have_count(72)
+                if i==6:
+                    expect(p.locator("#fcView tbody tr")).to_have_count(17)
+                if i==7:
+                    p.locator("#fcView details summary").first.click()
+                if i==8:
+                    for k,v in dict(bid=48,ask=52,fee=1.75,slip=.25,size=1,depth=2,p=55,err=5,age=1).items():
+                        p.fill("#fcInputs [name="+k+"]",str(v))
+                    p.check("#fcMatch")
+                    expect(p.locator("#fcNet")).to_contain_text("54.00%")
+                    p.fill("#fcInputs [name=depth]","0")
+                    expect(p.locator("#fcNet")).to_contain_text("ABSTAIN")
+                if i==9 and online:
+                    p.once("dialog",lambda dialog:dialog.dismiss())
+                    p.click("#fcEnable")
+                    assert all(len(call.args)==1 for call in timer.call_args_list)
+                check_size()
+            p.locator('button[data-action="theme"]').first.click()
+        p.locator('button[data-action="theme"]').first.click()
+        go("eventDesk")
+
+
 def exercise(p, url, online, screenshots=None):
     errors=[]
     rejected=[]
@@ -343,7 +409,7 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
     check_kalshi(p, go, online, check_size)
-    go("eventDesk")
+    check_center(p, go, online, check_size)
     expect(p.locator("#evScores")).to_contain_text("0.2171")
     expect(p.locator("#eventPanel")).to_contain_text("64.29%")
     expect(p.locator("#top [data-action=export]")).to_have_count(0)
