@@ -98,3 +98,42 @@ class ForwardTests(unittest.TestCase):
         lo, hi = band(5,10)
         self.assertAlmostEqual(lo,.23659,4)
         self.assertAlmostEqual(hi,.76341,4)
+
+    def test_versioned_history_rejection_and_legacy_replay(self):
+        for identifier in (" ", "free text", True, "x"*37):
+            with self.assertRaises(ValueError):
+                self.entry("lock", dict(self.call, model=identifier))
+        self.entry("lock", dict(self.call, model="ridge-v1"))
+        self.entry("benchmark", self.market)
+        self.entry("lock", dict(self.call, case="P02", model="ridge-v1"))
+        self.entry("lock", dict(self.call, case="P03", prob=1000))
+        self.entry("lock", dict(self.call, case="P04", cohort="practice"))
+        with self.assertRaises(ValueError):
+            self.entry("reject", dict(case="P02", reason="bad-result"))
+        self.entry("reject", dict(case="P02", reason="bad-input"))
+        with self.assertRaises(ValueError):
+            self.entry("benchmark", dict(self.market, case="P02"))
+        self.now.return_value += 120
+        with self.assertRaises(ValueError):
+            self.entry("reject", dict(case="P01", reason="duplicate"))
+        self.entry("resolve", dict(self.done, case="P03"))
+        self.now.return_value += 1
+        self.entry("resolve", dict(self.done, outcome="no"))
+        report = self.db.dispatch("forwardReport")
+        group = report["cohorts"]["holdout"]
+        self.assertEqual((group["rejected"], group["resolved"], group["pending"]), (1,2,0))
+        self.assertEqual(group["versions"]["ridge-v1"]["rejected"], 1)
+        self.assertEqual(group["versions"]["legacy-manual"]["resolved"], 1)
+        self.assertEqual([v["case"] for v in group["history"]], ["P03","P01"])
+        self.assertEqual(report["cohorts"]["practice"]["history"], [])
+        latest = group["history"][-1]
+        self.assertAlmostEqual(latest["bias"], -.1)
+        self.assertAlmostEqual(latest["brier"], .65)
+        self.assertAlmostEqual(latest["log"], group["logLoss"])
+        self.assertEqual(latest["net"], -5400)
+        backup = self.db.dispatch("backup")
+        dest = self.path.with_name("rehydrated.sqlite3")
+        Core.restore(self.path.parent / "backups" / backup["name"], dest, sha256=backup["sha256"])
+        other = Core(dest, 131.35)
+        self.addCleanup(other.close)
+        self.assertEqual(other.dispatch("forwardReport"), report)

@@ -118,9 +118,16 @@ def decisions(folder, years):
             day = datetime.strptime(key,"%Y%m%d")
             statement = plain(read("fed"+key+"a"))
             require(day.strftime("%B %d, %Y") in statement, "FOMC date")
-            issued, effective = None, None
-            if key >= "20130320":
-                issued = utc(day.replace(hour=14,tzinfo=ZoneInfo("America/New_York")))
+            effective = None
+            hour, minute = 14, 0
+            if year != 2026:
+                minutes = plain(read("minutes"+key))
+                clock = re.findall(r"statement below to be released at (\d+):(\d+) p\.m\.", minutes)
+                require(len(clock)==1, "Ambiguous FOMC release time")
+                hour, minute = map(int,clock[0])
+                hour = hour % 12 + 12
+                require((hour,minute) in ((12,30),(14,0),(14,15)), "Unknown meeting time")
+            issued = utc(day.replace(hour=hour,minute=minute,tzinfo=ZoneInfo("America/New_York")))
             if year == 2026:
                 require("For release at 2:00 p.m. E" in statement, "FOMC clock")
                 note = plain(read("fed"+key+"a1"))

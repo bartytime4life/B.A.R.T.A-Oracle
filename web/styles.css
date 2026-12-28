@@ -1165,3 +1165,43 @@ dialog::backdrop {
 #cpiLab details[open] summary { margin-bottom:14px; }
 #cpiRows .scroll { max-height:420px; }
 #cpiRows th { position:sticky; top:0; background:var(--layer); }
+
+/* Event intelligence */
+#eventDesk, #eventDesk .stack { grid-template-columns:minmax(0,1fr); }
+#eventDesk :is(.card,.scroll,details,select,label) { min-width:0; max-width:100%; }
+#eventDesk :is(.split,.row) { flex-wrap:wrap; gap:10px; }
+#eventDesk summary { color:var(--accent); cursor:pointer; font-weight:700; }
+#eventDesk details[open] summary { margin-bottom:14px; }
+#eventDesk :is(code, .value) { overflow-wrap:anywhere; }
+#eventDesk details .scroll { max-height:380px; }
+#eventDesk th { position:sticky; top:0; background:var(--layer); z-index:1; }
+#eventFamilies,.evGrid,#evReasons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+#eventFamilies button { display:flex; align-items:center; justify-content:flex-start; gap:12px; text-align:left; padding:15px; }
+#eventFamilies button span { display:grid; gap:4px; white-space:normal; }
+#eventFamilies button[aria-pressed=true] { background:var(--tint); border-color:var(--accent); color:var(--accent); }
+#eventFamilies .sym { width:22px; height:22px; }
+#eventDesk .eventHero { background:linear-gradient(135deg,var(--tint),var(--panel) 58%); }
+#eventDesk .eventHero h2 { font-size:clamp(21px,2.6vw,33px); letter-spacing:-.035em; line-height:1.2; margin:0; }
+.evGrid { grid-template-columns:1.25fr 1fr; align-items:center; gap:24px; }
+.evEstimate,.evClock { display:grid; gap:9px; }
+.evEstimate strong { font-size:clamp(32px,4.7vw,54px); color:var(--accent); letter-spacing:-.055em; }
+.evBand { position:relative; margin:4px 4px 8px; height:9px; border-radius:8px; background:var(--grid); }
+.evBand i { position:absolute; height:100%; background:var(--blue); border-radius:8px; opacity:.55; }
+.evBand b { position:absolute; top:-5px; height:19px; width:3px; background:var(--accent); }
+.evClock,#evReasons article { background:var(--layer); padding:18px; border-radius:12px; border:1px solid var(--line); }
+.evClock strong { white-space:normal; font-size:clamp(18px,2.2vw,28px); font-variant-numeric:tabular-nums; }
+.evWarning { border-left:3px solid var(--amber); padding:5px 13px; line-height:1.5; }
+.evBars { display:grid; gap:11px; }
+.evBar { display:grid; grid-template-columns:minmax(114px,20%) 1fr 36px; gap:9px; align-items:center; font-variant-numeric:tabular-nums; font-size:13px; }
+.evBar div { background:var(--grid); border-radius:4px; }
+.evBar i { display:block; height:14px; border-radius:4px; background:var(--blue); }
+.evBar b { text-align:right; }
+#evReasons .evFocus { border-color:var(--accent); }
+#evReasons h3 { line-height:1.4; }
+#forwardResult svg[role=img] { display:block; width:100%; }
+@media (max-width:820px) {
+  #eventFamilies,.evGrid,#evReasons { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #eventFamilies button { padding:10px 12px; }
+  #eventFamilies button span { display:flex; flex:1; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+  #eventFamilies .sym { width:17px; height:17px; }
+}

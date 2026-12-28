@@ -34,6 +34,7 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/kalshi.js
       - run: node --check web/research.js
+      - run: node --check web/event_desk.js
       - run: node --check web/cpi.js
       - run: python build_preview.py preview.html
   browser:

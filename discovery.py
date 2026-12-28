@@ -131,6 +131,7 @@ STUDIES = {
     "creditStudy": ("credit_study", "release"),
     "distressStudy": ("distress", "release"),
     "economic": ("economic", "release"),
+    "eventStudy": ("event_lab", "release"),
     "filingReview": ("filing_review", "receipts"),
     "financing": ("financing", "release"),
     "ghost": ("ghost", "release"),
