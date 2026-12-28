@@ -189,13 +189,19 @@ def check_connections(browser):
 
 def check_news(browser, screenshots=None):
     # Invented companies. Every provider reply is substituted, so nothing leaves this computer.
-    import filings, news
+    import datetime as dt
+    import expansion, filings, news, physical
+    from test_expansion import facts, two
     sent = []
     folder = "https://www.sec.gov/Archives/edgar/data/"
     rows = [row("4", 1), row("8-K", 2, items="1.03,9.01", hour=14, document="e.htm"), row("10-Q", 3, document="q.htm", hour=10)]
     fund = [row("13F-HR", 5, "2030-02-10", "2029-12-31"), row("13F-HR", 6, "2029-11-10", "2029-09-30")]
     hostile = form4(trade("P", "A"), trade("S", "D"), trade("F", "D"), owners=("&lt;img src=x onerror=alert(1)&gt;",))
     replies = {
+        expansion.FACTS.format("0000000101"): facts({
+            "Revenues": two(500, 400, ("2025-01-01", "2025-12-31"), ("2024-01-01", "2024-12-31")),
+            "PaymentsToAcquirePropertyPlantAndEquipment": two(150, 100, ("2025-01-01", "2025-12-31"), ("2024-01-01", "2024-12-31")),
+            "Depreciation": two(100, 100, ("2025-01-01", "2025-12-31"), ("2024-01-01", "2024-12-31"))}).replace(b"2030-02-10", b"2026-02-10").replace(b"2029-02-10", b"2025-02-10"),
         news.TICKERS: json.dumps(TICKER_FILE).encode(),
         filings.endpoint("101"): submissions([[*r[:2], *(v.replace("2030", "2026") for v in r[2:5]), *r[5:]] for r in rows]),
         folder + "101/" + accession(1).replace("-", "") + "/form.xml": hostile,
@@ -248,6 +254,22 @@ def check_news(browser, screenshots=None):
             expect(p.locator("#nwLinks")).to_contain_text("DEMO")
             hrefs = p.eval_on_selector_all("#newsDesk a", "els => els.map(a => [a.href, a.rel, a.target])")
             assert len(hrefs) > 12 and all(h.startswith("https://") and rel == "noopener noreferrer" and t == "_blank" for h, rel, t in hrefs)
+            expect(p.locator("#nwSignals")).to_contain_text("None found")
+            count = len(sent)
+            p.click("#nwNumbers")
+            expect(p.locator("#nwSignals")).to_contain_text("1.50×")
+            expect(p.locator("#nwSignals")).to_contain_text("Not reported")
+            assert sent[count:] == [expansion.FACTS.format("0000000101")]
+            # One failed source stays beside the ones that worked.
+            with patch("fleet_watch.tick", side_effect=OSError("private path")):
+                p.click("#nwTruckLoad")
+                expect(p.locator("#nwStatus")).to_contain_text("truck journal is busy")
+            carriers = {k: dict(dot=c[2], form="2026-01-05", units=900, drivers=800) for k, c in physical.CARRIERS.items() if k != "KNX"}
+            physical.save_fleet(Path(tmp), dt.date(2026, 1, 6), "0" * 64, carriers, ["KNX"])
+            with patch("fleet_watch.tick", return_value=dict(status="OK", due="2026-01-07T00:00:00+00:00", skipped=False)):
+                p.click("#nwTruckLoad")
+                expect(p.locator("#nwTrucks")).to_contain_text("Held for review")
+            expect(p.locator("#nwTrucks")).to_contain_text("900")
             p.click("#nwFedLoad")
             expect(p.locator("#nwFed a")).to_contain_text("<b>Statement</b>")
             p.fill("#nwFollow input", "303")

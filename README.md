@@ -60,7 +60,7 @@ Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme
 | Company filings | [Financial X-Ray](docs/XRAY.md) · [Quarter bridge](docs/RECONSTRUCTION.md) · [Accounting proof](docs/ACCOUNTING.md) · [Trajectories](docs/TRAJECTORIES.md) · [Population lab](docs/POPULATION.md) · [Recovery replay](docs/CHRONOLOGY.md) · [Ghost registry](docs/GHOST.md) · [Bankruptcy evidence](docs/BANKRUPTCY.md) · [Statement lab](docs/STATEMENT16.md) · [Coverage lab](docs/COVERAGE.md) · [Recovery lab](docs/RECOVERY.md) · [Capital review](docs/ROLLOVER.md) · [Quarterly watch](docs/QUARTERLY.md) |
 | Credit and distress | [Distress radar](docs/LIQUIDITY.md) · [Lender distress](docs/DISTRESS.md) · [Secured parties and forecasting](docs/CREDIT-STUDY.md) · [After-cost return study](docs/CREDIT-RETURNS.md) · [Disclosure lab](docs/SURVEILLANCE.md) · [Capital preservation](docs/CAPITAL-REVIEW.md) · [Event timing](docs/TIMING.md) |
 | Economy | [Fed and refinancing](docs/POLICY.md) · [Inflation and rates](docs/INFLATION-RATES.md) · [Economic vintages](docs/ECONOMIC-VINTAGES.md) · [Payroll replay](docs/PAYROLL.md) · [Allocation lab](docs/ALLOCATION.md) |
-| Current reading | [News and filings](docs/NEWS.md) |
+| Current reading | [News and filings](docs/NEWS.md) · [Expansion signals](docs/NEWS.md#expansion-signals) |
 | Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) |
 | Freight and equipment | [Physical economy](docs/PHYSICAL-ECONOMY.md) · [Fleet monitoring](docs/FLEET.md) |
 

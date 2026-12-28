@@ -1,7 +1,7 @@
 "use strict";
 
 // For reading only. Results stay in this tab's memory and never reach the journal, exports or a study.
-const newsMemory = { companies: {}, managers: {}, fed: null };
+const newsMemory = { companies: {}, managers: {}, numbers: {}, fed: null };
 const newsTickerPage = base => t => /^[A-Z][A-Z0-9]*$/.test(t) ? base + t : "";
 const newsSources = [
   ["SEC EDGAR", "https://www.sec.gov/edgar/search/", "Original company filings", "Free"],
@@ -15,12 +15,30 @@ const newsSources = [
   ["Unusual Whales", "https://unusualwhales.com/", "Options flow and congressional trades", "Free, most data paid"],
   ["Finviz", "https://finviz.com/", "Market heat map and stock screener", "Free, some paid", t => /^[A-Z][A-Z0-9]*$/.test(t) ? "https://finviz.com/quote.ashx?t=" + t : ""],
 ];
+const newsIndustry = [
+  ["ACT Research", "https://www.actresearch.net/", "Industry truck orders and forecasts. Reports are sold"],
+  ["FTR", "https://www.ftrintel.com/", "Industry truck orders and freight forecasts. Reports are sold"],
+  ["FRED heavy truck sales", "https://fred.stlouisfed.org/series/HTRUCKSSAAR", "Monthly US heavy truck sales. Free"],
+];
+const newsMeasures = { revenue: "Revenue", capital: "Capital spending", depreciation: "Depreciation", operatingLeases: "New operating leases",
+  financeLeases: "New finance leases", commitments: "Purchase commitments", debt: "Debt", cash: "Cash" };
 // Invented rows for the offline preview.
 const newsSample = {
   overview: { contact: { ready: false, message: "" }, limits: { companies: 25, managers: 5 },
     companies: [{ cik: "0000000001", name: "Sample Widgets Inc.", ticker: "SMPL" }],
     managers: [{ cik: "0000000002", name: "Sample Capital LP" }] },
-  company: { received: "2026-01-15T15:00:00Z", more: false, unread: 0, notice: "", rows: [
+  numbers: { received: "2026-01-15T15:00:00Z", old: false, hint: "above", ratios: ["1.60", "1.10"],
+    periods: [{ start: "2025-01-01", end: "2025-12-31" }, { start: "2024-01-01", end: "2024-12-31" }],
+    rows: [["revenue", 5e8, 4.5e8], ["capital", 8e7, 5e7], ["depreciation", 5e7, 45454545], ["operatingLeases", 12e6, 9e6], ["financeLeases"],
+      ["commitments", 3e7, 1e7], ["debt", 2e8, 15e7], ["cash", 4e7, 6e7]].map(([key, ...years]) => ({ key, note: "", tags: [],
+      years: [0, 1].map(i => years[i] == null ? null : { value: years[i], url: "", filed: `${2026 - i}-02-10`, restated: false }) })) },
+  fleet: { stale: true, attempt: null, events: [], first: { DEMO: { day: "2026-01-01", units: 1000 } },
+    carriers: { DEMO: { cik: "0000000001", name: "Sample Widgets Inc.", scope: "Invented carrier" } },
+    latest: { observed: "2026-01-15", held: [], carriers: { DEMO: { units: 1040, drivers: 990, form: "2026-01-10" } } } },
+  company: { received: "2026-01-15T15:00:00Z", more: false, unread: 0, notice: "", signals: { since: "2025-01-15", partial: false, groups: [
+      { key: "leadership", name: "Leadership", hidden: 0, rows: [{ form: "8-K", accepted: "2026-01-14T21:10:00Z", url: "", items: [["5.02", "Leadership change"]] }] },
+      { key: "deals", name: "Deals", hidden: 0, rows: [] }, { key: "money", name: "Money raised", hidden: 0, rows: [] },
+      { key: "retreat", name: "Pulling back", hidden: 0, rows: [{ form: "8-K", accepted: "2025-06-02T20:30:00Z", url: "", items: [["2.05", "Restructuring costs"]] }] }] }, rows: [
     { form: "8-K", accession: "a", accepted: "2026-01-14T21:10:00Z", filed: "2026-01-14", period: "2026-01-14", url: "", items: [["5.02", "Leadership change"], ["9.01", "Financial statements and exhibits"]], amendment: false, amends: null, insider: null, problem: "" },
     { form: "4", accession: "b", accepted: "2026-01-12T22:05:00Z", filed: "2026-01-12", period: "2026-01-09", url: "", items: [], amendment: false, amends: null, problem: "",
       insider: { owners: [{ name: "Example Person", roles: ["Director"] }], issuer: "Sample Widgets Inc.", otherIssuer: false, plan: false, original: null,
@@ -39,6 +57,8 @@ function newsPage() {
     ${connected ? "" : `<p class="note gold"><b>Invented sample.</b> This preview makes no requests. Start the local app to follow real companies.</p>`}
     <p id="nwStatus" class="note" role="status" hidden></p>
     <section class="card stack" id="nwCompanies"></section>
+    <section class="card stack" id="nwSignals"></section>
+    <section class="card stack" id="nwTrucks"></section>
     <section class="card stack" id="nwFed"></section>
     <section class="card stack" id="nwManagers"></section>
     <section class="card stack" id="nwLinks"></section>
@@ -49,8 +69,8 @@ function newsPage() {
     hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = value => clock.format(new Date(value));
   const memory = connected ? newsMemory : { companies: { "0000000001": newsSample.company },
-    managers: { "0000000002": newsSample.manager }, fed: newsSample.fed };
-  let data = connected ? null : newsSample.overview, busy = false, picked = "";
+    managers: { "0000000002": newsSample.manager }, numbers: { "0000000001": newsSample.numbers }, fed: newsSample.fed };
+  let data = connected ? null : newsSample.overview, busy = false, picked = "", fleet = connected ? null : newsSample.fleet;
 
   // Only links to the expected site are ever made clickable.
   const link = (url, text, host) => {
@@ -107,6 +127,7 @@ function newsPage() {
   const formNames = { "10-K": "Annual report", "10-Q": "Quarterly report", "20-F": "Annual report, foreign company",
     "6-K": "Update, foreign company", "8-K": "Major event", "NT 10-K": "Late annual report notice", "NT 10-Q": "Late quarterly report notice",
     "S-1": "Share offering registration", "S-3": "Share offering registration", "S-3ASR": "Share offering registration",
+    "S-4": "Merger or exchange registration", "425": "Merger communication",
     "424B5": "Offering document", "25": "Delisting notice", "25-NSE": "Delisting notice from the exchange",
     "3": "Insider report, not read yet", "4": "Insider report, not read yet", "5": "Insider report, not read yet" };
 
@@ -126,6 +147,7 @@ function newsPage() {
     box.querySelectorAll("[data-company]").forEach(b => { b.onclick = () => {
       picked = b.dataset.company;
       companies();
+      signals();
       links();
       box.querySelector(`[data-company="${picked}"]`).focus();
     }; });
@@ -133,6 +155,75 @@ function newsPage() {
     $("#nwRefresh").onclick = refresh;
     $("#nwAdd").onsubmit = e => { e.preventDefault(); e.stopPropagation(); change("newsAddCompany", { ticker: e.target.elements.ticker.value, optIn: true }, "companies"); };
     if (chosen) $("#nwDrop").onclick = () => change("newsRemove", { list: "companies", cik: chosen.cik });
+  }
+
+  // Signals stay side by side. They are never added up, scored or ranked.
+  function signals() {
+    const chosen = data?.companies.find(c => c.cik === picked), stored = chosen && memory.numbers[chosen.cik];
+    const found = stored?.error ? stored.last : stored, feed = chosen && memory.companies[chosen.cik];
+    const groups = (feed?.error ? feed.last : feed)?.signals;
+    $("#nwSignals").innerHTML = `${heading("Expansion signals", connected && chosen ? '<button type="button" id="nwNumbers">Load numbers</button>' : "")}
+      ${chosen ? `<p>Signs in ${esc(chosen.name)}’s own filings that it may be growing or pulling back.</p>
+        ${stored?.error ? `<p class="red">${esc(stored.error)}</p>` : ""}
+        <h3>Reported numbers</h3>${found ? annual(found) : "<p>No numbers loaded yet. They come from the company’s annual reports.</p>"}
+        <h3>Events in the last 12 months</h3>${groups ? grouped(groups) : "<p>Refresh company filings above to group them here.</p>"}`
+        : "<p>Add a company above to see its signals.</p>"}
+      <p>Growth does not mean a good stock. ${link("https://www.nber.org/papers/w9951.pdf", "One study", "www.nber.org")} found that companies that raised investment the most later trailed their benchmarks. ${link("https://www.journals.uchicago.edu/doi/10.1086/674549", "Another", "www.journals.uchicago.edu")} linked faster hiring to lower expected returns.</p>`;
+    if (connected && chosen) $("#nwNumbers").onclick = () => run(async () => {
+      say(`Asking the SEC for ${chosen.ticker}’s annual figures…`);
+      await load("newsNumbers", { cik: chosen.cik }, memory.numbers, chosen.cik);
+      if (!view.isConnected) return;
+      signals(); say("");
+    });
+  }
+
+  function annual(found) {
+    if (!found.periods.length) return "<p>No full fiscal year in US dollars was found in this company’s annual reports. Foreign companies often file differently.</p>";
+    const year = i => found.periods[i] ? "Year to " + date(found.periods[i].end, true) : "Year before";
+    const cell = y => y ? `${filing(y.url, dollars(y.value))}${y.restated ? "<br><small>Changed in a later report</small>" : ""}` : "Not reported";
+    const change = ([a, b]) => a && b && b.value > 0 ? sign(a.value - b.value) + pct(a.value / b.value - 1, 1) : "—";
+    const rows = found.rows.map(r => [`${newsMeasures[r.key]}${r.note ? `<br><small>${esc(r.note)}</small>` : ""}`, cell(r.years[0]), cell(r.years[1]), change(r.years)]);
+    rows.splice(3, 0, ["Capital spending ÷ depreciation", ...found.ratios.map(r => r == null ? "—" : esc(r) + "×"), ""]);
+    return `<small>Received ${when(found.received)} · Figures as first filed</small>
+      ${found.old ? '<p class="gold">The latest annual figures are more than 18 months old.</p>' : ""}
+      ${found.periods.length < 2 ? "<p>The year just before was not found, so changes are not shown.</p>" : ""}
+      ${table(["Measure", year(0), year(1), "Change"], rows)}
+      ${found.hint ? `<p><b>Hint:</b> ${found.hint === "above" ? "spending was at least 1.2 times depreciation, which can point to expansion." : "spending was below 1.2 times depreciation, which can point to replacing old equipment."} Inflation, acquisitions and accounting choices also move this ratio.</p>` : ""}`;
+  }
+
+  function grouped(found) {
+    return `${found.partial ? `<p class="gold">This company files so often that its recent list does not cover the full 12 months.</p>` : ""}
+      <div class="nwGroups">${found.groups.map(g => `<div><h4>${esc(g.name)}</h4>${g.rows.length ? `<ul>${g.rows.map(r =>
+        `<li>${date(r.accepted.slice(0, 10), true)} · ${filing(r.url, `<b>${esc(r.form)}</b>`)}<br>${r.items.length ? r.items.map(([code, text]) => esc(code + " " + text)).join("<br>") : esc(formNames[r.form.replace("/A", "")] || "")}</li>`).join("")}</ul>` : "<p>None found.</p>"}
+        ${g.hidden ? `<small>${g.hidden} older not shown.</small>` : ""}</div>`).join("")}</div>
+      <small>Leadership items also cover departures and routine pay changes. An S-3 is often routine paperwork, and no shares may be sold. Open the filing before drawing a conclusion.</small>`;
+  }
+
+  // The carrier list is public and fixed. It says nothing about the watchlist.
+  function trucks() {
+    const last = fleet?.latest, held = last?.held || [], attempt = fleet?.update || fleet?.attempt;
+    const stateText = !attempt ? "" : attempt.skipped ? `Already checked. The next check is allowed after ${when(attempt.due)}.`
+      : attempt.status === "OK" ? "" : attempt.status === "REVIEW" ? "The last reply did not pass Oracle’s checks, so nothing from it was saved."
+      : `The last check did not finish. The next one is allowed after ${when(attempt.due)}.`;
+    $("#nwTrucks").innerHTML = `${heading("Truck counts", connected ? '<button type="button" id="nwTruckLoad">Check truck registry</button>' : "")}
+      <p>Trucks that ${fleet ? Object.keys(fleet.carriers).length : "ten"} public carriers reported to the federal registry (FMCSA). History starts with your first check, at most one a day.</p>
+      ${stateText ? `<p class="gold">${esc(stateText)}</p>` : ""}
+      ${last ? `<small>Observed ${date(last.observed, true)}${fleet.stale ? " · Not current" : ""}</small>${table(["Carrier", "Power units", "Change since first check", "Form date"],
+        Object.entries(fleet.carriers).map(([k, c]) => {
+          const now = last.carriers[k], first = fleet.first[k];
+          const old = now && Date.parse(last.observed) - Date.parse(now.form) > 365 * 86400000;
+          return [`<b>${esc(k)}</b> ${esc(c.name)}<br><small>${esc(c.scope)}</small>`, now ? num(now.units, 0) + " <small>trucks</small>" : held.includes(k) ? "Held for review" : "Not checked yet",
+            now && first.day !== last.observed ? `${sign(now.units - first.units)}${num(now.units - first.units, 0)}<br><small>since ${date(first.day, true)}</small>` : "—",
+            now ? date(now.form, true) + (old ? "<br><small>Over a year old</small>" : "") : "—"];
+        }))}` : "<p>No counts saved yet.</p>"}
+      <p>The registry paused enforcement of its two-year updates while it moves to a new system, so ${link("https://www.fmcsa.dot.gov/registration/temporary-suspension-biennial-update-requirement", "counts can be old", "www.fmcsa.dot.gov")}. More trucks can also mean replacements, leases, acquisitions or a corrected form.</p>
+      <ul>${newsIndustry.map(([name, url, use]) => `<li>${link(url, esc(name), new URL(url).hostname)} · ${use}</li>`).join("")}</ul>`;
+    if (connected) $("#nwTruckLoad").onclick = () => run(async () => {
+      say("Asking the federal truck registry…");
+      fleet = await api("fleetUpdate", { optIn: true });
+      if (!view.isConnected) return;
+      trucks(); say("");
+    });
   }
 
   function fed() {
@@ -217,6 +308,7 @@ function newsPage() {
       await load("newsCompany", { cik: c.cik }, memory.companies, c.cik);
       if (!view.isConnected) return;
       companies();
+      signals();
       lock();
     }
     const failed = rows.filter(c => memory.companies[c.cik]?.error).length;
@@ -226,16 +318,30 @@ function newsPage() {
   const change = (action, payload, added) => run(async () => {
     say(added ? "Asking the SEC…" : "Saving…");
     data = await api(action, payload);
-    if (action === "newsRemove") delete memory[payload.list][payload.cik];
+    if (action === "newsRemove") {
+      delete memory[payload.list][payload.cik];
+      if (payload.list === "companies") delete memory.numbers[payload.cik];
+    }
     if (!view.isConnected) return;
     if (added === "companies") picked = data.companies.at(-1).cik;
     draw();
     say(added ? "Added. Refresh or load it to see its reports." : "Removed.");
   });
 
-  function draw() { companies(); fed(); managers(); links(); }
+  function draw() { companies(); signals(); trucks(); fed(); managers(); links(); }
 
   if (!connected) return draw();
   links();
-  run(async () => { data = await api("news", {}); if (view.isConnected) draw(); });
+  run(async () => {
+    data = await api("news", {});
+    if (!view.isConnected) return;
+    draw();
+    // Reads the local truck journal only. A damaged journal must not hide the filings.
+    try { fleet = await api("fleetReport"); }
+    catch (err) {
+      if (view.isConnected) $("#nwTrucks").insertAdjacentHTML("beforeend", '<p class="red">The local truck journal could not be read.</p>');
+      return;
+    }
+    if (view.isConnected) trucks();
+  });
 }

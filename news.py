@@ -20,6 +20,7 @@ import time
 from urllib import error, request
 from xml.etree import ElementTree
 
+import expansion
 import filings
 from key_store import Failure
 import sec_contact
@@ -42,7 +43,7 @@ REPEAT = 60               # Do not refetch the same item sooner than this
 TICKER = re.compile(r"[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?")
 INSIDER = {"3", "4", "5"}
 FORMS = filings.FORMS | {form + end for end in ("", "/A") for form in (
-    *INSIDER, "6-K", "20-F", "NT 10-K", "NT 10-Q", "S-1", "S-3", "25", "25-NSE")} | {"S-3ASR", "424B5"}
+    *INSIDER, "6-K", "20-F", "NT 10-K", "NT 10-Q", "S-1", "S-3", "S-4", "25", "25-NSE")} | {"S-3ASR", "424B5", "425"}
 HOLDINGS = {"13F-HR", "13F-HR/A"}
 DOLLARS_FROM = "2023-01-03"  # Earlier 13F values were filed in thousands
 QUARTER_ENDS = ("03-31", "06-30", "09-30", "12-31")
@@ -281,8 +282,9 @@ class NewsDesk:
     ACTIONS = {
         "news": set(), "newsAddCompany": {"ticker"}, "newsAddManager": {"cik"},
         "newsRemove": {"list", "cik"}, "newsCompany": {"cik"}, "newsManager": {"cik"}, "newsFed": set(),
+        "newsNumbers": {"cik"},
     }
-    ONLINE = {"newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed"}
+    ONLINE = {"newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed", "newsNumbers"}
 
     def __init__(self, home: Path):
         self.path = Path(home) / FILE
@@ -371,6 +373,7 @@ class NewsDesk:
             labels = recent.get("items") or [""] * len(recent["accessionNumber"])
             _check(len(labels) == len(recent["accessionNumber"]) and type(source["name"]) is str)
             items = dict(zip(recent["accessionNumber"], labels))
+            source["oldest"] = min(recent["filingDate"], default="") if source["filings"].get("files") else ""
         except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
             raise Unavailable(BAD_DATA) from None
         rows = [row for row in reversed(found["rows"]) if filings.instant(row["acceptedUTC"]) <= now]
@@ -405,8 +408,9 @@ class NewsDesk:
             key = (action, payload.get("cik"))
             if key in self._recent and time.monotonic() - self._recent[key][0] < REPEAT:
                 return {**self._recent[key][1], "repeated": True}
-            result = (self._fed() if action == "newsFed" else self._company(payload["cik"])
-                      if action == "newsCompany" else self._manager(payload["cik"]))
+            result = (self._fed() if action == "newsFed" else {
+                "newsCompany": self._company, "newsManager": self._manager,
+                "newsNumbers": self._numbers}[action](payload["cik"]))
             if not result.get("unread"):
                 self._recent[key] = (time.monotonic(), result)
             return result
@@ -424,7 +428,8 @@ class NewsDesk:
         saved = self._load()
         saved[kind] = [row for row in saved[kind] if row["cik"] != cik]
         self._store(saved)
-        self._recent.pop(("newsCompany" if kind == "companies" else "newsManager", cik), None)
+        for action in ("newsCompany", "newsNumbers") if kind == "companies" else ("newsManager",):
+            self._recent.pop((action, cik), None)
         return self._overview()
 
     def _add_company(self, entry: str) -> dict:
@@ -482,6 +487,10 @@ class NewsDesk:
     def _company(self, cik: str) -> dict:
         saved = self._listed("companies", cik)
         source, rows = self._submissions(cik, FORMS)
+        today = _now().date()
+        signals = expansion.events(rows, ITEMS, today)
+        # A very active filer's recent list can cover less than a year.
+        signals["partial"] = source.get("oldest", "") > signals["since"]
         more = len(rows) > MAX_ROWS
         rows = rows[:MAX_ROWS]
         insider = [row for row in rows if row["form"].split("/")[0] in INSIDER]
@@ -508,6 +517,7 @@ class NewsDesk:
             str(value).upper().replace(".", "-") for value in tickers]
         return {
             "cik": cik, "received": filings.stamp(_now()), "more": more, "unread": unread,
+            "signals": signals,
             "notice": "" if listed else "The SEC no longer lists this ticker for this company. It may have changed "
                                         "or been reassigned. These filings belong to the saved company ID.",
             "rows": [{
@@ -519,6 +529,15 @@ class NewsDesk:
                 "amends": _amends(row, rows, details) if row["amendment"] else None,
                 "insider": details.get(row["accession"]), "problem": problems.get(row["accession"], ""),
             } for row in rows]}
+
+    def _numbers(self, cik: str) -> dict:
+        self._listed("companies", cik)
+        raw = self._sec(expansion.FACTS.format(cik), expansion.MAX_BYTES)
+        try:
+            found = expansion.numbers(raw, cik, _now().date())
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, ArithmeticError):
+            raise Unavailable(BAD_DATA) from None
+        return {"cik": cik, "received": filings.stamp(_now()), **found}
 
     def _manager(self, cik: str) -> dict:
         self._listed("managers", cik)

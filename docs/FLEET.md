@@ -20,10 +20,33 @@ Use python3 on Linux. Ctrl+C stops the watcher. Omit --watch for a single due ch
 python fleet_watch.py "$HOME/.barta-oracle" --report
 ```
 
-- [FMCSA Company Census](https://data.transportation.gov/d/az4n-8mr2) publishes registration data. The opt-in reader checks the public access designation and publication time before requesting six fields for USDOT 80806 and 90849. It sends the two DOT numbers to the federal portal. No account, key or tracking service. Never request personal data.
+- [FMCSA Company Census](https://data.transportation.gov/d/az4n-8mr2) publishes registration data. The opt-in reader checks the public access designation and publication time before requesting six fields for [ten carriers](#carriers). It sends their DOT numbers to the federal portal. No account, key or tracking service. Never request personal data.
 - API success schedules another check after 24 hours. Failures preserve the last snapshot, record a reason and delay retry at least six hours or longer when Retry-After requires it. A persisted pending attempt prevents immediate duplicate calls after interruption. A one-shot failure returns nonzero. A due timestamp indicates eligibility only. A running watcher or scheduler is required.
 - The local SQLite journal is separate from the paper ledger. Back it up separately with the watcher stopped. Source receipts include observation day and digest. API receipts add query and release timestamp. Source ages over two days are flagged. Releases older than seven days, missing companies, identity conflicts, authority changes, date regressions and changed values under the same release require review. The provider may be unavailable. Never interpret a missed update as fleet contraction.
-- The read-only fleetReport API requires the existing local session and an empty payload. The view reconstructs the last 40 changes from up to 366 observations. It compares reported power units between successive observations, records driver deltas and flags zero counts, unchanged-form revisions and forms over 365 days old at observation. Age cutoffs are research choices. Changes in reported capacity cannot distinguish purchases, leases, outsourcing or reporting corrections. J.B. Hunt's reviewed operating subsidiary and intermodal tractor series cover different populations.
+- The read-only fleetReport API requires the existing local session and an empty payload. The view reconstructs the last 40 changes per carrier from up to 366 observations. It compares reported power units between successive observations, records driver deltas and flags zero counts, unchanged-form revisions and forms over 365 days old at observation. Age cutoffs are research choices. Changes in reported capacity cannot distinguish purchases, leases, outsourcing or reporting corrections. J.B. Hunt's reviewed operating subsidiary and intermodal tractor series cover different populations.
+
+### Carriers
+
+Registry records and company sources were compared on 28 December 2026. The company source names the legal entity. The DOT number comes from the registry.
+
+| Ticker | USDOT | Registry record | Covers | Company source |
+|---|---|---|---|---|
+| ODFL | 90849 | Old Dominion Freight Line | Whole company | [Pinned study](PHYSICAL-ECONOMY.md) |
+| JBHT | 80806 | J B Hunt Transport | Main subsidiary | [Pinned study](PHYSICAL-ECONOMY.md) |
+| WERN | [53467](https://ai.fmcsa.dot.gov/SMS/Carrier/53467/Overview.aspx) | Werner Enterprises | Parent's own number. Acquired carriers can have others | [Annual report](https://s1.q4cdn.com/812671447/files/Annual_Report/2025/2025-Werner-Annual-Report.pdf) |
+| SNDR | [264184](https://ai.fmcsa.dot.gov/SMS/Carrier/264184/Overview.aspx) | Schneider National Carriers | Main carrier only | [Exhibit 21](https://www.sec.gov/Archives/edgar/data/1692063/000169206326000013/a2025q34x21110k.htm) |
+| SAIA | [29124](https://ai.fmcsa.dot.gov/SMS/Carrier/29124/Overview.aspx) | Saia Motor Freight Line | Main subsidiary | [10-K](https://www.sec.gov/Archives/edgar/data/1177702/000095017025025702/saia-20241231.htm) |
+| ARCB | [82866](https://ai.fmcsa.dot.gov/SMS/Carrier/82866/Overview.aspx) | ABF Freight System | Without Panther | [Exhibit 21](https://www.sec.gov/Archives/edgar/data/894405/000155837024001622/arcb-20231231xex21.htm) |
+| MRTN | [74432](https://ai.fmcsa.dot.gov/SMS/Carrier/74432/Overview.aspx) | Marten Transport | Parent's own number | [10-K](https://www.marten.com/wp-content/uploads/2026/02/2025-Form-10-K.pdf) |
+| XPO | [241829](https://ai.fmcsa.dot.gov/SMS/Carrier/241829/Overview.aspx) | XPO Logistics Freight | North American freight only | [10-K](https://www.sec.gov/Archives/edgar/data/1166003/0001166003-26-000016-index.html) |
+| HTLD | [134697](https://ai.fmcsa.dot.gov/SMS/Carrier/134697/Overview.aspx) | Heartland Express of Iowa | Without Millis, Smith or CFI | [Exhibit 21](https://www.sec.gov/Archives/edgar/data/799233/000079923325000008/exhibit212024.htm) |
+| KNX | [54283](https://ai.fmcsa.dot.gov/SMS/Carrier/54283/Overview.aspx) | Swift Transportation of Arizona | Swift only, without Knight, U.S. Xpress or AAA Cooper | [Exhibit 21](https://www.sec.gov/Archives/edgar/data/1492691/000149269124000015/knx-ex21112312023.htm) |
+
+ODFL and JBHT must be present and valid, as before. If any other carrier is missing, duplicated or fails its identity check, Oracle holds that carrier for the day and saves the rest. Journals with two carriers still open. A new carrier starts with no history. After a gap, a carrier is compared with its own last record.
+
+**Counts can be old.** The registry [suspended enforcement of its two-year update](https://www.fmcsa.dot.gov/registration/temporary-suspension-biennial-update-requirement) while it moves to a new system. The notice was last updated September 10, 2026 and gives no end date. An unchanged count means little.
+
+The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit.
 
 ### Offline delivery
 

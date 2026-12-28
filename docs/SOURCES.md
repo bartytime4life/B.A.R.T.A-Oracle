@@ -52,12 +52,17 @@ The first command records an archive only. The second makes a **new** request, s
 
 ## Current reading, not evidence
 
-The [News and filings](NEWS.md) page reads two official sources when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026. *Reported* means a third party says so.
+The [News and filings](NEWS.md) page reads official sources when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026. *Reported* means a third party says so.
 
 | Source | Finding | In Oracle |
 |---|---|---|
 | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) | Free. Needs a declared contact. At most 10 requests a second. | Read on request, at most 5 a second |
 | [Federal Reserve](https://www.federalreserve.gov/feeds/) | Official public feed of monetary policy announcements | Read on request |
+| [SEC company facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | Free, no key. Same access rules as EDGAR. | Read on request for one company at a time |
+| [FMCSA Company Census](https://catalog.data.gov/dataset/company-census-file) | Catalog lists rights and access as "public". Free of charge, [updated daily](https://www.fmcsa.dot.gov/registration/fmcsa-data-dissemination-program). | Read on request, at most once a day |
+| [ACT Research](https://www.actresearch.net/) and [FTR](https://www.ftrintel.com/) | Industry truck orders. Reports are sold. | Link only |
+| [FRED heavy truck sales](https://fred.stlouisfed.org/series/HTRUCKSSAAR) | One monthly number for the whole industry. API use needs a key. | Link only |
+| State lien records, job postings and paid equipment data | No free national source with clear rights and dated history was found. | Not used |
 | [Yahoo Finance](https://legal.yahoo.com/us/en/frontier/terms/otos/index.html) | Section 2(o) lets users display its feeds unmodified, with credit and a link. Section 2(d)(ix) bars automated collection without permission. Its feed page could not be opened, so it is unclear which rule covers an app like this. | Link only |
 | [CNBC](https://www.nbcuniversal.com/terms/prohibited-actions) | Section K allows access only through published interfaces and bars AI training. CNBC's feed page could not be opened. | Link only |
 | [Bloomberg](https://www.bloomberg.com/notices/tos/) | Terms could not be opened by an automated reader. Feeds are reported to work. | Link only |

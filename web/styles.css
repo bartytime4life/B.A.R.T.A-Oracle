@@ -1270,8 +1270,13 @@ dialog::backdrop {
 #newsDesk a {position:relative}
 .nwHide {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #newsDesk .scroll {max-height:620px}
+#nwTrucks .scroll, #nwSignals .scroll {max-height:none}
+.nwGroups {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px}
+.nwGroups h4 {margin:0 0 8px}
+#nwTrucks ul, .nwGroups ul {margin:0;padding-left:18px;display:grid;gap:8px}
 @media (max-width:600px) {
-  :is(#nwFilings, #nwLinks) > .scroll > table > thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  :is(#nwFilings, #nwLinks) > .scroll > table > tbody > tr {display:block;padding:8px 0;border-bottom:1px solid var(--line)}
-  :is(#nwFilings, #nwLinks) > .scroll > table > tbody > tr > td {display:block;border:0;padding:3px 0;white-space:normal}
+  :is(#nwFilings, #nwLinks, #nwTrucks) > .scroll > table > thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  :is(#nwFilings, #nwLinks, #nwTrucks) > .scroll > table > tbody > tr {display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  :is(#nwFilings, #nwLinks, #nwTrucks) > .scroll > table > tbody > tr > td {display:block;border:0;padding:3px 0;white-space:normal}
+  #nwSignals td, #nwSignals th {white-space:normal;padding-inline:4px}
 }

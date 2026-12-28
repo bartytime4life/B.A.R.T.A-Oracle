@@ -22,6 +22,8 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 - The 10b5-1 mark covers the whole form, not one trade.
 - A missing price is shown as not stated. It is often explained in a footnote of the original.
 
+**Expansion signals.** See the [next section](#expansion-signals).
+
 **Fund holdings.** Follow up to five managers by SEC company ID. Oracle compares the latest quarter with the one before it.
 - The report shows one day, can arrive 45 days later and leaves out short positions.
 - "Not in latest" does not prove a sale.
@@ -33,6 +35,32 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 **Links.** Oracle does not read these sites. A stock page link tells that site which stock you are viewing. See [what was checked for each source](SOURCES.md#current-reading-not-evidence).
 
 An amendment links to its original only when exactly one earlier filing fits.
+
+## Expansion signals
+
+This section puts signs of growth and retreat side by side for the selected company. It does not add them up, score or rank companies.
+
+**Reported numbers.** Choose **Load numbers**. Oracle reads the company's figures from the SEC and shows the latest full fiscal year and the one just before it.
+- Each figure is the one first filed for that year in an annual report, with a link. A note appears if a later annual report gave another figure.
+- Companies label their figures differently. Oracle accepts only the tags listed in `expansion.py` and prefers one that covers both years. A small note says what a figure includes. If none fits, it shows "Not reported", never zero.
+- Capital spending at or above 1.2 times depreciation is called a hint of expansion. Below that is a hint of replacement. The 1.2 line is Oracle's own choice, not a tested rule. Inflation, acquisitions and accounting choices also move the ratio.
+- Some companies include amortization in depreciation, which lowers the ratio.
+- Foreign companies that do not file US annual reports in dollars show no numbers.
+
+**Events.** **Refresh all** also groups the last 12 months of filings:
+
+| Group | 8-K items | Other forms |
+|---|---|---|
+| Leadership | 5.02 | |
+| Deals | 1.01, 2.01 | S-4, 425 |
+| Money raised | 2.03, 3.02 | S-1, S-3, 424B5 |
+| Pulling back | 1.02, 2.05, 2.06 | |
+
+Item 5.02 also covers departures and routine pay changes. An S-3 is often routine. One filing can appear in two groups.
+
+**Truck counts.** **Check truck registry** asks the federal registry about ten public carriers, at most once a day. This needs no SEC contact. See [Fleet monitoring](FLEET.md) for the list and its limits.
+
+**Growth is not a buy signal.** [One study](https://www.nber.org/papers/w9951.pdf) found that companies that raised investment the most later trailed their benchmarks. [Another](https://www.journals.uchicago.edu/doi/10.1086/674549) linked faster hiring to lower expected returns.
 
 ## Privacy
 

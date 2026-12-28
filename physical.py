@@ -24,6 +24,35 @@ COMPANIES = {
     "JBHT": ("0000728535", "J.B. Hunt Transport Services", "80806", "J B HUNT TRANSPORT INC",
              "Owned tractors · intermodal only", "PaymentsToAcquirePropertyPlantAndEquipment"),
 }
+# Carriers the fleet reader follows: SEC company ID, company, USDOT number, accepted registry names,
+# scope and the company's own filing that names the legal entity. Registry pages and company sources
+# were compared on 2026-12-28. The two above also feed the pinned study, so they stay required.
+SEC_FILES = "https://www.sec.gov/Archives/edgar/data/"
+CARRIERS = {symbol: (cik, name, dot, (carrier,), scope, "") for symbol, cik, name, dot, carrier, scope in (
+    ("ODFL", *COMPANIES["ODFL"][:4], "Whole company"),
+    ("JBHT", *COMPANIES["JBHT"][:4], "Main operating subsidiary, not every J.B. Hunt entity"))} | {
+    "WERN": ("0000793074", "Werner Enterprises", "53467", ("WERNER ENTERPRISES INC",),
+             "Parent's own number. Acquired carriers such as FirstFleet can have others",
+             "https://s1.q4cdn.com/812671447/files/Annual_Report/2025/2025-Werner-Annual-Report.pdf"),
+    "SNDR": ("0001692063", "Schneider National", "264184", ("SCHNEIDER NATIONAL CARRIERS INC",),
+             "Main carrier only. Other Schneider carriers have their own legal entities",
+             SEC_FILES + "1692063/000169206326000013/a2025q34x21110k.htm"),
+    "SAIA": ("0001177702", "Saia", "29124", ("SAIA MOTOR FREIGHT LINE LLC",),
+             "Main operating subsidiary", SEC_FILES + "1177702/000095017025025702/saia-20241231.htm"),
+    "ARCB": ("0000894405", "ArcBest", "82866", ("ABF FREIGHT SYSTEM INC",),
+             "ABF Freight only, without Panther", SEC_FILES + "894405/000155837024001622/arcb-20231231xex21.htm"),
+    "MRTN": ("0000799167", "Marten Transport", "74432", ("MARTEN TRANSPORT LTD",),
+             "Parent's own number", "https://www.marten.com/wp-content/uploads/2026/02/2025-Form-10-K.pdf"),
+    "XPO": ("0001166003", "XPO", "241829", ("XPO LOGISTICS FREIGHT INC",),
+            "North American freight subsidiary only", SEC_FILES + "1166003/0001166003-26-000016-index.html"),
+    "HTLD": ("0000799233", "Heartland Express", "134697", ("HEARTLAND EXPRESS INC OF IOWA",),
+             "Heartland's own fleet only, without Millis, Smith or CFI",
+             SEC_FILES + "799233/000079923325000008/exhibit212024.htm"),
+    "KNX": ("0001492691", "Knight-Swift", "54283",
+            ("SWIFT TRANSPORTATION CO OF ARIZONA LLC", "SWIFT TRANSPORTATION COMPANY OF ARIZONA LLC"),
+            "Swift only, without Knight, U.S. Xpress or AAA Cooper",
+            SEC_FILES + "1492691/000149269124000015/knx-ex21112312023.htm"),
+}
 TRADE = {"Canada": "1220", "Mexico": "2010", "China": "5700"}
 YEARS = range(2018, 2026)
 AWARDS = "https://api.usaspending.gov/api/v2/search/spending_over_time/"
@@ -168,24 +197,39 @@ def compile_panel(folder, contact=None):
                 awardFilter=FILTER, revenueTag=REVENUE)
 
 
+def _carrier(row, symbol, observed):
+    normalize = lambda x: re.sub("[^A-Z0-9]", "", x.upper())
+    require(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3])
+            and row["status_code"] == "A", "Review identity or authority")
+    form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
+    require(form <= observed, "Future MCS-150")
+    counts = [row[x].strip() for x in ("power_units", "total_drivers")]
+    require(all(re.fullmatch("[0-9]{1,7}", x) for x in counts), "Invalid census count")
+    return dict(dot=CARRIERS[symbol][2], form=form.isoformat(), units=int(counts[0]), drivers=int(counts[1]))
+
+
 def snapshot(rows, observed):
-    """Only allow the two reviewed operating companies. Never retain contact fields."""
-    results = {}
+    """Read only the reviewed carriers. Never retain contact fields.
+
+    The two original carriers must be present and valid. A problem with any other
+    holds that carrier for the day and does not hide the rest.
+    """
+    numbers = {spec[2]: symbol for symbol, spec in CARRIERS.items()}
+    results, held = {}, set()
     for row in rows:
-        number = row["dot_number"].strip()
-        match = next((k for k, v in COMPANIES.items() if v[2] == number), None)
-        if not match:
+        symbol = numbers.get(row["dot_number"].strip())
+        if not symbol:
             continue
-        normalize = lambda x: re.sub("[^A-Z0-9]", "", x.upper())
-        require(match not in results and normalize(row["legal_name"]) == normalize(COMPANIES[match][3])
-                and row["status_code"] == "A", "Review identity or authority")
-        form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
-        require(form <= observed, "Future MCS-150")
-        counts = [row[x].strip() for x in ("power_units", "total_drivers")]
-        require(all(re.fullmatch("[0-9]{1,7}", x) for x in counts), "Invalid census count")
-        results[match] = dict(dot=number, form=form.isoformat(), units=int(counts[0]), drivers=int(counts[1]))
-    require(results.keys() == COMPANIES.keys(), "Both reviewed carriers required")
-    return results
+        try:
+            require(symbol not in results and symbol not in held, "Duplicate carrier")
+            results[symbol] = _carrier(row, symbol, observed)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            if symbol in COMPANIES:
+                raise
+            results.pop(symbol, None)
+            held.add(symbol)
+    require(COMPANIES.keys() <= results.keys(), "Both original carriers required")
+    return results, sorted(CARRIERS.keys() - results.keys())
 
 
 def archive_fleet(folder, filename, observed):
@@ -200,13 +244,13 @@ def archive_fleet(folder, filename, observed):
         reader = csv.DictReader(lines(), strict=True)
         reader.fieldnames = [k.strip().lower() for k in reader.fieldnames]
         require(len(set(reader.fieldnames)) == len(reader.fieldnames), "Duplicate columns")
-        data = snapshot(reader, observed)
-    return save_fleet(folder, observed, h.hexdigest(), data)
+        data, held = snapshot(reader, observed)
+    return save_fleet(folder, observed, h.hexdigest(), data, held)
 
 
-def save_fleet(folder, observed, sha, data, **extra):
+def save_fleet(folder, observed, sha, data, held=(), **extra):
     require(observed <= datetime.now(timezone.utc).date(), "Future observation")
-    receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data, **extra)
+    receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data, held=list(held), **extra)
     with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS census(day TEXT PRIMARY KEY, body TEXT NOT NULL, received TEXT NOT NULL)")
         db.execute("BEGIN IMMEDIATE")
@@ -221,10 +265,14 @@ def save_fleet(folder, observed, sha, data, **extra):
             previous = last["carriers"]
             if "published" in extra and "published" in last:
                 require(extra["published"] >= last["published"], "Publication regressed")
-                require(extra["published"] != last["published"] or data == previous,
+                # Earlier journals hold fewer carriers, so compare the ones both days share.
+                shared = data.keys() & previous.keys()
+                require(extra["published"] != last["published"] or all(data[k] == previous[k] for k in shared),
                         "Changed values for unchanged release")
             for symbol, row in data.items():
-                before = previous[symbol]
+                before = previous.get(symbol)
+                if before is None:
+                    continue  # A new carrier starts with no history
                 require(row["form"] >= before["form"], "Form date regressed")
                 changes[symbol] = dict(powerUnits=row["units"]-before["units"],
                                        drivers=row["drivers"]-before["drivers"],

@@ -12,13 +12,18 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from urllib.parse import urlencode
 
-from physical import COMPANIES, FMCSA, RefuseRedirect, archive_fleet, canonical, digest, require, save_fleet, snapshot
+from physical import CARRIERS, COMPANIES, FMCSA, RefuseRedirect, archive_fleet, canonical, digest, require, save_fleet, snapshot
+
+class Unavailable(Exception):
+    """A fixed, operator-safe message."""
+
 
 BASE = "https://data.transportation.gov/"
 META = BASE+"api/views/az4n-8mr2"
 API = BASE+"resource/az4n-8mr2.json?"+urlencode({
     "$select":"dot_number,legal_name,power_units,total_drivers,mcs150_date,status_code",
-    "$where":"dot_number in (80806,90849)", "$order":"dot_number", "$limit":3})
+    "$where":"dot_number in ("+",".join(sorted((c[2] for c in CARRIERS.values()), key=int))+")",
+    "$order":"dot_number", "$limit":len(CARRIERS)+1})
 UTC = timezone.utc
 
 
@@ -39,9 +44,9 @@ def collect(folder, now, fetch=read):
     require(timedelta() <= now-updated <= timedelta(days=7), "Stale release")
     raw = fetch(API)
     rows = json.loads(raw)
-    require(isinstance(rows,list) and len(rows)==2, "Incomplete carriers")
-    values = snapshot(rows, updated.date())
-    return save_fleet(folder, now.date(), digest(raw), values, published=updated.isoformat(), query=API)
+    require(isinstance(rows,list) and len(rows)<=len(CARRIERS), "Unexpected carriers")
+    values, held = snapshot(rows, updated.date())
+    return save_fleet(folder, now.date(), digest(raw), values, held, published=updated.isoformat(), query=API)
 
 
 def retry_after(value, now):
@@ -99,7 +104,8 @@ def classify(a, b, day):
 def report(folder, today=None):
     today = today or datetime.now(UTC).date()
     path = folder/"fleet.sqlite3"
-    result = dict(tradeEligible=False, source=FMCSA, events=[], attempt=None, latest=None, stale=True)
+    result = dict(tradeEligible=False, source=FMCSA, events=[], attempt=None, latest=None, stale=True,
+                  carriers={k: dict(cik=c[0], name=c[1], scope=c[4]) for k, c in CARRIERS.items()}, first={})
     if not path.is_file():
         return result
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as db:
@@ -110,27 +116,43 @@ def report(folder, today=None):
                 result["attempt"] = dict(at=r[0],status=r[1],due=r[2])
         if "census" not in tables:
             return result
-        previous = None
+        previous, seen, events = None, {}, {}
         for day,body in db.execute("SELECT day,body FROM (SELECT day,body FROM census ORDER BY day DESC LIMIT 366) ORDER BY day"):
             row = json.loads(body)
             require(row["observed"] == day and row["source"] == FMCSA, "Review census receipt")
-            for k, config in COMPANIES.items():
-                carrier = row["carriers"][k]
+            require(COMPANIES.keys() <= row["carriers"].keys() <= CARRIERS.keys(), "Review census carriers")
+            for k, carrier in row["carriers"].items():
+                config = CARRIERS[k]
                 require(carrier["dot"]==config[2] and all(type(carrier[x]) is int and 0<=carrier[x]<10000000
                         for x in ("units","drivers")), "Review census values")
-                if previous:
-                    diff = classify(previous["carriers"][k],carrier,date.fromisoformat(day))
-                    if diff["direction"] != "Same form" and carrier != previous["carriers"][k]:
-                        result["events"].append(dict(symbol=k,day=day,prior=previous["observed"],
-                            sha256=row["sha256"],priorSha256=previous["sha256"],**diff))
+                if k in seen:
+                    # A carrier can be missing for some days, so compare with its own last record.
+                    last, then = seen[k]
+                    diff = classify(then,carrier,date.fromisoformat(day))
+                    if diff["direction"] != "Same form" and carrier != then:
+                        events.setdefault(k,[]).append(dict(symbol=k,day=day,prior=last["observed"],
+                            sha256=row["sha256"],priorSha256=last["sha256"],**diff))
+                else:
+                    result["first"][k] = dict(day=day,units=carrier["units"])
+                seen[k] = row, carrier
             previous = row
         if previous:
             result["latest"] = previous
             observed = date.fromisoformat(previous["observed"])
             published = datetime.fromisoformat(previous["published"]).date() if "published" in previous else observed
             result["stale"] = not (published <= observed <= today and (today-published).days <= 2)
-        result["events"] = result["events"][-40:][::-1]
+        result["events"] = sorted((e for rows in events.values() for e in rows[-40:]),
+                                  key=lambda e:(e["day"],e["symbol"]), reverse=True)
         return result
+
+
+def update(folder, fetch=read):
+    """One request at the operator's press, under the same daily limit as the watcher."""
+    try:
+        status = tick(folder, datetime.now(UTC), fetch)
+        return dict(report(folder), update=status)
+    except (sqlite3.Error, OSError):
+        raise Unavailable("The truck journal is busy or cannot be written. Try again in a moment.") from None
 
 
 def inbox(folder, directory):
