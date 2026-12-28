@@ -253,19 +253,35 @@ function download(data, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// The menu lists pages by purpose. A test checks that every page appears once.
+const groups = {
+  "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
+  "Practice": ["lab", "replay", "wealth", "forecast", "forward", "desk"],
+  "Your records": ["journal", "data", "health"],
+  "Company studies": [
+    "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
+    "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
+    "capitalAudit", "physical",
+  ],
+  "Economy studies": ["policy", "macro", "economic", "payroll", "allocation"],
+  "Ideas": ["council", "graph"],
+};
+const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
 function frame() {
-  const sections = { overview: "Workspace", physical: "Intelligence", coverageLab: "Controls" };
-  $("nav").innerHTML = Object.entries(pages)
+  $("nav").innerHTML = Object.entries(groups)
     .map(
-      ([k, v]) =>
-        (sections[k] ? `<div class="eyebrow">${sections[k]}</div>` : "") +
-        button("go:" + k, ico(k) + v, "", k === page ? 'aria-current="page"' : ""),
+      ([name, keys], i) =>
+        `<div role="group" aria-labelledby="group${i}"><div class="eyebrow" id="group${i}">${esc(name)}</div>` +
+        keys
+          .map((k) => button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : ""))
+          .join("") +
+        "</div>",
     )
     .join("");
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>Workspace</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
