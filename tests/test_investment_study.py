@@ -257,5 +257,42 @@ class FileTests(unittest.TestCase):
         self.assertLessEqual({4904, 700764, 1531477, 1497246, 94784}, found)
 
 
+class ResultTests(unittest.TestCase):
+    """The published totals from the one real run on 28 December 2026."""
+
+    def test_summary_is_pinned(self):
+        saved = json.loads((study.ROOT / "evidence/investment.json").read_text())
+        self.assertEqual((saved["protocol"], saved["result"]["protocol"]), (study.DESIGN, study.DESIGN))
+        self.assertEqual(sorted(saved["files"]), sorted(study.PACKAGES))
+        receipt = study.canonical(dict(protocol=study.DESIGN, files=saved["files"])) + "\n"
+        self.assertEqual(study.digest(receipt.encode()), saved["receiptSha256"])
+        self.assertEqual(saved["result"]["receipt"], saved["receiptSha256"])
+        result = study.canonical(saved["result"]) + "\n"
+        self.assertEqual(study.digest(result.encode()), saved["resultSha256"])
+        self.assertEqual(saved["resultSha256"], "df03fa4747a8e7874cd57a8477175b79bbad856c69b9a4dee7eba5841d0c1bdc")
+
+    def test_both_signals_failed_and_the_guide_says_so(self):
+        result = json.loads((study.ROOT / "evidence/investment.json").read_text())["result"]
+        guide = (study.ROOT / "docs/INVESTMENT.md").read_text("utf-8")
+        self.assertFalse(result["tradeEligible"])
+        self.assertIn("**ABSTAIN**", guide)
+        for item in result["studies"]:
+            self.assertEqual((item["verdict"], item["decision"]), ("failed", "ABSTAIN"))
+            self.assertLess(item["intervals"]["groups"][0], 0)
+            for name, value in item["errors"].items():
+                self.assertIn(f"{value:.5f}", guide, name)
+            for name, (low, high) in item["intervals"].items():
+                gain = item["errors"][name] - item["errors"]["signal"]
+                self.assertIn(f"{gain:.5f}", guide)
+                self.assertIn(f"({low:.5f} to {high:.5f})".replace("-", "−"), guide)
+            for case in ("badly", "well"):
+                gain = item["bounds"][case]["groups"] - item["bounds"][case]["signal"]
+                self.assertIn(f"{gain:.5f}".replace("-", "−"), guide)
+            for case in ("hurt", "help"):
+                self.assertIn(f"{item['bounds'][case]['groups']:.5f}".replace("-", "−"), guide)
+            for count in (item["train"], item["scored"], item["eligible"]):
+                self.assertIn(f"{count:,}", guide)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,228 @@
+{
+ "files": {
+  "2009q1.zip": "181327faaa37c2a3b47cb6727004960b762954d908697b252d12bea245b9d26e",
+  "2009q2.zip": "09d38a3fdea044be2728488ecb000fef8b5220fda805c601d2337afd1da333a8",
+  "2009q3.zip": "dca07de82a7c40d28108cd3ba4fbce4225a9c5bd2bd9deea7167ff4992c8ddfa",
+  "2009q4.zip": "ad23b114ecb430c3a05ee2f2be799e966a67591ef098c44311b2f1f632d3ea82",
+  "2010q1.zip": "2a4db2340ab1662d5135d7e17be1a58352c5959017350f0ef2174135f9996125",
+  "2010q2.zip": "25f416b020fd3e62a67dbf8c6522c9f239e716099b61cf5d05a59a91ffdef1f1",
+  "2010q3.zip": "52014faf614ca0d7b8040e364f5b3e99f28d5e96b711aa922b490056e2c1d7b5",
+  "2010q4.zip": "3dc43a8559cba9e1a9bb5a283a99e1fdfd2b0eaa7a9460887d5b4c70d69cef63",
+  "2011q1.zip": "e63b781a5e57e55d68e110a06d3f697e942a60e17f093bbdc1a16ac7152a7df5",
+  "2011q2.zip": "10a6f98f14d2a341e938a379ea32beb4857b01d59facf04e6e7b3c68558a95d1",
+  "2011q3.zip": "43b9beb243c6686a29df5cf817ed2cb3a7c86a7398bbc56e2fb4d0cf4784ac28",
+  "2011q4.zip": "0f674f68094cc65c83da3c142775dcfd091250e293783c3e8211ee4e97bc083f",
+  "2012q1.zip": "42ed1a5ecac978d4338bd51cd4bc15bf60cc821291eea492f8172fc4e803d5f6",
+  "2012q2.zip": "0dbb10aa316c674f07849a28e67a25a0a59bd6ef2bc214cd1800c8a2d2a05df6",
+  "2012q3.zip": "a5b705fab7948837fc890d820c2b809d4afdb0ff1836129ad5a16127275f0ebf",
+  "2012q4.zip": "af6629de7547f5d75c85abf170550b9466768071fcd419d5fdf1a1d026436e98",
+  "2013q1.zip": "329f4e3e40c0351001037ad1dea3fd28c07100f6f6d6d64d5998ea01b060a790",
+  "2013q2.zip": "7cc764386ea9cb01d62e1a9f4fac38dc9c741e96886a953ddaad2def4eb489c7",
+  "2013q3.zip": "c9134387b650a9194f14b3f832f16aa1a72255c20a0e0b954001a643933cc849",
+  "2013q4.zip": "7781ac25ddbd4f6eb8eb85e838656181fb06e8bc16b1dd5efccb9e21f8f5baa7",
+  "2014q1.zip": "bf55481c6e0088fb45e8efeb2d8de6912a9c3533da918376a24ca5f84144680f",
+  "2014q2.zip": "ab03600231a08369a980a31dde8bb78b6cd49f56d39ab7b90ca5bc0cfd52aa7f",
+  "2014q3.zip": "4d10510a2f17a6da8012d83f66bed7fbb434bca2529f7b2a92043c522d2c52b1",
+  "2014q4.zip": "c82395b7df380a95b30d652784372a5439dea9ed750d89784822bb643cbc4930",
+  "2015q1.zip": "baa9e434480b8299593b781e8156f855e0c4548677329f166f495cbae287e52e",
+  "2015q2.zip": "d3cac325930af6ef145d26fb7e035d7933e900ce174a11adaabb33abd87fbfa1",
+  "2015q3.zip": "9301fa2e346aa6b3a48a36cafab80d1aab5d7970e60bfd168d53ba852a4deca9",
+  "2015q4.zip": "1723b41ef2a1d3ea6595f6052ef229a80e03cd183391ca9e297a894f9e589d83"
+ },
+ "protocol": "7340bdfe5d26e7be759c8865fbda802ea191b75e7f4a1e132f5d92c242f82543",
+ "receiptSha256": "8b489a6ba903ab741ee794646583b625f01901121386ebc304d582202eede2dc",
+ "result": {
+  "comparisons": 8,
+  "filings": 29853,
+  "protocol": "7340bdfe5d26e7be759c8865fbda802ea191b75e7f4a1e132f5d92c242f82543",
+  "receipt": "8b489a6ba903ab741ee794646583b625f01901121386ebc304d582202eede2dc",
+  "rows": 10752,
+  "state": "exploratory",
+  "studies": [
+   {
+    "bounds": {
+     "badly": {
+      "groups": 0.2000067379432607,
+      "last": 0.21779284404766205,
+      "median": 0.2091508362963033,
+      "none": 0.21670190161500624,
+      "signal": 0.19982697173134747
+     },
+     "help": {
+      "groups": 0.0005697663753691615,
+      "last": 0.028192109527147704,
+      "median": 0.011412747566082808,
+      "none": 0.026580202266055765
+     },
+     "hurt": {
+      "groups": -0.0005134479812029997,
+      "last": 0.007385574228782582,
+      "median": 0.005821770346579123,
+      "none": 0.016874929883658747
+     },
+     "well": {
+      "groups": 0.18999825153120342,
+      "last": 0.2077335107885661,
+      "median": 0.19803235269665656,
+      "none": 0.21670190161500624,
+      "signal": 0.19012169934895046
+     }
+    },
+    "checks": {
+     "beatsAll": false,
+     "largeEnough": true,
+     "survivesMissing": false
+    },
+    "decision": "ABSTAIN",
+    "eligible": 2093,
+    "errors": {
+     "groups": 0.1155591713832161,
+     "last": 0.13507261434966553,
+     "median": 0.12499590933392782,
+     "none": 0.1394000420368546,
+     "signal": 0.11552823322075159
+    },
+    "industries": 61,
+    "intervals": {
+     "groups": [
+      -0.00037601829940773893,
+      0.0004176041317929029
+     ],
+     "last": [
+      0.007980196009505848,
+      0.031157971507903025
+     ],
+     "median": [
+      0.006398577712752252,
+      0.012998549786463816
+     ],
+     "none": [
+      0.018745676441737618,
+      0.029172834822519787
+     ]
+    },
+    "missing": {
+     "changed fiscal year": 1,
+     "no later 10-K": 162,
+     "no usable revenue": 25
+    },
+    "noSignal": 274,
+    "overlap": {
+     "archive": 1457,
+     "named": 1204,
+     "unused": 437,
+     "unusedErrors": {
+      "groups": 0.11189793339465871,
+      "last": 0.1128923592492269,
+      "median": 0.128143683786557,
+      "none": 0.1430812864888741,
+      "signal": 0.111553631932235
+     }
+    },
+    "scored": 1905,
+    "signal": "intensity",
+    "train": 2930,
+    "trainMissing": 2373,
+    "verdict": "failed"
+   },
+   {
+    "bounds": {
+     "badly": {
+      "groups": 0.19974732215398455,
+      "last": 0.2177541430789215,
+      "median": 0.20883813088023323,
+      "none": 0.2166447397141304,
+      "signal": 0.1997553107598935
+     },
+     "help": {
+      "groups": 0.0013461118827517093,
+      "last": 0.02844537270616789,
+      "median": 0.011708458240183515,
+      "none": 0.027377413245405224
+     },
+     "hurt": {
+      "groups": -0.0008334817850872965,
+      "last": 0.008211564586705885,
+      "median": 0.0059092986359787466,
+      "none": 0.01688942895423689
+     },
+     "well": {
+      "groups": 0.18978794517229855,
+      "last": 0.20792543144257095,
+      "median": 0.19780226322454772,
+      "none": 0.2166447397141304,
+      "signal": 0.18926732646872518
+     }
+    },
+    "checks": {
+     "beatsAll": false,
+     "largeEnough": true,
+     "survivesMissing": false
+    },
+    "decision": "ABSTAIN",
+    "eligible": 2169,
+    "errors": {
+     "groups": 0.11567139109638176,
+     "last": 0.1355187334524347,
+     "median": 0.12506405438310628,
+     "none": 0.13969743819744243,
+     "signal": 0.1153898987718668
+    },
+    "industries": 61,
+    "intervals": {
+     "groups": [
+      -0.0007511258906071844,
+      0.0009925448993268642
+     ],
+     "last": [
+      0.008711229510506301,
+      0.032330972407695904
+     ],
+     "median": [
+      0.006454139990616384,
+      0.013261981264403342
+     ],
+     "none": [
+      0.018578465329816118,
+      0.029818398032904574
+     ]
+    },
+    "missing": {
+     "changed fiscal year": 1,
+     "no later 10-K": 167,
+     "no usable revenue": 26
+    },
+    "noSignal": 198,
+    "overlap": {
+     "archive": 1512,
+     "named": 1254,
+     "unused": 450,
+     "unusedErrors": {
+      "groups": 0.11142753634605683,
+      "last": 0.11305210999207516,
+      "median": 0.12754849898430787,
+      "none": 0.142978563657048,
+      "signal": 0.11073410901577171
+     }
+    },
+    "scored": 1975,
+    "signal": "change",
+    "train": 3031,
+    "trainMissing": 2444,
+    "verdict": "failed"
+   }
+  ],
+  "tradeEligible": false,
+  "years": {
+   "2009": 24,
+   "2010": 355,
+   "2011": 916,
+   "2012": 2374,
+   "2013": 2366,
+   "2014": 2367,
+   "2015": 2350
+  }
+ },
+ "resultSha256": "df03fa4747a8e7874cd57a8477175b79bbad856c69b9a4dee7eba5841d0c1bdc",
+ "run": "2026-12-28"
+}
