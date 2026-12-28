@@ -41,6 +41,15 @@ class BankruptcyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.timing("2014-05-15","2014-05-15")
 
+    def test_correction(self):
+        row=next(r for r in self.d["linked"] if r["cik"]==57055)
+        self.assertEqual((row["petition"],row["recorded"],row["timing"]),("2012-08-04","2012-08-06",b.AFTER))
+        self.assertEqual(self.pool[57055]["event"]["eventDate"],"2012-08-06")
+        self.assertEqual(sum("recorded" in r for r in self.d["linked"]),1)
+        for bad in (dict(recorded="2012-08-05"),dict(cik=32878),dict(register="statement16.py"),dict(corrected="2012-08-06")):
+            with self.assertRaises(ValueError):
+                b.linked(self.pool,[dict(self.d["corrections"][0],**bad)])
+
     def test_changed_file(self):
         changed=copy.deepcopy(json.loads(b.FILE.read_bytes()))
         changed["cases"][0]["petition"]="2011-12-08"
