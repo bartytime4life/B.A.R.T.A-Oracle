@@ -1,8 +1,16 @@
 # Oracle architecture and living roadmap
 
-## CPI research · in review
+## Phase 54 · Integrated event research
 
-[First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. No reliable improvement over baselines. Fed and weather remain source examples. ABSTAIN.
+[Event intelligence](EVENT54.md) brings together the original CPI panel, scheduled Federal Reserve decisions and 724 usable Central Park forecast pairs. Historical logistic comparisons warrant an independent test. Reject the CPI blend. Withhold fitting on the sparse FOMC sample. The [journal](PREDICTION-LAB.md) preserves versions, rejected entries, misses and comparisons. No promotion. **ABSTAIN**.
+
+1. Freeze prospective Central Park collection and compare the raw forecast with a calibrated forecast-error baseline over new seasons. Record both issuance and local receipt times. Preserve corrections and exclusions.
+2. Extend public decision coverage outside reserved periods. Require credible indicator availability and sufficient policy changes before fitting.
+3. Recover missing original CPI releases where possible and evaluate new hypotheses only on newly designated cohorts. Keep the CPI53 rule and existing holdouts frozen.
+
+## CPI research · Phase 53
+
+[First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. The original 12-month estimate did not improve over expanding history. ABSTAIN.
 
 ## Linux storage and prediction research · in review
 

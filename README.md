@@ -27,6 +27,8 @@ No key is needed for public markets. Use this view only for your own trading as 
 
 ## Contract research and forecast validation
 
+Open **Markets & data → [Event intelligence](docs/EVENT54.md)** for CPI, Fed decisions and the Central Park high. Review release clocks, historical distributions, calibration, misses, model comparisons, data gaps and hypothetical costs. The public snapshot works offline. All three studies abstain. The [paper journal](docs/PREDICTION-LAB.md) keeps model versions and cumulative results separate by cohort.
+
 Open **[CPI forecast lab](docs/CPI53.md)** to replay 95 first releases, compare probability scores, test hypothetical costs and review a separate practice question. The result remains **ABSTAIN**.
 
 Open **Kalshi markets** and load a contract and its bids to examine the **Contract lab**. Check the applicable fee model first. The calculator uses only the displayed public book. No data flows from this view into the **Forecast journal**. The journal records your own locked probabilities, optional benchmarks and sourced outcomes in the local paper ledger. Use **System health** for deep verification, backup controls and recovery guidance. See the [walkthrough, calculations and limitations](docs/PREDICTION-LAB.md).
