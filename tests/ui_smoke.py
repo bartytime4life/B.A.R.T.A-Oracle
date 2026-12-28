@@ -1,6 +1,6 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
-import os, sys, tempfile, threading, json
+import os, re, sys, tempfile, threading, json
 from time import perf_counter
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
@@ -194,6 +194,45 @@ def check_kalshi(p, go, online, check_size):
         expect(p.locator("#ksDetail")).to_have_count(0)
         assert get.call_count == 5
 
+def delayed_clicks(p, url):
+    """Clicks made while the ledger is answering must not vanish."""
+    p.set_default_timeout(4000)
+    p.goto(url)
+    expect(p.locator('#rates svg')).to_be_visible()
+    p.locator('nav [data-action="go:desk"]').click()
+    expect(p.locator('#order')).to_be_visible()
+    p.evaluate("""() => {
+      const real = window.fetch;
+      window.fetch = async (...args) => {
+        await new Promise(done => setTimeout(done, 400));
+        return real(...args);
+      };
+    }""")
+    # A page change during a stop request opens once the stop has finished.
+    p.locator('button[data-action="stop"]').click()
+    p.locator('nav [data-action="go:data"]').click()
+    expect(p.locator('main h1')).to_have_text('Data & integrity')
+    assert p.evaluate("state.stopped") is True
+    p.locator('nav [data-action="go:desk"]').click()
+    expect(p.locator('button[data-action="stop"]')).to_have_text('Resume simulation')
+    p.locator('button[data-action="stop"]').click()
+    expect(p.locator('button[data-action="stop"]')).to_have_text('Emergency stop')
+    # Emergency stop during an order preview still stops, and a double click cannot undo it.
+    p.locator('[name=thesis]').fill('Check the stop')
+    p.locator('[name=exit]').fill('None')
+    p.evaluate("""() => {
+      document.querySelector('#order').requestSubmit();
+      const stop = document.querySelector('button[data-action="stop"]');
+      stop.click();
+      stop.click();
+    }""")
+    p.wait_for_timeout(3000)
+    assert p.evaluate("state.stopped && !busy") is True
+    p.locator('dialog [data-action="close"]').first.click()
+    expect(p.locator('button[data-action="stop"]')).to_have_text('Resume simulation')
+    print('PASS delayed clicks')
+    p.close()
+
 def exercise(p, url, online, screenshots=None):
     errors=[]
     rejected=[]
@@ -206,9 +245,14 @@ def exercise(p, url, online, screenshots=None):
     p.set_default_timeout(4000)
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' and 'Failed to load resource:' not in msg.text else None)
+    def ready():
+        # Oracle ignores clicks while an earlier action is still being saved.
+        p.wait_for_function('() => !busy')
     def click(a):
+        ready()
         p.locator('button[data-action="'+a+'"]').first.click()
     def go(a):
+        ready()
         if p.viewport_size['width']<=990:
             click('menu')
         p.locator('nav [data-action="go:'+a+'"]').click()
@@ -453,6 +497,11 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#stLab')).to_contain_text('Brier')
     go('ghost')
     expect(p.locator('#ghostLab')).to_contain_text('433')
+    p.select_option('#ghMode','bankruptcy')
+    expect(p.locator('#ghostLab')).to_contain_text('20 of the 405')
+    expect(p.locator('#ghostLab')).to_contain_text('hindsight, not an outcome')
+    expect(p.locator('#ghostLab')).to_contain_text('TENGION')
+    expect(p.locator('#ghostLab')).to_contain_text('from 2012-08-06 to 2012-08-04')
     p.select_option('#ghMode','terms')
     expect(p.locator('#ghCount')).to_be_visible()
     p.locator('#ghCount').fill('0')
@@ -796,6 +845,12 @@ def exercise(p, url, online, screenshots=None):
     p.locator('#receiptForm input').set_input_files(dict(name='sample.json',mimeType='application/json',buffer=json.dumps(receipt).encode()))
     p.click('#receiptForm button')
     expect(p.locator('main')).to_contain_text('<b>probe</b>')
+    listed=p.evaluate("Object.values(groups).flat()")
+    assert sorted(listed)==sorted(p.evaluate("Object.keys(pages)")),listed
+    assert p.locator('nav button').count()==len(listed)
+    go('radar')
+    for slider in p.locator('#radarLab input[type=range]').all():
+        expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
         for mode in ['overview','health','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
@@ -821,6 +876,12 @@ if __name__=='__main__':
             for online,url in [(True,s.launch_url),(False,preview.as_uri())]:
                 p=b.new_page(viewport={'width':1360,'height':950})
                 exercise(p,url,online,os.getenv('ORACLE_TEST_SCREENSHOTS'))
+            with tempfile.TemporaryDirectory() as other, OracleServer(Path(other)) as slow:
+                threading.Thread(target=slow.serve_forever,daemon=True).start()
+                try:
+                    delayed_clicks(b.new_page(viewport={'width':1360,'height':950}), slow.launch_url)
+                finally:
+                    slow.shutdown()
             b.close()
         finally:
             s.shutdown()

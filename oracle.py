@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
-from discovery import bundle
+from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
 from storage import exclusive_ledger, ledger_home
@@ -241,7 +241,10 @@ class OracleServer(ThreadingHTTPServer):
     def __init__(self, home: Path, port: int = 0, *, kalshi_balance: bool = False):
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
-        self.scores = bundle()
+        self.scores, unavailable = dashboard()
+        for study, reason in sorted(unavailable.items()):
+            print(f"Study unavailable: {study} ({reason}). Its page is off. "
+                  "Restore the original files to use it.", file=sys.stderr)
         read_ecb()
         super().__init__((HOST, port), Handler)
         try:
@@ -282,7 +285,12 @@ def main() -> int:
     parser.add_argument("--no-browser", action="store_true", help="Skip opening a browser. Only the standard launcher prints a link.")
     parser.add_argument("--kalshi-balance", action="store_true",
                         help="Enable manual production balance reads for this Linux session")
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument("--status", action="store_true", help="Check the matching Linux desktop server")
+    controls.add_argument("--stop", action="store_true", help="Stop the matching Linux desktop server")
     args = parser.parse_args()
+    if (args.stop or args.status) and not args.kalshi_balance:
+        parser.error("Use Start-Kalshi.sh for desktop controls.")
     try:
         args.home = ledger_home(args.home)
     except (ValueError, OSError) as error:
@@ -293,6 +301,9 @@ def main() -> int:
         parser.error(message)
     try:
         if args.kalshi_balance:
+            if args.stop or args.status:
+                from linux_desktop import control
+                return control(args.home, "stop" if args.stop else "status")
             from linux_desktop import run
             return run(args, OracleServer)
         with OracleServer(args.home, args.port) as server:

@@ -75,6 +75,21 @@ class DesktopTests(unittest.TestCase):
             runner.return_value = subprocess.CompletedProcess([], 0, b"", b"")
             self.assertEqual(desktop.preflight(), "")
 
+    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() != 0, "normal desktop user")
+    def test_controls_cannot_start_or_read(self):
+        import oracle
+        with tempfile.TemporaryDirectory() as tmp, patch.object(desktop, "_address",
+                return_value=b"\0oracle-control-" + uuid.uuid4().bytes), \
+                patch.object(desktop, "run") as run, patch.object(desktop, "preflight") as check, \
+                patch("builtins.print") as message:
+            for command in ("--status", "--stop"):
+                with patch.object(sys, "argv", ["oracle.py", "--kalshi-balance", "--home", tmp, command]):
+                    self.assertEqual(oracle.main(), 0)
+                    message.assert_called_with("Oracle desktop is not running.")
+            run.assert_not_called()
+            check.assert_not_called()
+            self.assertFalse(list(Path(tmp).iterdir()))
+
     def test_other_ledger_does_not_reopen_previous_session(self):
         address = b"\0oracle-test-" + uuid.uuid4().bytes
         first, second = desktop.Activation(address), desktop.Activation(address)
@@ -144,7 +159,7 @@ def exercise_cycle(home):
     with patch.object(desktop, 'Activation', side_effect=lambda _:actual_activation(address)), \
          patch.object(desktop, 'preflight', return_value='') as check, \
          patch.object(desktop, 'open_dashboard', side_effect=lambda url:opened.set() or True) as launch:
-        for count in (1, 2):
+        for count in (1, 2, 3):
             opened.clear()
             result = []
             thread = threading.Thread(target=lambda:result.append(desktop.run(args, new)), daemon=True)
@@ -155,6 +170,19 @@ def exercise_cycle(home):
             assert launch.call_count == 2 * count
             server = servers[-1]
             assert server.server_address[0] == '127.0.0.1'
+            if count == 2:
+                with patch.object(desktop, "_address", return_value=address):
+                    assert desktop.control(home, "status") == 0
+                    assert desktop.control(home/"other", "stop") == 1
+                    assert thread.is_alive()
+                    assert desktop.control(home, "stop") == 0
+                    thread.join(4)
+                    assert result == [0]
+                    assert desktop.control(home, "status") == 0
+                    assert desktop.control(home, "stop") == 0
+                    assert launch.call_count == 2 * count
+                    assert check.call_count == count
+                continue
             client = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
             client.request('POST','/api', b'{"action":"shutdownOracle","payload":{"confirm":"shutdown"}}',
                 {'Origin':server.origin, 'Content-Type':'application/json','X-Oracle-Session':server.token})
@@ -164,4 +192,4 @@ def exercise_cycle(home):
             client.close()
             thread.join(4)
             assert result == [0]
-        assert servers[0].token != servers[1].token
+        assert len({s.token for s in servers}) == 3

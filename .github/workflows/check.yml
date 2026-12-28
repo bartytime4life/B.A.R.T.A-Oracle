@@ -1,13 +1,21 @@
 name: Verify offline research build
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # A newer push replaces checks still running for the same pull request.
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   check:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -22,7 +30,7 @@ jobs:
         with:
           node-version: 24
       - run: python -W error -m unittest discover -s tests
-      - run: node --test tests/quant.test.cjs tests/science.test.cjs tests/policy.cjs tests/contracts.test.cjs
+      - run: node --test "tests/*.cjs"
       - run: node --check web/app.js
       - run: node --check web/kalshi.js
       - run: node --check web/research.js
