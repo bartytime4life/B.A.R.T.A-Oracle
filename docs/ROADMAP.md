@@ -1,5 +1,9 @@
 # Oracle architecture and living roadmap
 
+## News and filings · in review
+
+[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live provider replies have not been tested. Next: press headlines, if a publisher's terms clearly allow them.
+
 ## CPI research · in review
 
 [First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. No reliable improvement over baselines. Fed and weather remain source examples. ABSTAIN.
