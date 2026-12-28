@@ -428,9 +428,15 @@ def check_center(p, go, online, check_size):
             p.click("#fcRun")
             expect(p.locator("#fcMessage")).to_contain_text("1 feeds checked")
             collector.assert_called_once()
+            expect(p.locator('[data-window="morning"]')).to_contain_text("locked")
+            expect(p.locator('[data-window="afternoon"]')).to_contain_text("upcoming")
+            p.click("#fcWeather")
+            expect(p.locator("#fcWeather")).to_be_enabled()
+            assert collector.call_args.kwargs == {"weather_only":True}
         else:
             expect(p.locator("#fc55")).to_contain_text("Offline preview")
             expect(p.locator("#fcRun")).to_have_count(0)
+            expect(p.locator("#fcWeather")).to_have_count(0)
         def tab(i):
             p.click('.fcNav [data-fc="'+str(i)+'"]')
         for width in (390,820,1360):
@@ -453,6 +459,8 @@ def check_center(p, go, online, check_size):
                     p.select_option("#fcSource","0")
                     p.select_option("#fcMethod","core")
                     expect(p.locator("#fcView")).to_contain_text("0.25541")
+                    if i==5:
+                        expect(p.locator(".fcGap").first).to_contain_text("pp")
                     p.locator("#fcView details summary").first.click()
                     expect(p.locator("#fcView details tbody tr")).to_have_count(72)
                 if i==6:

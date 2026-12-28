@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from datetime import date, datetime, timezone, timedelta
 import json
+from math import isclose
 import os
 from pathlib import Path
 import shutil
@@ -163,15 +164,45 @@ def materialize(events):
     return cases, observations, runs
 
 
-def overnight(runs,day,received):
-    start = local_time(day+DAY,0)
-    times = [datetime.fromisoformat(r["stamp"]) for r in runs
-             if r["results"].get("climate") in ("recorded","unchanged","partial") and r["stamp"]<=received]
-    before = [t for t in times if t<=start]
+def checked(run, name):
+    # Pre-56 runs contain only the batch finish time. Keep their original semantics.
+    return run.get("checks", {}).get(name, run["stamp"])
+
+
+def coverage(runs, day, until):
+    """Measure elapsed seconds on the UTC timeline, including DST changes."""
+    midnight = local_time(day+DAY, 0).astimezone(timezone.utc)
+    checks = [datetime.fromisoformat(checked(r,"climate")) for r in runs
+              if r["results"].get("climate") in ("recorded","unchanged","partial")]
+    checkpoints = [t for t in checks if t.tzinfo is not None and t <= until]
+    before = [t for t in checkpoints if t < midnight]
+    if until < midnight:
+        return dict(state="scheduled", start=stamp(midnight), last=None, due=None, longest=None)
     if not before:
-        return False
-    ticks = [before[-1]]+[t for t in times if t>start]+[datetime.fromisoformat(received)]
-    return all((b-a).total_seconds()<=3900 for a,b in zip(ticks,ticks[1:]))
+        return dict(state="missing prior check", start=stamp(midnight), last=None, due=None, longest=None)
+    ticks = [before[-1]] + [t for t in checkpoints if t >= midnight]
+    longest = max((b-a).total_seconds() for a,b in zip(ticks,ticks[1:]+[until]))
+    return dict(state="gap" if longest > 3900 else "continuous", start=stamp(midnight),
+                last=stamp(ticks[-1]), due=stamp(ticks[-1]+timedelta(minutes=65)), longest=longest)
+
+
+def overnight(runs, day, received):
+    return coverage(runs,day,datetime.fromisoformat(received))["state"]=="continuous"
+
+
+def intake(at, cases, runs):
+    """Display both of today's leads, including periods where no collection ran."""
+    local = at.astimezone(eastern()).date()
+    windows = []
+    for lead,(a,b) in WINDOWS.items():
+        start, end = local_time(local,a), local_time(local,b)
+        target = str(local+DAY)
+        key = f"CP55-{target}-{lead}"
+        state = ("locked" if key in cases else "upcoming" if at < start else
+                 "open" if at < end else "missed")
+        windows.append(dict(lead=lead, day=target, start=stamp(start), end=stamp(end), state=state))
+    days = sorted({r["day"] for r in cases.values() if r["status"] in ("pending","awaiting evidence")})
+    return dict(windows=windows, nights=[dict(day=d, **coverage(runs,date.fromisoformat(d),at)) for d in days])
 
 
 def settlement(row, observations, runs, at):
@@ -183,11 +214,20 @@ def settlement(row, observations, runs, at):
     if labels:
         first = labels[0]
         received, issued = (datetime.fromisoformat(first[k]) for k in ("received","issued"))
-        if (any(r["corrected"] or r["value"]!=first["value"] for r in labels)
-                or received.astimezone(eastern()).date()!=day+DAY or received-issued>timedelta(minutes=65)
-                or not overnight(runs,day,first["received"])):
+        reasons = []
+        if any(r["corrected"] for r in labels):
+            reasons.append("Corrected climate report")
+        if any(r["value"]!=first["value"] for r in labels):
+            reasons.append("Conflicting maxima")
+        if (received.astimezone(eastern()).date()!=day+DAY or
+                not timedelta(0)<=received-issued<=timedelta(minutes=65)):
+            reasons.append("Report outside receipt deadline")
+        night = coverage(runs,day,received)
+        if night["state"]!="continuous":
+            reasons.append("Overnight "+night["state"])
+        if reasons:
             return dict(**base,status="disputed",evidence=[r["fingerprint"] for r in labels],
-                        reason="Correction, conflicting maximum or incomplete overnight coverage")
+                        reason=" · ".join(reasons))
         if row["status"]=="resolved":
             return None
         actual = first["value"]
@@ -209,7 +249,7 @@ def settlement(row, observations, runs, at):
     return None
 
 
-def collect(home, fetch=sources.read, clock=now):
+def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
     folder = directory(home)
     with guard(folder):
         model.verify()
@@ -221,71 +261,87 @@ def collect(home, fetch=sources.read, clock=now):
             require(not events or stamp(started)>=events[-1]["stamp"],"Check the local clock.")
             seen = {e["fingerprint"] for e in obs}
             last = {e["source"]:e for e in obs}
-            results, byte_count = {}, 0
-            elapsed = monotonic()
-            queue = list(sources.endpoints(started).items())
-            while queue:
-                name,url = queue.pop(0)
-                previous = next((r for r in reversed(runs) if name in r["results"]),None)
-                delay = 900 if name in sources.BULLETINS else 21600
-                if previous and (started-datetime.fromisoformat(previous["stamp"])).total_seconds()<delay:
+            all_results = {}
+            endpoints = sources.endpoints(started)
+            # Persist the station run before starting any economic work. A timeout,
+            # interruption or slow release page must not erase the weather journal.
+            groups = [sources.BULLETINS]
+            if not weather_only:
+                groups.append({n:u for n,u in endpoints.items() if n not in sources.BULLETINS})
+            for group in groups:
+                results, checks, byte_count = {}, {}, 0
+                elapsed = monotonic()
+                queue = list(group.items())
+                while queue:
+                    name,url = queue.pop(0)
+                    previous = next((r for r in reversed(runs) if name in r["results"]),None)
+                    delay = 900 if name in sources.BULLETINS else 21600
+                    if previous and (started-datetime.fromisoformat(checked(previous,name))).total_seconds()<delay:
+                        continue
+                    try:
+                        data = fetch(url)
+                        received = clock()
+                        checks[name] = stamp(received)
+                        byte_count += len(data)
+                        item = sources.observation(name,url,data,stamp(received))
+                        if name=="calendar":
+                            prefix = sources.FED+"/newsevents/pressreleases/monetary"+item["value"]+"a"
+                            queue.extend([("statement",prefix+".htm"),("implementation",prefix+"1.htm")])
+                        if name in ("statement","implementation"):
+                            require(item["day"].replace("-","")==url.split("monetary")[-1][:8],"Wrong meeting")
+                    except sources.Partial:
+                        results[name] = "partial"
+                        continue
+                    except HTTPError as exc:
+                        results[name] = "rate limited" if exc.code==429 else "denied" if exc.code==403 else "unavailable"
+                        continue
+                    except (ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError):
+                        results[name] = "rejected"
+                        continue
+                    except Exception:
+                        results[name] = "unavailable"
+                        continue
+                    if item["fingerprint"] in seen:
+                        results[name] = "unchanged"
+                        continue
+                    old = last.get(name)
+                    item["revision"] = "corrected" if item.get("corrected") else (
+                        "new edition" if old and old["day"]==item["day"] else "first seen")
+                    if old and old.get("issued") and item.get("issued") and item["issued"] < old["issued"]:
+                        item["revision"] = "delayed"
+                    append(db,events,received,"evidence",item)
+                    seen.add(item["fingerprint"])
+                    obs.append(item)
+                    results[name] = "recorded"
+                    if name=="forecast" and item["revision"]!="delayed":
+                        model.development()
+                        at = clock()
+                        record = attempt(item,at)
+                        if record and record["case"] not in cases:
+                            # Recheck after computing. Never backdate across a window boundary.
+                            finish = clock()
+                            if at <= finish < datetime.fromisoformat(record["cutoff"]):
+                                record["registered"] = stamp(finish)
+                                append(db,events,finish,"lock",record)
+                                cases[record["case"]] = record
+                if not results:
                     continue
-                try:
-                    data = fetch(url)
-                    received = clock()
-                    byte_count += len(data)
-                    item = sources.observation(name,url,data,stamp(received))
-                    if name=="calendar":
-                        prefix = sources.FED+"/newsevents/pressreleases/monetary"+item["value"]+"a"
-                        queue.extend([("statement",prefix+".htm"),("implementation",prefix+"1.htm")])
-                    if name in ("statement","implementation"):
-                        require(item["day"].replace("-","")==url.split("monetary")[-1][:8],"Wrong meeting")
-                except sources.Partial:
-                    results[name] = "partial"
-                    continue
-                except HTTPError as exc:
-                    results[name] = "rate limited" if exc.code==429 else "denied" if exc.code==403 else "unavailable"
-                    continue
-                except (ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError):
-                    results[name] = "rejected"
-                    continue
-                except Exception:
-                    results[name] = "unavailable"
-                    continue
-                if item["fingerprint"] in seen:
-                    results[name] = "unchanged"
-                    continue
-                old = last.get(name)
-                item["revision"] = "corrected" if item.get("corrected") else (
-                    "new edition" if old and old["day"]==item["day"] else "first seen")
-                if old and old.get("issued") and item.get("issued") and item["issued"] < old["issued"]:
-                    item["revision"] = "delayed"
-                append(db,events,received,"evidence",item)
-                seen.add(item["fingerprint"])
-                obs.append(item)
-                results[name] = "recorded"
-                if name=="forecast" and item["revision"]!="delayed":
-                    model.development()
-                    at = clock()
-                    record = attempt(item,at)
-                    if record and record["case"] not in cases:
-                        # Recheck after computing. Never backdate across a window boundary.
-                        finish = clock()
-                        if at <= finish < datetime.fromisoformat(record["cutoff"]):
-                            record["registered"] = stamp(finish)
-                            append(db,events,finish,"lock",record)
-                            cases[record["case"]] = record
-            ended = clock()
-            for row in cases.values():
-                if row["status"] in ("pending","resolved"):
-                    update = settlement(row,obs,runs,ended)
-                    if update:
-                        append(db,events,ended,"outcome",update)
-            if results:
-                append(db,events,ended,"run",dict(results=results,bytes=byte_count,
-                       elapsedMs=round((monotonic()-elapsed)*1000)))
-            db.commit()
-            return results
+                ended = clock()
+                times = [stamp(started), *checks.values(), stamp(ended)]
+                require(times==sorted(times), "Clock moved backwards during collection.")
+                if group is sources.BULLETINS:
+                    for row in cases.values():
+                        if row["status"] in ("pending","resolved"):
+                            update = settlement(row,obs,runs,ended)
+                            if update:
+                                append(db,events,ended,"outcome",update)
+                run = dict(results=results, checks=checks, bytes=byte_count,
+                           elapsedMs=round((monotonic()-elapsed)*1000))
+                append(db,events,ended,"run",run)
+                db.commit()
+                runs.append(dict(run,stamp=stamp(ended)))
+                all_results.update(results)
+            return all_results
 
 
 def report(home, at=None):
@@ -302,7 +358,7 @@ def report(home, at=None):
     latest = {}
     for run in runs:
         for name,status in run["results"].items():
-            latest[name] = [run["stamp"],status]
+            latest[name] = [checked(run,name),status]
     for row in cases.values():
         if row["status"]=="pending" and at>=local_time(date.fromisoformat(row["day"])+DAY,0):
             row["status"] = "awaiting evidence"
@@ -310,21 +366,63 @@ def report(home, at=None):
     gaps = []
     for run in runs:
         status = run["results"].get("forecast")
-        moment = datetime.fromisoformat(run["stamp"])
+        moment = datetime.fromisoformat(checked(run,"forecast"))
         lead = window(moment)
         if not status or not lead:
             continue
         day = str(moment.astimezone(eastern()).date()+DAY)
         if f"CP55-{day}-{lead}" in cases:
             continue
-        gaps.append(dict(day=day,lead=lead,attempt=run["stamp"],reason=status,
+        gaps.append(dict(day=day,lead=lead,attempt=checked(run,"forecast"),reason=status,
                          status="rejected" if status=="rejected" else "insufficient evidence"))
 
     comparisons = {lead:{str(t):model.prospective(records,lead,t) for t in model.CUTS} for lead in WINDOWS}
-    return dict(asOf=stamp(at),count=len(events),head=events[-1]["hash"] if events else GENESIS,
-                observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
+    return dict(asOf=stamp(at),watching=watching(folder),count=len(events),head=events[-1]["hash"] if events else GENESIS,
+                intake=intake(at,cases,runs),observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
                 bytes=path.stat().st_size if path.exists() else 0,free=shutil.disk_usage(folder).free,
                 verdict="ABSTAIN",tradeEligible=False)
+
+
+def audit(home):
+    """Repeat each decision against its own evidence prefix, never against future records."""
+    def same(a,b):
+        if type(a) is float:
+            return type(b) is float and isclose(a,b,rel_tol=1e-12,abs_tol=1e-12)
+        if isinstance(a,dict):
+            return isinstance(b,dict) and a.keys()==b.keys() and all(same(v,b[k]) for k,v in a.items())
+        if isinstance(a,list):
+            return isinstance(b,list) and len(a)==len(b) and all(same(x,y) for x,y in zip(a,b))
+        return type(a) is type(b) and a==b
+
+    folder = directory(home)
+    with guard(folder), database(folder/"public.sqlite3") as db:
+        events = replay(db)
+    cases, evidence, runs, outcomes = {}, [], [], 0
+    for event in events:
+        body, kind = event["body"], event["kind"]
+        at = datetime.fromisoformat(event["stamp"])
+        if kind=="evidence":
+            require(body["received"]==event["stamp"],"Evidence timestamp mismatch.")
+            evidence.append(body)
+        elif kind=="run":
+            runs.append(dict(body,stamp=event["stamp"]))
+        elif kind=="lock":
+            require(evidence and evidence[-1]["source"]=="forecast" and
+                    evidence[-1]["revision"]!="delayed","Forecast input missing.")
+            expected = attempt(evidence[-1],at)
+            require(expected and same(expected,body) and body["case"] not in cases,
+                    "Forecast replay mismatch.")
+            cases[body["case"]] = body.copy()
+        elif kind=="outcome":
+            case = cases.get(body["case"])
+            require(case and case["status"] in ("pending","resolved") and
+                    same(settlement(case,evidence,runs,at),body),"Outcome replay mismatch.")
+            case.update(body)
+            outcomes += 1
+        else:
+            raise ValueError("Unknown receipt.")
+    return dict(locks=len(cases), outcomes=outcomes, entries=len(events),
+                head=events[-1]["hash"] if events else GENESIS)
 
 
 def backup(home):
@@ -358,6 +456,18 @@ def restore(source, home, expected):
             temp.unlink(missing_ok=True)
 
 
+def watching(folder):
+    worker = folder/"watch"
+    if not worker.exists():
+        return False
+    private(worker)
+    try:
+        with guard(worker):
+            return False
+    except ValueError:
+        return True
+
+
 def scheduler(home, action="status", approved=False):
     """Transient user timer. No install, no login persistence and no silent activation."""
     require(sys.platform=="linux", "Scheduling requires Linux.")
@@ -366,14 +476,15 @@ def scheduler(home, action="status", approved=False):
     try:
         if action=="enable":
             require(approved is True, "Confirm recurring public collection separately.")
-            directory(home)
+            folder = directory(home)
+            require(not watching(folder),"A terminal collector is already running.")
             require("%" not in str(home)+str(ROOT) and "$" not in str(home)+str(ROOT), "Unsupported unit path.")
             result = command("/usr/bin/systemd-run", "--user", "--quiet", "--collect", "--unit="+UNIT,
                 "--on-calendar=*-*-* *:10,40:00", "--timer-property=AccuracySec=30s",
                 "--property=UMask=0077", "--property=NoNewPrivileges=yes",
                 "--property=StandardOutput=null","--property=StandardError=null",
                 "--property=TimeoutStartSec=180", sys.executable,"-E","-s","-B",str(ROOT/"field55.py"),
-                "collect","--home",str(Path(home).resolve()))
+                "collect","--weather-only","--home",str(Path(home).resolve()))
             require(result.returncode==0,"Could not create user timer. Check its status.")
         elif action=="disable":
             result = command("/usr/bin/systemctl","--user","stop",UNIT+".timer")
@@ -401,8 +512,13 @@ def watch(home, approved=False, wait=sleep):
     with guard(worker):
         require(scheduler(home)!="active", "A user timer is already active.")
         while True:
-            collect(home)
-            wait(1800)
+            start = monotonic()
+            try:
+                collect(home,weather_only=True)
+            except ValueError as exc:
+                if str(exc)!="Collection already running.":
+                    raise
+            wait(max(1,1800-(monotonic()-start)))
 
 
 def api(home, payload):
@@ -410,6 +526,8 @@ def api(home, payload):
     mode = payload["mode"]
     if mode=="report" and set(payload)=={"mode"}:
         return dict(report(home), timer=scheduler(home))
+    if mode=="weather" and payload=={"mode":"weather","confirm":"weather-once"}:
+        return {"checked":len(collect(home,weather_only=True))}
     if mode=="collect" and payload=={"mode":"collect","confirm":"public-once"}:
         results = collect(home)
         return {"checked":len(results)}
@@ -425,13 +543,14 @@ def main():
     parser.add_argument("action",choices=("collect","status","enable","disable","watch","backup","restore","verify"))
     parser.add_argument("--home",type=Path)
     parser.add_argument("--confirm-recurring",action="store_true")
+    parser.add_argument("--weather-only",action="store_true",help="Limit a one-time collection to NWS")
     parser.add_argument("--source",type=Path)
     parser.add_argument("--sha256")
     parser.add_argument("--expect-head")
     args = parser.parse_args()
     home = ledger_home(args.home)
     if args.action=="collect":
-        results = collect(home)
+        results = collect(home,weather_only=args.weather_only)
         print(canonical(results) if results else "Cooldown. No requests sent.")
     elif args.action=="watch":
         try:
@@ -451,7 +570,13 @@ def main():
         data = report(home)
         if args.expect_head:
             require(data["head"]==args.expect_head,"Unexpected receipt tip.")
-        print(canonical(dict(timer=scheduler(home),entries=data["count"],head=data["head"],
+        if args.action=="verify":
+            repeated = audit(home)
+            require(repeated["head"]==data["head"],"Journal changed. Retry verification.")
+            print(canonical(dict(repeated,verdict="ABSTAIN")))
+            return
+        print(canonical(dict(timer=scheduler(home),watching=data["watching"],intake=data["intake"],
+                             entries=data["count"],head=data["head"],
                              cases=len(data["rows"]),verdict="ABSTAIN")))
 
 

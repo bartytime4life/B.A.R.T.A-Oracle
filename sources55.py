@@ -65,9 +65,10 @@ def read(url):
     raise ValueError("Source unavailable")
 
 
-def header(text):
+def header(text, product="PFMOKX"):
     # The printed local clock and the WMO transmission group must agree.
-    m = re.search(r"^FOUS51 KOKX (\d{6})([^\n]*)\nPFMOKX\b", text, re.M)
+    prefix = "FOUS51" if product=="PFMOKX" else "CDUS41"
+    m = re.search("^"+prefix+r" KOKX (\d{6})([^\n]*)\n"+product+r"\b", text, re.M)
     t = re.search(r"^(\d{3,4}) ([AP]M) (E[SD]T) \w+ (\w+ +\d+ +\d{4}) *$",text,re.M)
     require(m and t,"Missing PFM clock")
     local = datetime.strptime(f"{t[4]} {t[1].zfill(4)} {t[2]}", "%b %d %Y %I%M %p")
@@ -106,7 +107,11 @@ def pfm(text):
 
 
 class Partial(ValueError):
-    """The newest report still covers an incomplete climate day."""
+    """A dated incomplete product can support a check, never a maximum."""
+
+    def __init__(self, day, available):
+        super().__init__("Partial report")
+        self.day, self.available = day, available
 
 
 def nws(kind,raw):
@@ -128,7 +133,10 @@ def nws(kind,raw):
         return pfm(text)
     if ("VALID TODAY AS OF" in text and "CENTRAL PARK NY CLIMATE SUMMARY FOR" in text
             and re.search(r"CDUS41 KOKX \d{6}[^\n]*\nCLINYC",text)):
-        raise Partial("Partial report")
+        local, available, _ = header(text,"CLINYC")
+        title = f"CENTRAL PARK NY CLIMATE SUMMARY FOR {local.strftime('%B').upper()} {local.day} {local.year}"
+        require(title in " ".join(text.split()),"Wrong partial climate day")
+        raise Partial(local.date(),available)
     result = bulletin(text)
     require(result and result[1]=="CLINYC","No complete report")
     day, _, (issued, high, corrected) = result
@@ -147,14 +155,32 @@ def economic(name,raw):
                     method="Latest statement link on Fed calendar",unit="date",value=key)
     if name=="effective":
         dates = re.findall(rb'<th id="col(\d+)" class="colhead">([^<]+)<br>(\w+)<br>(\d+)</th>',raw)
-        row = re.search(rb"Federal funds \(effective\)(.*?)</tr>",raw,re.S)
-        require(dates and row and b"Release date:" in raw, "Incomplete H.15")
-        index,year,month,day = dates[-1]
-        cell = re.search(rb'col'+index+rb'"[^>]*>&nbsp;([-0-9.]+)&nbsp;</td>',row[1])
-        require(cell and -10<float(cell[1])<100, "Invalid effective rate")
-        target = datetime.strptime(b" ".join((year,month,day)).decode(),"%Y %b %d").date()
-        return dict(day=str(target), issued=None, value=float(cell[1]), unit="%",
-                    method="H.15 observed effective funds rate, latest daily column")
+        require(dates and b"Release date:" in raw, "Incomplete H.15")
+        def daily(label):
+            rows = re.findall(label+rb"(.*?)</tr>",raw,re.S)
+            require(len(rows)==1, "Missing or duplicate H.15 row")
+            values = {}
+            for index,year,month,day in dates:
+                target = str(datetime.strptime(b" ".join((year,month,day)).decode(),"%Y %b %d").date())
+                require(not values or target>max(values),"Unordered H.15 dates")
+                cells = re.findall(rb'\bcol'+index+rb'"[^>]*>&nbsp;([^<]*?)&nbsp;</td>',rows[0])
+                require(len(cells)==1,"Missing or duplicate rate")
+                value = None if cells[0]==b"n.a." else float(cells[0])
+                require(value is None or -10<value<100,"Invalid rate")
+                values[target] = value
+            return values
+        rates = daily(rb"Federal funds \(effective\)")
+        target = max(rates)
+        require(rates[target] is not None,"Missing effective rate")
+        panel = {"effective":rates}
+        if b"Bank prime loan" in raw:
+            try:
+                panel["prime"] = daily(b"Bank prime loan")
+            except ValueError:
+                # Optional rows cannot displace the dated primary observation.
+                pass
+        return dict(day=target, issued=None, value=rates[target], unit="%", daily=panel,
+                    method="Federal Reserve H.15 observed daily rates, publication clock unknown")
     if name=="conditions":
         rows = list(csv.reader(raw.decode("utf-8-sig").splitlines()))
         require(rows[0][:2]==["date","FCI-G Index (baseline)"],"Wrong financial conditions index")
@@ -174,9 +200,11 @@ def economic(name,raw):
             rates = {k:float(field("BC_"+k)) for k in ("3MONTH","2YEAR","10YEAR")}
             require(all(isfinite(v) and -10<v<100 for v in rates.values()), "Invalid yields")
             rows.append((day,rates))
-        day,rates = max(rows,key=lambda pair:pair[0])
+        require(rows and len({d for d,_ in rows})==len(rows),"Missing or duplicate Treasury date")
+        rows.sort(key=lambda pair:pair[0])
+        day,rates = rows[-1]
         return dict(day=day,issued=None,method="Daily Treasury par yields, publication clock unknown",
-                    value=rates,unit="%")
+                    value=rates,unit="%",daily={k:{d:r[k] for d,r in rows[-5:]} for k in rates})
     if name in ("statement","implementation"):
         day = re.search(r"\b([A-Z][a-z]+ \d{1,2}, 20\d\d)\b",text)
         require(day,"Missing Fed release date")
@@ -205,10 +233,20 @@ def economic(name,raw):
 
 def observation(name, url, raw, received):
     agency = "nws" if name in BULLETINS else "bls" if name in ECON else "treasury" if name=="curve" else "fed"
-    item = nws(name,raw) if agency=="nws" else economic(name,raw)
+    try:
+        item = nws(name,raw) if agency=="nws" else economic(name,raw)
+    except Partial as part:
+        t = datetime.fromisoformat(received)
+        require(part.available<=t and (t.astimezone(eastern()).date()-part.day).days in (0,1),
+                "Invalid partial report clock")
+        raise
     clock = item["issued"] or item.get("observed")
     require(not clock or datetime.fromisoformat(clock)<=datetime.fromisoformat(received), "Observation is in the future")
     require(item["day"]<=received[:10] or name=="forecast","Future reference")
+    if name=="climate":
+        # The previous complete report can still be current while awaiting a new one.
+        age = datetime.fromisoformat(received).astimezone(eastern()).date()-date.fromisoformat(item["day"])
+        require(age.days in (1,2) or item["corrected"],"Stale climate report")
     value_hash = digest(canonical(item).encode())
     return dict(**item,source=name,url=url,received=received,terms=TERMS[agency],
                 rights="Public agency facts, local research",hash=digest(raw),fingerprint=value_hash,

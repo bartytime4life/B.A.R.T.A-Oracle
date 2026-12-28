@@ -20,6 +20,12 @@ The [study](INVESTMENT.md) asks whether heavy capital spending comes before fast
 2. Extend public decision coverage outside reserved periods. Require credible indicator availability and sufficient policy changes before fitting.
 3. Recover missing original CPI releases where possible and evaluate new hypotheses only on newly designated cohorts. Keep the CPI53 rule and existing holdouts frozen.
 
+## Phase 56 · Collection continuity
+
+[Weather collection and replay](CONTINUITY56.md) isolate the weather transaction, record response clocks, and replay journal decisions against their historical inputs. The dashboard shows deadlines, coverage gaps and the direction of calibration errors. Public rate panels are unscored context. **ABSTAIN**.
+
+Next document the first qualifying afternoon and its full overnight chain. Count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
+
 ## Phase 55 · Prospective collection
 
 The [forecast center](FORWARD55.md) registers receipt-time weather forecasts under a [frozen daily protocol](FORWARD55-PROTOCOL.md). Separate leads, dependent thresholds, disputed reports and late or missed collection windows remain visible. The 72 earlier CPI diagnostics and 24 earlier policy meetings extend historical coverage only. Core CPI has no consistent incremental advantage. **ABSTAIN**.

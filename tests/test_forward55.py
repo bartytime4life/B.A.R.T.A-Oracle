@@ -129,7 +129,7 @@ class Collection(unittest.TestCase):
         results=self.collect(AT+timedelta(hours=1),lambda _:b"bad format")
         self.assertEqual(results["climate"],"rejected")
         with self.assertRaises(s.Partial):
-            s.nws("climate",CLI.replace("YESTERDAY","VALID TODAY AS OF").encode())
+            s.nws("climate",CLI.replace("JANUARY 6","JANUARY 7").replace("YESTERDAY","VALID TODAY AS OF").encode())
         self.assertEqual(len(f.report(self.home,AT+timedelta(hours=2))["rows"]),1)
 
     def test_immediate_duplicate_and_lock_exclusion(self):
@@ -150,8 +150,10 @@ class Collection(unittest.TestCase):
     def test_chronological_outcome_dispute_and_recovery(self):
         self.collect()
         night=datetime(2027,1,7,4,45,tzinfo=timezone.utc)
+        partial = (CLI.replace("070635","062135").replace("135 AM EST THU JAN 7","435 PM EST WED JAN 6")
+                   .replace("YESTERDAY","VALID TODAY AS OF"))
         for i in range(5):
-            self.collect(night+timedelta(minutes=30*i),lambda _:CLI.replace("YESTERDAY","VALID TODAY AS OF").encode())
+            self.collect(night+timedelta(minutes=30*i),lambda _:partial.encode())
         self.assertEqual(f.report(self.home,night+timedelta(hours=2))["rows"][0]["status"],"awaiting evidence")
         at=night+timedelta(minutes=150)
         self.collect(at)
@@ -172,6 +174,7 @@ class Collection(unittest.TestCase):
             f.restore(path,dest,"0"*64)
         f.restore(path,dest,h)
         self.assertEqual(disputed["head"],f.report(dest,later)["head"])
+        self.assertEqual(f.audit(dest)["outcomes"],2)
         with self.assertRaises(ValueError):
             f.restore(path,dest,h)
 
@@ -222,7 +225,7 @@ class Collection(unittest.TestCase):
             run.assert_not_called()
             with self.assertRaises(KeyboardInterrupt):
                 f.watch(self.home,True,wait=Mock(side_effect=KeyboardInterrupt()))
-            run.assert_called_once_with(self.home)
+            run.assert_called_once_with(self.home,weather_only=True)
 
     def test_rejected_and_insufficient_evidence_count_only_attempts(self):
         self.collect(AT,lambda _:b"malformed")
