@@ -222,9 +222,14 @@ def exercise(p, url, online, screenshots=None):
     p.set_default_timeout(4000)
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' and 'Failed to load resource:' not in msg.text else None)
+    def ready():
+        # Oracle ignores clicks while an earlier action is still being saved.
+        p.wait_for_function('() => !busy')
     def click(a):
+        ready()
         p.locator('button[data-action="'+a+'"]').first.click()
     def go(a):
+        ready()
         if p.viewport_size['width']<=990:
             click('menu')
         p.locator('nav [data-action="go:'+a+'"]').click()
