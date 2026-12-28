@@ -121,7 +121,7 @@ async function forwardLab() {
     const status = resolved ? row.outcome.toUpperCase() : open ? "Locked" : "Awaiting evidence";
     const benchmark = row.benchmarked ? `<p>Benchmark ${pct((row.bid+row.ask)/20000,3)} · ${time(row.benchmarked)}
       · Yes cost ${usd((row.ask+row.slip+row.fee)/10000,4)}</p>` :
-      open ? `<form data-step="benchmark" data-case="${esc(row.case)}" class="stack">
+      open && !resolved ? `<form data-step="benchmark" data-case="${esc(row.case)}" class="stack">
         <p>Optional benchmark for one hypothetical Yes contract. Enter a contemporaneous two-sided quote
         and your cost assumptions. This snapshot cannot be edited later.</p>${fields}
         <button>Lock benchmark</button></form>` : "<p>No pre-cutoff benchmark</p>";
@@ -131,9 +131,44 @@ async function forwardLab() {
         <option value="yes">Yes</option><option value="no">No</option><option value="void">Void or indeterminate</option></select></label>
         <label>Public resolution source<input name="evidence" required minlength="3" maxlength="180"></label>
         <button>Record final outcome</button></form>`;
+    const reject = open && !resolved && row.case!=="CPI53-202612" ?
+      `<details><summary>Reject an invalid entry</summary>
+        <form data-step="reject" data-case="${esc(row.case)}" class="stack">
+        <label>Reason<select required name="reason"><option value="">Choose…</option>
+          <option value="bad-rule">Invalid resolution rule</option><option value="bad-input">Input error</option>
+          <option value="duplicate">Duplicate case</option><option value="wrong-version">Incorrect version</option>
+        </select></label><p>Only before cutoff. This permanently closes the entry and keeps its history.</p>
+        <button>Record rejection</button></form></details>` : "";
+    const yes = row.outcome==="yes";
+    const error = yes || row.outcome==="no" ? `<p>${(row.prob>=5000)===yes?"Correct side":"Miss"} at 50% ·
+      ${pct(Math.abs(row.prob/10000-Number(yes)),2)} away from the outcome.
+      ${yes?"A higher probability would reduce this loss.":"A lower probability would reduce this loss."}
+      Review the original rule and evidence before attributing a cause.</p>` : "";
     return `<details class="card forwardCase"><summary>${esc(row.case)} · ${pct(row.prob/10000)} Yes · ${status}</summary>
-      <div class="stack"><strong>${esc(row.rule)}</strong><p>Locked ${time(row.locked)} · Cutoff ${time(row.cutoff)}</p>
-      ${benchmark}${resolve}<p role="alert" class="red"></p></div></details>`;
+      <div class="stack"><strong>${esc(row.rule)}</strong><p>${esc(row.model)} · Locked ${time(row.locked)} · Cutoff ${time(row.cutoff)}</p>
+      ${benchmark}${resolve}${error}${reject}<p role="alert" class="red"></p></div></details>`;
+  }
+  function progress(group) {
+    const values=group.history;
+    if (!values.length) return "";
+    const x=i=>values.length===1?160:5+310*i/(values.length-1);
+    const y=(field,v)=>5+90*(field==="bias"?(1-v)/2:1-v);
+    function plot(field,label) {
+      const points=values.map((v,i)=>x(i)+","+y(field,v[field])).join(" ");
+      return `<div><h3>${label}</h3><svg viewBox="0 0 320 100" role="img" aria-label="${label} over ${values.length} results. Values in the table below.">
+        <path d="M5 5H315 M5 ${y(field,0)}H315 M5 95H315" stroke="currentColor" opacity=".3"/>
+        <polyline points="${points}" fill="none" stroke="var(--accent,currentColor)" stroke-width="2"/>
+        <circle cx="${x(values.length-1)}" cy="${y(field,values.at(-1)[field])}" r="3" fill="currentColor"/></svg></div>`;
+    }
+    return `<h3>Cumulative results · ${values.length} settled</h3>
+      <div class="labInputs">${plot("brier","Brier · 0 to 1")}${plot("bias","Forecast bias · −1 to 1")}</div>
+      <p>Read left to right in settlement order. A positive bias means Yes was overestimated. Both charts favor values close to zero.</p>
+      <details><summary>Scores by version and settlement</summary>
+        ${table(["Version","Resolved","Brier","Log loss","Rejected"],Object.entries(group.versions).map(([k,v])=>
+          [esc(k),v.resolved,num(v.brier,4),num(v.logLoss,4),v.rejected]))}
+        ${table(["Through","Brier","Bias","Log loss","Matched","Paper net"],values.map(v=>
+          [esc(v.case),num(v.brier,4),num(v.bias,4),num(v.log,4),v.matched,v.net==null?"—":usd(v.net/10000,4)]))}
+      </details>`;
   }
   function summary(group) {
     return `<section class="card stack">
@@ -150,7 +185,7 @@ async function forwardLab() {
       <p>Brier score is the mean squared difference between the forecast and the outcome (Yes = 1, No = 0).
       Lower is better. The matched columns compare the same cases. Paper net buys one Yes at the entered ask
       plus slippage and fee, then holds to settlement. This is a cost illustration, independent of your forecasts.</p>
-      <div class="split"><h3>Calibration · 95% intervals</h3><small>${group.pending} pending · ${group.void} void</small></div>
+      <div class="split"><h3>Calibration · 95% intervals</h3><small>${group.pending} pending · ${group.void} void · ${group.rejected} rejected</small></div>
       ${group.calibration.length ? group.calibration.map(c => `<div class="calBin">
         <strong>${20*c.bin}–${20*(c.bin+1)}%</strong>
         <div class="calTrack"><i style="left:${100*c.interval[0]}%;width:${100*(c.interval[1]-c.interval[0])}%"></i>
@@ -158,7 +193,7 @@ async function forwardLab() {
         <span>${pct(c.predicted,1)} / ${pct(c.observed,1)} · n=${c.count}</span></div>`).join("") :
         '<p class="note">No resolved cases in this cohort. Pending and void outcomes do not count.</p>'}
       <p>Amber ticks show mean forecasts. Green dots show observed Yes rates. Bands are Wilson intervals for
-      independent observations. Related events can make them too narrow. Results are descriptive only.</p>
+      independent observations. Related events can make them too narrow. Results are descriptive only.</p>${progress(group)}
     </section>`;
   }
   root.innerHTML = `<section class="card stack">
@@ -170,6 +205,7 @@ async function forwardLab() {
       <div class="labInputs">
       <label>Case label<input name="case" required maxlength="32" pattern="[A-Z][A-Z0-9_\\-]{1,31}" placeholder="STUDY-01"></label>
       ${input("Yes probability (%)","prob","",0,100,.01)}
+      <label>Model version<input name="model" value="manual-v1" required minlength="2" maxlength="36" placeholder="manual-v1"></label>
       <label>Cohort<select name="cohort"><option value="practice">Practice</option><option value="holdout">Holdout</option></select></label>
       <label>Cutoff in UTC<input type="datetime-local" name="cutoff" required></label></div>
       <label>Resolution rule<input required name="rule" minlength="3" maxlength="180" placeholder="Specify the measure, threshold, date and public source"></label>

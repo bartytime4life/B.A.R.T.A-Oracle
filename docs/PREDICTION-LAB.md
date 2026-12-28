@@ -4,6 +4,14 @@ The [CPI lab](CPI53.md) adds a fixed practice rule with a separate publication t
 
 Use this workspace privately for your own research. Only the local Python app can access the ledger. **System health** verifies the ledger, shows whether the optional reader was enabled at launch, and links to recovery and backup controls. It makes no provider requests. A verified ledger says nothing about the validity of forecasts or the permissions of an API key.
 
+## Keep a versioned record
+
+Record a short model version for each new forecast. Use a new version for any rule, data or parameter change. Legacy entries replay unchanged with display labels `legacy-manual` or `CPI53-12m`. The latter stays governed by its separate fixed protocol. Server receipt times order events. A local hash chain detects inconsistent edits but cannot establish external time or prevent a machine owner from rewriting the database.
+
+Before cutoff, an incorrect rule, input, duplicate or wrong version can permanently close a manual entry as **Rejected**. The original and its reason remain visible. Never discard a case for performing poorly. After cutoff record its actual outcome or a documented void. Cumulative Brier and mean signed forecast error use only Yes and No results in settlement order. The tables also show log loss, matched paper net and each version’s scores. Review the preserved evidence for misses. A numerical error alone does not establish a cause.
+
+Back up the ledger before upgrading. New readers accept older records without migration. Older versions may reject new version fields or rejection events. Restore a pre-upgrade backup to a separate, empty location if an older build must be used. Retain the newer ledger.
+
 ## Record a prospective forecast
 
 1. In **Forecast journal**, choose an unambiguous case label and binary rule. Define the measurement, public source, threshold, time and treatment of revisions. Record your Yes probability before looking at the current price.

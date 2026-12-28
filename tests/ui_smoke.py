@@ -343,6 +343,43 @@ def exercise(p, url, online, screenshots=None):
     expect(p.locator('#answer')).to_contain_text('DENY')
     click('close')
     check_kalshi(p, go, online, check_size)
+    go("eventDesk")
+    expect(p.locator("#evScores")).to_contain_text("0.2171")
+    expect(p.locator("#eventPanel")).to_contain_text("64.29%")
+    expect(p.locator("#top [data-action=export]")).to_have_count(0)
+    expect(p.locator("#evReview")).to_have_count(int(online))
+    for width, family in ((390,"nyc"), (820,"fed"), (1360,"cpi")):
+        p.set_viewport_size({"width":width,"height":900})
+        p.click("#eventFamilies [value="+family+"]")
+        expect(p.locator("#eventPanel")).to_contain_text("ABSTAIN")
+        check_size()
+        if family == "fed":
+            expect(p.locator("#evStudy")).to_contain_text("Insufficient")
+            continue
+        p.click("#evStudy summary")
+        expect(p.locator("#evAudit tbody tr")).to_have_count(361 if family=="nyc" else 95)
+        p.select_option("#evMeasure","log")
+        p.select_option("#evModel","blend")
+        p.select_option("#evPeriod", index=1)
+        p.check("#evMiss")
+        check_size()
+    for key,value in dict(bid="48",ask="52",slip=".25",fee="1.75").items():
+        p.fill("#evCosts input[name="+key+"]",value)
+    expect(p.locator("#evCostResult")).to_contain_text("54.00%")
+    p.fill("#evCosts input[name=bid]","52")
+    expect(p.locator("#evCostResult")).to_contain_text("valid two-sided")
+    if online:
+        p.click("#eventFamilies [value=fed]")
+        calls = []
+        def observed(request):
+            if request.url.endswith("/api"):
+                calls.append(True)
+        p.on("request", observed)
+        p.click("#evMarkets")
+        expect(p.locator("#ksForm select")).to_have_value("KXFED")
+        expect(p.locator("#ksResult")).to_contain_text("Choose a series")
+        p.remove_listener("request", observed)
+        assert not calls, "Series selection contacted a provider"
     go("cpi")
     expect(p.locator("#cpiLab")).to_contain_text("64.29%")
     expect(p.locator("#cpiScore")).to_contain_text("0.2465")
@@ -375,6 +412,18 @@ def exercise(p, url, online, screenshots=None):
         from datetime import datetime, timezone
         from time import time
         mark = int(time()) + 3600
+        p.fill('#forecastLock input[name="case"]', 'PRACTICE-02')
+        p.fill('#forecastLock input[name="prob"]', '45')
+        p.fill('#forecastLock input[name="rule"]', 'Synthetic study')
+        p.fill('#forecastLock input[name="cutoff"]', datetime.fromtimestamp(mark,timezone.utc).strftime("%Y-%m-%dT%H:%M"))
+        p.click('#forecastLock button')
+        expect(p.locator("#forwardStatus")).to_contain_text("Saved PRACTICE-02")
+        p.click('.forwardCase > summary')
+        p.click('.forwardCase details summary')
+        p.select_option('[data-step=reject] select','bad-input')
+        p.click('[data-step=reject] button')
+        expect(p.locator(".forwardCase")).to_contain_text("REJECTED")
+        expect(p.locator(".forwardCase form")).to_have_count(0)
         p.fill('#forecastLock input[name="case"]', 'STUDY-01')
         p.fill('#forecastLock input[name="prob"]', '70')
         p.select_option('#forecastLock select[name="cohort"]', 'holdout')
@@ -386,7 +435,7 @@ def exercise(p, url, online, screenshots=None):
         expect(p.locator(".forwardCase strong")).to_have_text("Synthetic threshold <b>test</b>")
         for field,value in dict(ask="52", bid="48", fee="1.75", slip="0.25").items():
             p.fill('.forwardCase input[name="'+field+'"]',value)
-        p.click('.forwardCase button')
+        p.click('.forwardCase [data-step=benchmark] button')
         expect(p.locator('.forwardCase')).to_contain_text("Yes cost")
         with patch("core.time") as clock:
             clock.time.return_value = mark + 60
@@ -395,8 +444,10 @@ def exercise(p, url, online, screenshots=None):
             p.click('.forwardCase summary')
             p.select_option('.forwardCase select', 'yes')
             p.fill('.forwardCase input', 'Synthetic release')
-            p.click('.forwardCase button')
+            p.click('.forwardCase [data-step=resolve] button')
             expect(p.locator('#forwardResult')).to_contain_text("0.0900")
+            expect(p.locator("#forwardResult")).to_contain_text("Cumulative results")
+            expect(p.locator("#forwardResult")).to_contain_text("manual-v1")
             expect(p.locator('#forwardResult')).to_contain_text("$0.4600")
         for width in (390,820,1360):
             p.set_viewport_size({"width":width,"height":900})
@@ -915,7 +966,7 @@ def exercise(p, url, online, screenshots=None):
         expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))
     for width in [390,820,1360]:
         p.set_viewport_size({'width':width,'height':900})
-        for mode in ['overview','health','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
+        for mode in ['overview','health','eventDesk','cpi','forward','stocks','regimes','wealth','lab','forecast','graph','replay','physical','radar','quarterly','discovery','council','data','journal','desk']:
             go(mode)
             p.wait_for_timeout(110)
             check_size()
