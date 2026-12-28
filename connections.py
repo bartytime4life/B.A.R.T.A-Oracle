@@ -1,6 +1,6 @@
 """Server side of the Connections page. Holds no key and never receives one.
 
-Separate helper processes do all key handling. This module starts them with fixed
+Separate helper processes do all key handling and take the SEC contact. This module starts them with fixed
 arguments, accepts only fixed codes back, and passes plain status text to the page.
 """
 from __future__ import annotations
@@ -12,14 +12,17 @@ import subprocess
 import sys
 import threading
 
-from key_store import ERRORS, PLACES, SERVICES
+from key_store import ERRORS, Failure, PLACES, SERVICES
+import sec_contact
 
 ROOT = Path(__file__).resolve().parent
 SESSION = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
 DISPLAY = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_DATA_DIRS")
-WINDOW_FAILED = ("The key window could not open. Install python3-gi, gir1.2-gtk-4.0 and "
+WINDOW_FAILED = ("The setup window could not open. Install python3-gi, gir1.2-gtk-4.0 and "
                  "python3-cryptography, then try again.")
 FAILED = "The key could not be checked. Try again."
+CONTACT_FAILED = "The SEC contact could not be removed. Try again."
+WINDOWS = {"kalshi": "key_window.py", "sec": "contact_window.py"}
 
 
 class Refused(Exception):
@@ -38,6 +41,7 @@ class Connections:
         self._lock = threading.Lock()
         self._window = None
         self._notice = ""
+        self._saved = "Key saved."
 
     def _run(self, command: str) -> dict:
         try:
@@ -68,6 +72,12 @@ class Connections:
         return {"state": state, "message": "" if state != "attention" else ERRORS[code],
                 "where": where, "copies": copies, "movable": movable}
 
+    @staticmethod
+    def _contact() -> dict:
+        found = sec_contact.state()
+        return {"state": found["code"] if found["code"] in ("saved", "none") else "attention",
+                "message": found["message"], "where": found["where"], "copies": [], "movable": False}
+
     def _window_open(self) -> bool:
         if self._window is None:
             return False
@@ -75,7 +85,7 @@ class Connections:
             return True
         with self._window.stdout as pipe:
             said = pipe.read(16)
-        self._notice = {b"saved\n": "Key saved.", b"cancelled\n": "No change made."}.get(said, WINDOW_FAILED)
+        self._notice = {b"saved\n": self._saved, b"cancelled\n": "No change made."}.get(said, WINDOW_FAILED)
         self._window = None
         return False
 
@@ -83,7 +93,8 @@ class Connections:
         """Accept only the exact fields each action needs, so no key can be sent."""
         extra = {"connections": {}, "connectionAdd": {}, "connectionMove": {"confirm": ("move",)},
                  "connectionRemove": {"confirm": ("remove",)}, "connectionChoose": {"use": PLACES}}[action]
-        fields = {} if action == "connections" else {"service": tuple(SERVICES), **extra}
+        services = tuple(WINDOWS if action in ("connectionAdd", "connectionRemove") else SERVICES)
+        fields = {} if action == "connections" else {"service": services, **extra}
         if set(payload) != set(fields) or any(
                 type(payload[k]) is not str or payload[k] not in allowed for k, allowed in fields.items()):
             raise ValueError("Unexpected connection request.")
@@ -93,17 +104,23 @@ class Connections:
             busy = self._window_open()
             if action != "connections":
                 if busy:
-                    raise Refused("Finish or close the key window first.")
+                    raise Refused("Finish or close the setup window first.")
                 self._notice = ""
             if action == "connectionAdd":
                 try:
                     self._window = subprocess.Popen(
-                        [sys.executable, "-I", "-B", str(ROOT / "key_window.py")],
+                        [sys.executable, "-I", "-B", str(ROOT / WINDOWS[payload["service"]])],
                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                         env=helper_env(window=True))
                 except OSError:
                     raise Refused(WINDOW_FAILED) from None
                 busy = True
+                self._saved = "Key saved." if payload["service"] == "kalshi" else "SEC contact saved."
+            elif action == "connectionRemove" and payload["service"] == "sec":
+                try:
+                    sec_contact.remove()
+                except Failure as failure:
+                    raise Refused(sec_contact.MESSAGES.get(str(failure), CONTACT_FAILED)) from None
             elif action == "connectionRemove":
                 self._run("remove")
             elif action == "connectionMove":
@@ -113,7 +130,8 @@ class Connections:
             if busy:
                 return {"window": True, "notice": "", "services": []}
             return {"window": False, "notice": self._notice, "services": [
-                {"service": "kalshi", "name": SERVICES["kalshi"], **self._status()}]}
+                {"service": "kalshi", "name": SERVICES["kalshi"], **self._status()},
+                {"service": "sec", "name": "SEC contact", **self._contact()}]}
         finally:
             self._lock.release()
 

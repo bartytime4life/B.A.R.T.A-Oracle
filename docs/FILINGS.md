@@ -1,6 +1,6 @@
 # SEC filing evidence index
 
-This optional command reads one issuer's [EDGAR submissions JSON](https://www.sec.gov/search-filings/edgar-application-programming-interfaces). It indexes **10-K, 10-Q, 8-K and their /A amendments**. Use it to find original documents and ask which disclosures could have been observed by a cutoff. Filing text, accounting facts, news, valuation and order execution remain outside its scope.
+This optional command reads one issuer's [EDGAR submissions JSON](https://www.sec.gov/search-filings/edgar-application-programming-interfaces). It indexes **10-K, 10-Q, 8-K and their /A amendments**. Use it to find original documents and ask which disclosures could have been observed by a cutoff. Filing text, accounting facts, news, valuation and order execution remain outside its scope. To read current filings in the app, use [News and filings](NEWS.md).
 
 ## Choose one input
 

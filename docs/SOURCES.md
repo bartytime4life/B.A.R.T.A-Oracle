@@ -50,6 +50,24 @@ The first command records an archive only. The second makes a **new** request, s
 | 4 | [USDA NASS Quick Stats](https://www.nass.usda.gov/Quick_Stats/) and [NOAA Storm Events](https://www.ncei.noaa.gov/access/storm-events-database/faq) | Consider Kansas wheat production, weather reports and revised crop estimates. NOAA describes a typical 75–90 day delay after the event month. Use official report snapshots and receipt times. | A storm occurrence date will leak future information if used in place of public availability. Preserve revisions and suppressed cells. Only import KFM material after checking release approval, geography, attribution, use rights and evidence receipts. |
 | 5 | Intraday, depth, news, options and futures | Separate contracts for venue coverage, reference data, non-display computation, retention, modeling and redistribution. | Block until venue timestamps, latency, quote conditions, survivorship, contract specifications, rolls and rights have test coverage. Never infer permissible model training from screen access. |
 
+## Current reading, not evidence
+
+The [News and filings](NEWS.md) page reads two official sources when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026. *Reported* means a third party says so.
+
+| Source | Finding | In Oracle |
+|---|---|---|
+| [SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) | Free. Needs a declared contact. At most 10 requests a second. | Read on request, at most 5 a second |
+| [Federal Reserve](https://www.federalreserve.gov/feeds/) | Official public feed of monetary policy announcements | Read on request |
+| [Yahoo Finance](https://legal.yahoo.com/us/en/frontier/terms/otos/index.html) | Section 2(o) lets users display its feeds unmodified, with credit and a link. Section 2(d)(ix) bars automated collection without permission. Its feed page could not be opened, so it is unclear which rule covers an app like this. | Link only |
+| [CNBC](https://www.nbcuniversal.com/terms/prohibited-actions) | Section K allows access only through published interfaces and bars AI training. CNBC's feed page could not be opened. | Link only |
+| [Bloomberg](https://www.bloomberg.com/notices/tos/) | Terms could not be opened by an automated reader. Feeds are reported to work. | Link only |
+| The Wall Street Journal | Its publisher [blocks bots by default](https://www.niemanlab.org/2026/11/the-wall-street-journal-joins-growing-list-of-publishers-disallowing-bots-by-default/). Feeds are reported to work. Official terms were not found. | Link only |
+| Reuters | No public feed since 2020, [reported](https://feeder.co/knowledge-base/rss-content/reuters-rss-feeds/). | Link only |
+| [Seeking Alpha](https://seekingalpha.com/about/terms) | Section 6 bars automated tools. Personal, non-commercial use only. | Link only |
+| [Benzinga](https://www.benzinga.com/apis/en-ca/cloud-product/stock-news-api/) | News API with a trial key. Ongoing price by quote. | Link only |
+| [Unusual Whales](https://unusualwhales.com/public-api) | API from $99 a month. Personal use only, no redistribution. | Link only |
+| [Finviz](https://finviz.com/blog/our-upgraded-api-higher-limits-clearer-data-and-more-ways-to-connect/) | API for paid Elite members. No usage terms found. | Link only |
+
 For all future joins, save the observation period, the earliest evidenced public availability, first local ingest, dataset version and transformation version. Historical reconstructions require a defensible vintage. Prospective scoring also requires actual receipt before the decision. Quarantine instructions embedded in filings and articles as untrusted text. No provider response should issue an operation.
 
 **First falsifiable KFM experiment.** Pre-register whether a previously unavailable Kansas wheat forecast revision improves the next month's forecast of a licensed wheat price series relative to a seasonal baseline. Keep the report vintage and measure the first tradable interval after release. Check other producing states, national supply, currency, energy and already-published weather news as competing explanations. Use shuffled release dates as a placebo and roll-adjusted contracts where applicable. If the apparent improvement disappears under release lags or realistic costs, log the failure. No company exposure follows from this hypothesis alone.

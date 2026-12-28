@@ -21,6 +21,7 @@ from core import Core
 from storage import exclusive_ledger, ledger_home
 from connections import Connections, Refused
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
+from news import NewsDesk, Unavailable as NewsUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
 LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
@@ -36,6 +37,7 @@ STATIC = {
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
     "/connections.js": "connections.js",
+    "/news.js": "news.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
     "/surveillance.js": "surveillance.js",
@@ -203,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
             action, payload = _parse(data)
             if action == "kalshi":
                 result = self.server.kalshi.read(payload)
+            elif action in NewsDesk.ACTIONS:
+                result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
                 if self.server.balance is None:
                     return self._error(403, "Private balance access is off for this session.")
@@ -250,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, result)
         except (ConnectionError, TimeoutError):
             return
-        except Refused as exc:
+        except (Refused, NewsUnavailable) as exc:
             self._error(503, str(exc))
         except KalshiUnavailable as exc:
             if action in ("kalshiVerify", "kalshiBalance") and self.server.balance is not None:
@@ -282,6 +286,7 @@ class OracleServer(ThreadingHTTPServer):
             self.launch_url = f"{self.origin}/#{self.token}"
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
+            self.news = NewsDesk(self.fleet_home)
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True

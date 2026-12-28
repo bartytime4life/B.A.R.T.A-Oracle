@@ -10,17 +10,19 @@ const keyPlaces = { store: "Desktop password store", folder: "Private folder, no
 const kalshiSettings = '<a href="https://kalshi.com/account/profile" target="_blank" rel="noopener noreferrer">Kalshi settings</a>';
 
 function connectionsPage() {
-  main.innerHTML = title("Connections", "API keys for services Oracle can read");
+  main.innerHTML = title("Connections", "Keys and contact details for services Oracle can read");
   if (!connected || document.body.dataset.kalshiBalance !== "yes") {
     main.innerHTML += `<section class="card stack"><h2>Kalshi</h2>
       <p>For now, you can set up keys only in the Linux desktop app. Start it with the B.A.R.T.A Oracle shortcut or Start-Kalshi.sh.</p>
-      <p>Public Kalshi prices need no key.</p></section>`;
+      <p>Public Kalshi prices need no key.</p></section>
+      <section class="card stack"><h2>SEC contact</h2>
+      <p>Filings need a name and email address for the SEC. The News &amp; filings guide explains how to set it without the Linux desktop app.</p></section>`;
     return;
   }
   main.insertAdjacentHTML("beforeend", `<div id="connections" class="stack">
     <p id="cnNotice" class="note" role="status">Checking saved keys…</p>
     <div id="cnList" class="stack"></div>
-    <p>Keys are entered in a separate window, never on this page. Never paste a key into a browser, chat or command.</p>
+    <p>Keys and contact details are entered in a separate window, never on this page. Never paste a key into a browser, chat or command.</p>
   </div>`);
   const view = $("#connections"), notice = $("#cnNotice"), list = $("#cnList");
 
@@ -51,13 +53,13 @@ function connectionsPage() {
   function render(data) {
     say(data.notice);
     if (data.window) {
-      say("The key window is open. Finish there. This page updates when you close it.");
+      say("A setup window is open. Finish there. This page updates when you close it.");
       list.innerHTML = "";
       setTimeout(() => { if (view.isConnected) send("connections"); }, 1500);
       return;
     }
-    list.innerHTML = data.services.map(card).join("");
-    data.services.forEach(connect);
+    list.innerHTML = data.services.map(s => s.service === "sec" ? contactCard(s) : card(s)).join("");
+    data.services.forEach(s => s.service === "sec" ? connectContact(s) : connect(s));
   }
 
   function card(s) {
@@ -84,6 +86,30 @@ function connectionsPage() {
         <div class="row"><button type="button" data-key="check" disabled>Check connection</button></div>
         <p class="cnResult" role="status">Sends one balance request to Kalshi. No amounts are shown here.</p>` : ""}
     </section>`;
+  }
+
+  // The server never sends the address, so this can only say whether one is saved.
+  function contactCard(s) {
+    const [label, color] = connectionStates[s.state];
+    const fixed = s.where === "environment";
+    return `<section class="card stack" id="cn-sec">
+      <div class="split"><h2>${esc(s.name)}</h2>${tag(label, color)}</div>
+      <p class="cnAbout">${s.state === "attention" ? esc(s.message) : "The SEC asks for a name and email address with each filing request. Oracle sends them only to the SEC. A project address works well."}</p>
+      ${s.where ? lines([["Kept in", fixed ? "ORACLE_SEC_USER_AGENT setting" : "Private file, not encrypted"]]) : ""}
+      ${fixed ? "<p>Oracle is using the setting from your environment. Change it there.</p>" : `<div class="row">
+        <button type="button" class="primary" data-contact="add">${s.where ? "Replace contact" : "Add contact"}</button>
+        ${s.where ? '<button type="button" data-contact="remove">Remove contact</button>' : ""}</div>`}
+    </section>`;
+  }
+
+  function connectContact() {
+    const box = $("#cn-sec"), service = "sec";
+    const add = box.querySelector('[data-contact="add"]'), remove = box.querySelector('[data-contact="remove"]');
+    if (add) add.onclick = () => send("connectionAdd", { service });
+    if (remove) remove.onclick = () => {
+      if (window.confirm("Remove the SEC contact from this computer? Filings cannot refresh without one."))
+        send("connectionRemove", { service, confirm: "remove" });
+    };
   }
 
   function connect(s) {

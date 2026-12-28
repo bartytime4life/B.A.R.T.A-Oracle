@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
+from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 
 
 def check_cpi_lock(browser):
@@ -128,7 +129,8 @@ def check_connections(browser):
     # Substitute the helpers. No window, password store or operator file is opened.
     def reply(state="none", window=False, notice="", **changes):
         service = dict(service="kalshi", name="Kalshi", state=state, message="", where=None, copies=[], movable=False)
-        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}])
+        contact = dict(service="sec", name="SEC contact", state="none", message="", where=None, copies=[], movable=False)
+        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}, contact])
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, \
             patch("oracle.BalanceReader") as reader, OracleServer(Path(tmp), kalshi_balance=True) as server:
         server.balance_ready = False
@@ -142,6 +144,8 @@ def check_connections(browser):
             p.goto(server.launch_url)
             card = p.locator("#cn-kalshi")
             expect(card).to_contain_text("Not set up")
+            expect(p.locator("#cn-sec")).to_contain_text("only to the SEC")
+            expect(p.locator('#cn-sec [data-contact="remove"]')).to_have_count(0)
             expect(p.locator("#connections input")).to_have_count(0)
             p.click('nav [data-action="go:kalshi"]')
             expect(p.locator("#ksStatus")).to_contain_text("Private balance is off")
@@ -178,6 +182,98 @@ def check_connections(browser):
             p.click('[data-key="remove"]')
             expect(p.locator("#cnNotice")).to_contain_text("did not cancel it at Kalshi")
             print("PASS connections, synthetic helpers")
+        finally:
+            p.close()
+            server.shutdown()
+
+
+def check_news(browser, screenshots=None):
+    # Invented companies. Every provider reply is substituted, so nothing leaves this computer.
+    import filings, news
+    sent = []
+    folder = "https://www.sec.gov/Archives/edgar/data/"
+    rows = [row("4", 1), row("8-K", 2, items="1.03,9.01", hour=14, document="e.htm"), row("10-Q", 3, document="q.htm", hour=10)]
+    fund = [row("13F-HR", 5, "2030-02-10", "2029-12-31"), row("13F-HR", 6, "2029-11-10", "2029-09-30")]
+    hostile = form4(trade("P", "A"), trade("S", "D"), trade("F", "D"), owners=("&lt;img src=x onerror=alert(1)&gt;",))
+    replies = {
+        news.TICKERS: json.dumps(TICKER_FILE).encode(),
+        filings.endpoint("101"): submissions([[*r[:2], *(v.replace("2030", "2026") for v in r[2:5]), *r[5:]] for r in rows]),
+        folder + "101/" + accession(1).replace("-", "") + "/form.xml": hostile,
+        filings.endpoint("303"): submissions([[*r[:2], *(v.replace("2029", "2025").replace("2030", "2026") for v in r[2:5]), *r[5:]] for r in fund],
+                                             cik="303", name="Demo <i>Fund</i>"),
+        folder + f"303/{accession(5).replace('-', '')}/{accession(5)}.txt": report([("Demo Widgets", "000000001", "300000", "2000", "")], "12-31-2025"),
+        folder + f"303/{accession(6).replace('-', '')}/{accession(6)}.txt": report([("Demo Widgets", "000000001", "100000", "1000", "")], "09-30-2025"),
+    }
+    def download(url, contact, **kwargs):
+        sent.append(url)
+        if url not in replies:
+            raise OSError
+        return replies[url]
+    with tempfile.TemporaryDirectory() as tmp, patch("filings.download", side_effect=download), \
+            patch("news.request.build_opener") as opener, \
+            patch.dict(os.environ, {filings.AGENT: "Marker Project research@example.invalid"}), OracleServer(Path(tmp)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        reply = opener.return_value.open.return_value.__enter__.return_value
+        reply.status, reply.geturl.return_value, reply.read.return_value = 200, news.FED, feed(heading="<b>Statement</b>")
+        p = browser.new_page(viewport={"width": 1360, "height": 950})
+        p.set_default_timeout(8000)
+        errors, outside = [], []
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.on("request", lambda r: None if r.url.startswith((server.origin, "data:")) else outside.append(r.url))
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:news"]')
+            expect(p.locator("#nwCompanies")).to_contain_text("Add a ticker")
+            expect(p.locator('#top [data-action="export"]')).to_have_count(0)
+            expect(p.locator("#nwRefresh")).to_be_disabled()
+            opener.assert_not_called()
+            assert not sent
+            p.fill("#nwAdd input", "demo")
+            p.click("#nwAdd button")
+            expect(p.locator("#nwStatus")).to_contain_text("Added")
+            p.fill("#nwAdd input", "OTH-B")
+            p.click("#nwAdd button")
+            expect(p.locator('[data-company="0000000202"]')).to_have_attribute("aria-pressed", "true")
+            assert sent == [news.TICKERS]
+            p.click("#nwRefresh")
+            expect(p.locator("#nwStatus")).to_contain_text("1 of 2 could not be refreshed")
+            expect(p.locator("#nwFilings")).to_contain_text("Could not reach the SEC")
+            p.click('[data-company="0000000101"]')
+            expect(p.locator("#nwFilings")).to_contain_text("1.03 Bankruptcy or receivership")
+            p.click(".nwInsider summary")
+            box = p.locator(".nwInsider")
+            expect(box).to_contain_text("<img src=x onerror=alert(1)>")
+            for text in ("Purchases", "Sales", "Withheld for tax", "Not marked as a pre-arranged"):
+                expect(box).to_contain_text(text)
+            expect(p.locator("#nwLinks")).to_contain_text("DEMO")
+            hrefs = p.eval_on_selector_all("#newsDesk a", "els => els.map(a => [a.href, a.rel, a.target])")
+            assert len(hrefs) > 12 and all(h.startswith("https://") and rel == "noopener noreferrer" and t == "_blank" for h, rel, t in hrefs)
+            p.click("#nwFedLoad")
+            expect(p.locator("#nwFed a")).to_contain_text("<b>Statement</b>")
+            p.fill("#nwFollow input", "303")
+            p.click("#nwFollow button")
+            expect(p.locator(".nwManager h3")).to_have_text("Demo <i>Fund</i>")
+            p.click("[data-load]")
+            expect(p.locator(".nwManager")).to_contain_text("More")
+            expect(p.locator(".nwManager")).to_contain_text("$300,000")
+            count = len(sent)
+            p.click('nav [data-action="go:overview"]')
+            p.click('nav [data-action="go:news"]')
+            expect(p.locator("#nwFilings")).to_contain_text("1.03")
+            assert len(sent) == count
+            assert "Marker" not in p.content()
+            for light in (False, True):
+                p.evaluate("on => document.documentElement.classList.toggle('light', on)", light)
+                for width in (390, 820, 1360):
+                    p.set_viewport_size({"width": width, "height": 950})
+                    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), width
+                    if screenshots:
+                        p.screenshot(path=str(Path(screenshots) / f"news-{'light' if light else 'dark'}-{width}.png"), full_page=True)
+            p.click("#nwDrop")
+            expect(p.locator("#nwStatus")).to_contain_text("Removed")
+            expect(p.locator('[data-company="0000000101"]')).to_have_count(0)
+            assert not errors and not outside, (errors, outside)
+            print("PASS news, synthetic replies")
         finally:
             p.close()
             server.shutdown()
@@ -466,6 +562,12 @@ def exercise(p, url, online, screenshots=None):
     for key,content in (("fed","4.25%"),("nyc","CLINYC"),("cpi","first-print")):
         p.select_option("#cpiSource",key)
         expect(p.locator("#cpiExample")).to_contain_text(content)
+    check_size()
+    go("news")
+    expect(p.locator("#newsDesk")).to_contain_text("Add a ticker" if online else "Invented sample")
+    if not online:
+        expect(p.locator("#nwFilings")).to_contain_text("5.02 Leadership change")
+        expect(p.locator("#newsDesk form")).to_have_count(0)
     check_size()
     go("connections")
     expect(p.locator("main")).to_contain_text("only in the Linux desktop app")
@@ -1051,6 +1153,7 @@ if __name__=='__main__':
             check_private_view(b)
             check_connections(b)
             check_cpi_lock(b)
+            check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')
             for online,url in [(True,s.launch_url),(False,preview.as_uri())]:

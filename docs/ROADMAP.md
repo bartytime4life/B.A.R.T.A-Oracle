@@ -1,5 +1,9 @@
 # Oracle architecture and living roadmap
 
+## News and filings · in review
+
+[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live provider replies have not been tested. Next: press headlines, if a publisher's terms clearly allow them.
+
 ## Phase 54 · Integrated event research
 
 [Event intelligence](EVENT54.md) brings together the original CPI panel, scheduled Federal Reserve decisions and 724 usable Central Park forecast pairs. Historical logistic comparisons warrant an independent test. Reject the CPI blend. Withhold fitting on the sparse FOMC sample. The [journal](PREDICTION-LAB.md) preserves versions, rejected entries, misses and comparisons. No promotion. **ABSTAIN**.
