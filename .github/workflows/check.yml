@@ -1,13 +1,21 @@
 name: Verify offline research build
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # A newer push replaces checks still running for the same pull request.
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   check:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -22,7 +30,20 @@ jobs:
         with:
           node-version: 24
       - run: python -W error -m unittest discover -s tests
-      - run: node --test tests/quant.test.cjs tests/science.test.cjs tests/policy.cjs
+      - run: node --test "tests/*.cjs"
       - run: node --check web/app.js
       - run: node --check web/kalshi.js
       - run: python build_preview.py preview.html
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/ui_smoke.py

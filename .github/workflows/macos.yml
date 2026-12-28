@@ -1,0 +1,36 @@
+# Separate from the main checks because GitHub sometimes has no Mac runner free.
+# A cancelled Mac job then no longer marks the Linux, Windows and browser results as failed.
+name: Verify on macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -W error -m unittest discover -s tests
+      - run: node --test "tests/*.cjs"
+      - run: node --check web/app.js
+      - run: node --check web/kalshi.js
+      - run: python build_preview.py preview.html
