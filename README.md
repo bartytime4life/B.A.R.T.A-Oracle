@@ -91,7 +91,7 @@ python3 tests/ui_smoke.py
 
 Set `ORACLE_TEST_BROWSER` to a compatible browser executable to use that installation instead. Tests never enable Qwen or a live feed. GitHub Actions runs the checks on every pull request. It publishes nothing.
 
-**This GitHub repository is public.** Never commit private archives, ledgers, exports or personal data. The source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.
+**This GitHub repository is public.** Never commit private archives, ledgers, exports or personal data. The **Keep personal data out** check scans every push and pull request for likely account numbers, personal finances, credentials and personal email addresses. GitHub runs it after a push, when the content is already public. To stop a commit on your own computer first, run `git config core.hooksPath .githooks` once per copy. Patterns miss things, so still read the patch. The source tree runs without a Git bundle. Inter is bundled under its [SIL Open Font License](web/fonts/OFL.txt). The original verification and roadmap documents describe the 0.1.0 baseline. The equity update adds historical holding replay and action-aware strategy tests on authorized daily imports.
 
 ### Final listed sessions
 
