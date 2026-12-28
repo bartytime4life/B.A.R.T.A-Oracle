@@ -1,0 +1,61 @@
+{
+  "source": "Federal Reserve Board H.15, Selected Interest Rates",
+  "url": "https://www.federalreserve.gov/releases/h15/",
+  "publishedDay": "2026-12-23",
+  "reviewedDay": "2026-12-28",
+  "issued": null,
+  "received": null,
+  "terms": "https://www.federalreserve.gov/disclaimer.htm",
+  "scope": "Public agency facts, context only. The linked edition rotates.",
+  "units": "Percent per annum",
+  "columns": [
+    "Date",
+    "Effective funds",
+    "Bank prime",
+    "3-month",
+    "2-year",
+    "10-year"
+  ],
+  "rows": [
+    [
+      "2026-12-16",
+      4.14,
+      7.25,
+      4.39,
+      4.71,
+      4.9
+    ],
+    [
+      "2026-12-17",
+      4.14,
+      7.25,
+      4.4,
+      4.81,
+      4.99
+    ],
+    [
+      "2026-12-18",
+      4.14,
+      7.25,
+      4.42,
+      4.81,
+      4.98
+    ],
+    [
+      "2026-12-21",
+      4.14,
+      7.25,
+      4.45,
+      4.86,
+      5.02
+    ],
+    [
+      "2026-12-22",
+      4.14,
+      7.25,
+      4.45,
+      4.85,
+      5.02
+    ]
+  ]
+}
