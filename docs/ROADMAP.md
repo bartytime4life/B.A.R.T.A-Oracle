@@ -1,5 +1,9 @@
 # Oracle architecture and living roadmap
 
+## Linux storage and prediction research · in review
+
+Desktop installation and terminal startup share [ledger selection and conflict handling](STORAGE.md). Temporary-ledger checks cover alternate launch order, duplicate access, backup verification and recovery to an unused destination.
+
 ## Phase 30C-2B-16 · Local review
 
 [Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. Hosted checks pending publication.
