@@ -90,8 +90,8 @@ def parse_key(pem: bytes):
 
 # The private folder
 
-def _open_folder():
-    directory = os.open(Path.home() / FOLDER, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+def _open_folder(name=FOLDER):
+    directory = os.open(Path.home() / name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     info = os.fstat(directory)
     if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
         os.close(directory)
@@ -202,15 +202,15 @@ def _drop(directory, name):
         pass
 
 
-def _writable_folder():
+def _writable_folder(name=FOLDER):
     try:
-        (Path.home() / FOLDER).mkdir(mode=0o700)
+        (Path.home() / name).mkdir(mode=0o700)
     except FileExistsError:
         pass
     except OSError:
         raise Failure("folder") from None
     try:
-        return _open_folder()
+        return _open_folder(name)
     except OSError:
         raise Failure("folder") from None
 

@@ -84,21 +84,32 @@ class RefuseRedirect(request.HTTPRedirectHandler):
         raise ValueError("Unexpected SEC redirect")
 
 
+def valid_contact(contact) -> bool:
+    return (type(contact) is str and len(contact) <= 180 and re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9 ,.'()&_-]{1,99} [A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+        contact) is not None)
+
+
+def download(url: str, contact: str, *, limit: int = MAX_BYTES, accept: str = "application/json") -> bytes:
+    """One GET with a declared contact. The caller must not show the raised error."""
+    if not url.startswith(("https://data.sec.gov/", "https://www.sec.gov/")) or not valid_contact(contact):
+        raise ValueError("Set a valid SEC user agent locally")
+    query = request.Request(url, headers={"User-Agent": contact, "Accept": accept,
+                                           "Accept-Encoding": "identity"})
+    with request.build_opener(RefuseRedirect()).open(query, timeout=25) as response:
+        if response.geturl() != url or response.status != 200:
+            raise ValueError
+        return response.read(limit + 1)
+
+
 def fetch(cik: str) -> bytes:
     """One direct request. Do not persist the declared contact or reveal transport errors."""
     url = endpoint(cik)
     contact = os.environ.get(AGENT, "")
-    if (len(contact) > 180 or not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9 ,.'()&_-]{1,99} [A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
-            contact)):
+    if not valid_contact(contact):
         raise ValueError("Set a valid SEC user agent locally")
     try:
-        query = request.Request(url, headers={"User-Agent": contact, "Accept": "application/json",
-                                               "Accept-Encoding": "identity"})
-        with request.build_opener(RefuseRedirect()).open(query, timeout=25) as response:
-            if response.geturl() != url or response.status != 200:
-                raise ValueError
-            return response.read(MAX_BYTES + 1)
+        return download(url, contact)
     except Exception:
         raise ValueError("SEC request failed. No retry attempted") from None
 
@@ -142,6 +153,9 @@ def index(raw: bytes, cik: str, as_of: str, *, captured: str | None = None, form
         if (form.split("/")[0] in {"3","4","5","25","25-NSE"} and isinstance(document,str)
                 and re.fullmatch(r"xslF(?:345|25)X[0-9]{2}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,195}\.xml",document)):
             document=document.split("/")[1]
+        elif (form.split("/")[0] == "13F-HR" and isinstance(document, str)
+                and re.fullmatch(r"xslForm13F_X[0-9]{2}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,195}\.xml", document)):
+            document = document.split("/")[1]
         if (type(document) is not str or (document and
                 (not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}", document) or ".." in document))):
             raise ValueError("Invalid primary document name")
