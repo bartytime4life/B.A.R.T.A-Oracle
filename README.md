@@ -2,6 +2,7 @@
 
 See [Statement lab](docs/STATEMENT16.md) for the v14 cash bridges, issuer discontinuities and filing lag test.
 See [Financial ghost registry](docs/GHOST.md) for the 461-case investigation, recovered operating cash flow, separate event register and offline v13 rebuild.
+See [Bankruptcy evidence](docs/BANKRUPTCY.md) for petitions found among the 405 cases that remain unknown.
 See [Recovery replay](docs/CHRONOLOGY.md) for v12, chronological selection, filing investigation and prediction uncertainty.
 See [Population lab](docs/POPULATION.md) for v11, the expanded cash-flow experiment and a selection bias warning.
 See [Financial trajectories](docs/TRAJECTORIES.md) for the version 10 recovery study, cash-flow controls and model limitations.
