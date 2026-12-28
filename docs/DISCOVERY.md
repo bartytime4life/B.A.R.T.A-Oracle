@@ -4,7 +4,7 @@ Open **Data discovery** on the local server or in the single-file reader. Select
 
 ## Reproduce the audit
 
-Run from the repository root with Python 3.11 or newer. Output filenames must be new. Store private inputs and receipts on the designated data volume.
+Run from the repository root with Python 3.12 or newer. Output filenames must be new. Store private inputs and receipts on the designated data volume.
 
 ```sh
 python discovery.py --verify

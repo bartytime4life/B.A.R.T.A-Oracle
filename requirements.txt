@@ -1,4 +1,4 @@
 # Optional Linux balance reader only: use the system python3-cryptography package.
-# Default runtime dependencies are included with CPython 3.11+ (including sqlite3).
+# Default runtime dependencies are included with CPython 3.12+ (including sqlite3).
 # No pip installation is needed for the app or unit tests.
 # Optional browser QA only. See README.md for the tested Playwright version.

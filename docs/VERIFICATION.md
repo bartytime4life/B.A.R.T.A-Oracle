@@ -1,8 +1,27 @@
-# Verification record · 0.1.0
+# Verification record
+
+## Current checks · December 28, 2026
+
+Run on Linux at `main` commit `c6d64eb`.
+
+| Check | Result |
+|---|---|
+| Python suite | 289 run on Python 3.12 and 3.13 with no failures. 5 skipped |
+| JavaScript suite | 51 passed on Node 22 |
+| Single-file preview | Built |
+| Browser test | Passed in Chromium with Playwright 1.62.0, for both the local app and the preview |
+
+Use Python 3.12 or newer. On 3.11 two study replays (`test_credit` and `test_liquidity`) fail an exact comparison with the published numbers.
+
+GitHub Actions also covers Windows and macOS on Python 3.12 and 3.14. See the Actions tab for the latest result. Mac jobs are sometimes cancelled because GitHub has no free Mac runner, so check that they ran. No real phone, GPU or live data feed was tested.
+
+The rest of this page is the original 0.1.0 record. Its counts and gaps describe that release.
+
+## Original record · 0.1.0
 
 Evaluated 26 December 2026. Approved scope in this report means the checks support local research use. No trading authority, financial endorsement or production acceptance is implied.
 
-## Results
+### Results
 
 | Check | Observation | Interpretation |
 |---|---|---|
@@ -18,7 +37,7 @@ Evaluated 26 December 2026. Approved scope in this report means the checks suppo
 
 An additional development cross-check used separate decimal calculations for 10,000 attempted LAB orders at ten fixed marks. There were 7,427 denials, 1,079 buys and 1,494 sales, including 1,318 partial sales. No discrepancy was observed in that exercise. It was a one-off development check, excluded from the count of 83 repeatable unit and integration tests. The persistent tests include shorter randomized round trips.
 
-## Scientific observations
+### Scientific observations
 
 | Experiment | Baseline | Challenger | Assessment |
 |---|---:|---:|---|
@@ -29,7 +48,7 @@ An additional development cross-check used separate decimal calculations for 10,
 
 The Treasury tests measure forecast calibration for a historical yield direction. They contain no portfolio profit. LAB tests are diagnostics on invented data. No current holding, investment recommendation or actual after-tax financial performance was evaluated.
 
-## Remaining evidence gates
+### Remaining evidence gates
 
 - Windows, macOS, phone hardware, Python 3.14 and GPU execution were not exercised. The CI matrix has not run on GitHub.
 - SEC metadata tests used fixtures and simulated responses. No SEC contact identity was supplied. The optional Qwen provider was mocked. Neither integration should be treated as live-verified.
