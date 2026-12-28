@@ -209,6 +209,11 @@ class FileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "layout"):
             study.read_package(self.package("2013q1.zip", columns=NUM[:5]))
 
+    def test_receipt_can_be_retried_after_an_incomplete_download(self):
+        with self.assertRaisesRegex(ValueError, "28 packages"):
+            study.main([str(self.folder), "--receipt"])
+        self.assertEqual(list(self.folder.iterdir()), [])
+
     def test_run_needs_a_matching_receipt(self):
         for name in study.PACKAGES:
             self.package(name)
@@ -246,7 +251,10 @@ class FileTests(unittest.TestCase):
             study.main([str(self.folder), "--receipt"])
 
     def test_committed_evidence_names_companies(self):
-        self.assertGreater(len(study.named()), 1000)
+        found = study.named()
+        self.assertGreater(len(found), 2900)
+        # One company from each table or index that has no "cik" label.
+        self.assertLessEqual({4904, 700764, 1531477, 1497246, 94784}, found)
 
 
 if __name__ == "__main__":

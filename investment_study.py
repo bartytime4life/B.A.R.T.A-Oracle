@@ -287,6 +287,11 @@ def covered(row):
     return COVERED[0] <= row["sic"] < COVERED[1] and row["accepted"] >= COVERED[2]
 
 
+# Evidence that holds company numbers without a "cik" label: the first column of a table, or the keys.
+COLUMNS = {"recovery.json": "rows", "chronology.json": "records", "population.json": "records"}
+KEYS = {"ghost-events.json": None, "statement16.json": "index"}
+
+
 def named(folder=ROOT / "evidence"):
     """Company numbers that appear in committed evidence."""
     seen = set()
@@ -308,6 +313,11 @@ def named(folder=ROOT / "evidence"):
         if isinstance(data, dict) and isinstance(data.get("payload"), str):
             data = json.loads(zlib.decompress(base64.b64decode(data["payload"])))
         walk(data)
+        if path.name in COLUMNS:
+            seen.update(int(row[0]) for row in data[COLUMNS[path.name]])
+        if path.name in KEYS:
+            keys = data[KEYS[path.name]] if KEYS[path.name] else data
+            seen.update(int(key) for key in keys)
     return seen
 
 
@@ -360,8 +370,9 @@ def main(argv=None):
         import sec_contact
         fetch(folder, sec_contact.read())
     elif args.receipt:
+        text = canonical(dict(protocol=DESIGN, files=receipt(folder))) + "\n"  # Before the file exists
         with saved.open("x") as out:
-            out.write(canonical(dict(protocol=DESIGN, files=receipt(folder))) + "\n")
+            out.write(text)
     else:
         require(saved.is_file(), "Run --receipt first")
         require(json.loads(saved.read_text()) == dict(protocol=DESIGN, files=receipt(folder)),
