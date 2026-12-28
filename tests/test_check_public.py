@@ -92,20 +92,34 @@ class HistoryTests(unittest.TestCase):
         return check.ci({"pull_request": {"title": title, "body": body,
                                           "head": {"sha": head}, "base": {"sha": self.base}}})
 
+    def first_push(self, head):
+        check.git("update-ref", "refs/remotes/origin/main", self.base)
+        return check.ci({"before": "0" * 40, "after": head, "repository": {"default_branch": "main"}})
+
     def test_clean_change_passes(self):
         head = self.commit({"b.txt": "research"})
         self.assertEqual(self.pull(head), [])
         self.assertEqual(check.ci({"before": self.base, "after": head}), [])
-        self.assertEqual(check.ci({"before": "0" * 40, "after": head}), [])
+        self.assertEqual(self.first_push(head), [])
         self.assertEqual(check.ci({}), [])
 
     def test_finds_content_removed_later_without_repeating_it(self):
         secret = BLOCKED["Social Security"][0]
         self.commit({"b.txt": secret})
-        found = self.pull(self.commit({"b.txt": None}))
-        self.assertEqual(len(found), 1)
-        self.assertIn("b.txt: line 1: possible Social Security number", found[0])
-        self.assertNotIn(secret, found[0])
+        head = self.commit({"b.txt": None})
+        for found in (self.pull(head), self.first_push(head)):
+            self.assertEqual(len(found), 1)
+            self.assertIn("b.txt: line 1: possible Social Security number", found[0])
+            self.assertNotIn(secret, found[0])
+
+    def test_hides_private_file_names(self):
+        number = "000" + "12345678"
+        for name in ("bank-statement-%s.csv" % number, "account number %s.txt" % number, "%s.txt" % number):
+            with self.subTest(name=name):
+                found = self.pull(self.commit({name: BLOCKED["email"][0]}))
+                self.assertEqual(len(found), 2)
+                self.assertNotIn(number, "".join(found))
+                self.base = self.commit({name: None})
 
     def test_finds_message_author_and_pull_request_text(self):
         self.assertIn("message", self.pull(self.commit({}, BLOCKED["personal finances"][0]))[0])

@@ -92,8 +92,19 @@ def scan(path,data):
         raise ValueError("restricted path")
     if b"\x00" in data or re.search(rb"(?im)-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|token|password)\s*[:=]\s*['\"][^'\"]{12,}|[\\/]Users[\\/][^\\/\s]+[\\/]|/hom[e]/[^/\s]+/|github_pat_[a-zA-Z0-9_]{20,}",data):
         raise ValueError("sensitive pattern or binary, inspect locally")
+    if hit:=personal(path.encode()):
+        raise ValueError("file name: "+hit[1])
     if hit:=personal(data):
         raise ValueError("line %d: %s"%hit)
+
+
+def public_name(path):
+    """Name a file for public logs, hiding names that may be private themselves."""
+    try:
+        scan(path,b"")
+    except ValueError:
+        return "file with a hidden name"
+    return re.sub(r"\d{6,}","#",path)
 
 
 def staged():
@@ -139,7 +150,7 @@ def inspect_range(base,head,identities="owner"):
                     name=raw.decode()
                     scan(name,git("show",commit+":"+name))
         except ValueError as error:
-            raise ValueError("%s %s: %s"%(commit[:12],name,error)) from None
+            raise ValueError("%s %s: %s"%(commit[:12],public_name(name),error)) from None
     return len(commits)
 
 
@@ -154,7 +165,7 @@ def ci(event):
     for raw in git("ls-tree","-r","--name-only","-z","HEAD").split(b"\0"):
         if raw:
             name=raw.decode()
-            check(name,scan,name,git("show","HEAD:"+name))
+            check(public_name(name),scan,name,git("show","HEAD:"+name))
     pull=event.get("pull_request")
     if pull:
         for part in ("title","body"):
@@ -162,11 +173,13 @@ def ci(event):
         head=pull["head"]["sha"]
         base=git("merge-base",pull["base"]["sha"],head).decode().strip()
         check("new commits",inspect_range,base,head,"noreply")
-    elif event.get("before","").strip("0"):
+    elif event.get("before"):
+        # A new branch has no earlier commit, so compare it with the default branch.
+        start=event["before"] if event["before"].strip("0") else "refs/remotes/origin/"+event["repository"]["default_branch"]
         try:
-            base=git("merge-base",event["before"],event["after"]).decode().strip()
+            base=git("merge-base",start,event["after"]).decode().strip()
         except subprocess.CalledProcessError:
-            problems.append("new commits: history was replaced, inspect locally")
+            problems.append("new commits: no shared history found, inspect locally")
         else:
             # GitHub picks the merge author from account settings, so a push cannot fix it.
             check("new commits",inspect_range,base,event["after"],"any")
