@@ -2,12 +2,12 @@
 
 ## Current checks · December 28, 2026
 
-Run on Linux at `main` commit `c6d64eb`.
+Run on Linux at `main` commit `6bbada7`.
 
 | Check | Result |
 |---|---|
-| Python suite | 289 run on Python 3.12 and 3.13 with no failures. 5 skipped |
-| JavaScript suite | 51 passed on Node 22 |
+| Python suite | 298 run on Python 3.12 and 3.13 with no failures. 5 skipped |
+| JavaScript suite | 55 passed on Node 22 |
 | Single-file preview | Built |
 | Browser test | Passed in Chromium with Playwright 1.62.0, for both the local app and the preview |
 
