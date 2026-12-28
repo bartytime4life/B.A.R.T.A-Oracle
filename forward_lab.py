@@ -30,7 +30,11 @@ def apply(cases, body, stamp):
     now = int(datetime.fromisoformat(stamp).timestamp())
     if body["step"] == "lock":
         require(row is None, "That case is already locked.")
-        require(set(p) == {"case", "rule", "cohort", "prob", "cutoff"})
+        fields = {"case", "rule", "cohort", "prob", "cutoff"}
+        require(set(p) in (fields, fields | {"model"}))
+        if "model" in p:
+            require(type(p["model"]) is str and re.fullmatch("[A-Za-z][A-Za-z0-9_.-]{1,35}",p["model"]),
+                    "Use a short model version with no spaces.")
         require(text(p["rule"]) and p["cohort"] in ("practice", "holdout"),
                 "Specify a resolution rule and a cohort.")
         require(type(p["prob"]) is int and 0 <= p["prob"] <= 10000, "Enter 0 to 100 percent.")
@@ -47,6 +51,11 @@ def apply(cases, body, stamp):
         require(0 < p["bid"] < p["ask"] < 10000 and p["ask"] + p["slip"] < 10000,
                 "Enter an uncrossed quote and feasible slippage.")
         row.update(p, benchmarked=now)
+    elif body["step"] == "reject":
+        require(set(p)=={"case","reason"} and p["reason"] in ("bad-rule","bad-input","duplicate","wrong-version"))
+        require(key != CPI_CASE, "Preserve the frozen CPI protocol.")
+        require(now < row["cutoff"], "Use a documented outcome or void after cutoff.")
+        row.update(outcome="rejected", evidence=p["reason"], resolved=now)
     elif body["step"] == "resolve":
         require(set(p) == {"case", "outcome", "evidence"})
         require(now >= row["cutoff"], "Wait until the recorded cutoff to resolve.")
@@ -99,6 +108,7 @@ def scores(rows):
             calibration.append(dict(bin=i, count=len(group), predicted=fmean(p),
                                     observed=fmean(y), interval=band(sum(y), len(y))))
     return dict(total=len(rows), resolved=len(scores), pending=sum("outcome" not in r for r in rows),
+                rejected=sum(r.get("outcome") == "rejected" for r in rows),
                 void=sum(r.get("outcome") == "void" for r in rows),
                 brier=fmean(scores) if scores else None, matched=len(model),
                 paired=fmean(model) if model else None, midpoint=fmean(baseline) if model else None,
@@ -108,8 +118,38 @@ def scores(rows):
                 netUnits=sum(net) if net else None, calibration=calibration)
 
 
+def history(rows):
+    """Cumulative series in settlement order. Stable ordering resolves timestamp ties."""
+    valid = [r for r in rows if r.get("outcome") in ("yes","no")]
+    sums = [0.0,0.0,0.0]
+    trend, net, count = [], 0, 0
+    for i,r in enumerate(sorted(valid,key=lambda x:x["resolved"]),1):
+        y, p = int(r["outcome"]=="yes"), r["prob"]/10000
+        sums[0] += (p-y)**2
+        sums[1] += p-y
+        sums[2] += log_loss(p,y)
+        if "benchmarked" in r:
+            net += y*10000-r["ask"]-r["fee"]-r["slip"]
+            count += 1
+        trend.append(dict(case=r["case"],brier=sums[0]/i,bias=sums[1]/i,log=sums[2]/i,
+                          net=net if count else None,matched=count))
+    return trend
+
+
+def version(row):
+    return row.get("model", "CPI53-12m" if row["case"]==CPI_CASE else "legacy-manual")
+
+
+def cohort_scores(rows):
+    versions = {}
+    for row in rows:
+        versions.setdefault(version(row),[]).append(row)
+    return dict(**scores(rows),history=history(rows),
+                versions={k:scores(group) for k,group in versions.items()})
+
+
 def report(cases, now):
     rows = list(reversed(cases.values()))
-    return dict(asOf=now, rows=[dict(row) for row in rows],
-                cohorts={group: scores([r for r in rows if r["cohort"] == group])
+    return dict(asOf=now, rows=[dict(row,model=version(row)) for row in rows],
+                cohorts={group: cohort_scores([r for r in reversed(rows) if r["cohort"] == group])
                          for group in ("practice", "holdout")})

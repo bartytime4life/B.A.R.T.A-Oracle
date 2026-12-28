@@ -17,17 +17,30 @@ QUESTIONS = {
 _LOCK = threading.Lock()
 
 
-def _select(row: dict) -> str:
-    schema = {"type": "object", "properties": {"question": {"type": "string", "enum": list(QUESTIONS)}},
+def _select(row: dict, choices=None) -> str:
+    event = choices is not None
+    choices = choices or QUESTIONS
+    schema = {"type": "object", "properties": {"question": {"type": "string", "enum": list(choices)}},
               "required": ["question"], "additionalProperties": False}
     body = {"model": MODEL, "stream": False, "think": False, "format": schema, "keep_alive": 0,
             "options": {"temperature": 0, "num_predict": 80, "num_ctx": 2048, "seed": 42},
-            "prompt": "Choose one challenge to a claim that this curve alone justifies investing. "
+            "prompt": ("Choose the most important limitation of this public event estimate. "
+                       "Return only one question key from the schema. " if event else
+                      "Choose one challenge to a claim that this curve alone justifies investing. "
                       "Return the question key using the schema. These are historical nominal "
-                      "Treasury par yields in percent, with no release times. Questions " +
-                      json.dumps(QUESTIONS) + "\nObservations " + json.dumps(row)}
+                      "Treasury par yields in percent, with no release times. Questions ") +
+                      json.dumps(choices) + "\nObservations " + json.dumps(row)}
     conn = HTTPConnection("127.0.0.1", 11434, timeout=45)
     try:
+        if event:
+            conn.request("POST", "/api/show", body=json.dumps({"model":MODEL}).encode(),
+                         headers={"Content-Type": "application/json"})
+            status = conn.getresponse()
+            info = json.loads(status.read(2097152))
+            if (status.status != 200 or not isinstance(info,dict) or info.get("remote_host")
+                    or info.get("remote_model") or not isinstance(info.get("details"),dict)
+                    or info["details"].get("format")!="gguf" or info["details"].get("family")!="qwen3"):
+                raise ValueError("A local Qwen model is required.")
         conn.request("POST", "/api/generate", body=json.dumps(body).encode(),
                      headers={"Content-Type": "application/json"})
         response = conn.getresponse()
@@ -40,7 +53,7 @@ def _select(row: dict) -> str:
         if outer["model"] != MODEL or outer["done"] is not True:
             raise ValueError("Local result is incomplete or mismatched.")
         data = json.loads(outer["response"])
-        if type(data) is not dict or set(data) != {"question"} or data["question"] not in QUESTIONS:
+        if type(data) is not dict or set(data) != {"question"} or data["question"] not in choices:
             raise ValueError("Local response outside review schema.")
         return data["question"]
     except (HTTPException, OSError, TypeError, KeyError, json.JSONDecodeError, RecursionError, UnicodeError):
@@ -66,5 +79,34 @@ def interpret(payload: dict) -> dict:
         key = _select(evidence)
         return dict(date=row["date"], model=MODEL, evidence=sha(canonical(evidence)), inputs=evidence,
                     schema=1, question=QUESTIONS[key], key=key)
+    finally:
+        _LOCK.release()
+
+EVENT_LENSES = {
+    "window": "How sensitive is the estimate to the choice of history?",
+    "resolution": "Could a clock, correction or measurement definition change this result?",
+    "validation": "What independent evidence is still missing?",
+}
+
+
+def event_review(payload):
+    """Only a public family name crosses the local UI boundary. No free-form prompt."""
+    if os.getenv("ORACLE_LOCAL_QWEN") != "1":
+        raise ValueError("Optional local Qwen is off. The evidence review works offline.")
+    if type(payload) is not dict or set(payload)!={"family"} or payload["family"] not in ("cpi","fed","nyc"):
+        raise ValueError("Select a public event family.")
+    if not _LOCK.acquire(blocking=False):
+        raise ValueError("One review at a time.")
+    try:
+        from event_lab import release
+        family = payload["family"]
+        panel = release()[family]
+        if panel is None:
+            raise ValueError("Public evidence unavailable.")
+        public = dict(family=family, counts=panel["odds"], verdict="ABSTAIN",
+                      limitation={"fed":"Few decisions", "cpi":"First print versus revised rate",
+                                  "nyc":"Daytime forecast versus daily maximum"}[family])
+        key = _select(public, EVENT_LENSES)
+        return dict(key=key, question=EVENT_LENSES[key], model=MODEL)
     finally:
         _LOCK.release()

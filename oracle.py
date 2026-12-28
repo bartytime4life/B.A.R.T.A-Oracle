@@ -30,6 +30,7 @@ STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
     "/contract_math.js": "contract_math.js",
+    "/event_desk.js": "event_desk.js",
     "/cpi.js": "cpi.js",
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
@@ -226,6 +227,9 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
+            elif action == "eventReview":
+                from council import event_review
+                result = event_review(payload)
             elif action == "interpret":
                 from council import interpret
                 result = interpret(payload)

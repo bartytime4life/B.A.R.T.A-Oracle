@@ -56,6 +56,7 @@ const ico = (k) =>
   `<svg viewBox="0 0 24 24" class="sym" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
 paths.stocks = paths.wealth;
 paths.forecast = paths.pulse;
+paths.eventDesk = paths.pulse;
 paths.cpi = paths.calendar;
 paths.forward = paths.calendar;
 paths.health = paths.shield;
@@ -67,6 +68,7 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   kalshi: "Kalshi markets",
+  eventDesk: "Event intelligence",
   cpi: "CPI forecast lab",
   forward: "Forecast journal",
   health: "System health",
@@ -259,7 +261,7 @@ function download(data, name) {
 }
 // The menu lists pages by purpose. A test checks that every page appears once.
 const groups = {
-  "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
+  "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "kalshi", "discovery"],
   "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
   "Your records": ["journal", "data", "health", "connections"],
   "Company studies": [
@@ -285,7 +287,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1975,6 +1977,7 @@ const studies = {
   recovery: ["recovery"],
   capitalAudit: ["rollover"],
   policy: ["policy"],
+  eventDesk: ["eventStudy"],
   cpi: ["cpi"],
   macro: ["macro"],
   economic: ["economic"],
