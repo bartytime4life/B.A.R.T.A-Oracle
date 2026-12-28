@@ -206,7 +206,7 @@ class KalshiReader:
 
 
 class BalanceReader:
-    """Opt-in Linux reader. Only the short-lived helper opens the private files."""
+    """Opt-in Linux reader. Only the short-lived helper opens the saved key."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -231,10 +231,10 @@ class BalanceReader:
             self._lock.release()
 
     def _request(self, verify_only: bool) -> dict:
-        import os
         from pathlib import Path
         import subprocess
         import sys
+        from connections import helper_env
         from kalshi_balance import ERRORS, VERIFIED
 
         helper = Path(__file__).resolve().with_name("kalshi_balance.py")
@@ -242,8 +242,8 @@ class BalanceReader:
             proc = subprocess.run(
                 [sys.executable, "-I", "-B", str(helper), "--read-only-confirmed",
                  "--verify" if verify_only else "--snapshot"],
-                stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False,
-                env={"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8"})
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False,
+                env=helper_env())
             if proc.returncode:
                 code = proc.stderr.decode("ascii").strip()
                 if verify_only:

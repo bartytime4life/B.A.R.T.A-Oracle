@@ -135,7 +135,10 @@ class BalanceTests(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertEqual(command[1:3], ["-I", "-B"])
         self.assertEqual(command[-2:], ["--read-only-confirmed", "--snapshot"])
-        self.assertEqual(set(run.call_args.kwargs["env"]), {"HOME", "PATH", "LANG"})
+        # A desktop session also needs its own bus address to reach the password store.
+        self.assertLessEqual({"HOME", "PATH", "LANG"}, set(run.call_args.kwargs["env"]))
+        self.assertLessEqual(set(run.call_args.kwargs["env"]),
+                             {"HOME", "PATH", "LANG", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"})
         for bad in [{**clean, "private": "sensitive"}, {**clean, "available": "sensitive"},
                     {**clean, "received": "sensitive"}]:
             run.return_value.stdout = json.dumps(bad).encode()

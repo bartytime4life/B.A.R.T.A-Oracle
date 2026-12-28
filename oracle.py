@@ -19,6 +19,7 @@ from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
 from storage import exclusive_ledger, ledger_home
+from connections import Connections, Refused
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -32,6 +33,7 @@ STATIC = {
     "/cpi.js": "cpi.js",
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
+    "/connections.js": "connections.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
     "/surveillance.js": "surveillance.js",
@@ -157,7 +159,8 @@ class Handler(BaseHTTPRequestHandler):
             self._error(404, "Asset missing. Check the installation.")
             return
         if filename == "index.html" and self.server.balance is not None:
-            content = content.replace(b"<body>", b'<body data-kalshi-balance="yes">', 1)
+            key = b"ready" if self.server.balance_ready else b"off"
+            content = content.replace(b"<body>", b'<body data-kalshi-balance="yes" data-kalshi-key="' + key + b'">', 1)
         self._send(200, TYPES[path.suffix], content)
 
     do_HEAD = do_GET
@@ -201,7 +204,16 @@ class Handler(BaseHTTPRequestHandler):
             elif action in ("kalshiBalance", "kalshiVerify"):
                 if self.server.balance is None:
                     return self._error(403, "Private balance access is off for this session.")
+                if not self.server.balance_ready:
+                    return self._error(403, "Private balance is off. Open Connections to check the key.")
                 result = self.server.balance.read(payload, verify_only=action == "kalshiVerify")
+            elif action in ("connections", "connectionAdd", "connectionRemove", "connectionMove",
+                            "connectionChoose"):
+                if self.server.connections is None:
+                    return self._error(403, "Key setup is only available in the Linux desktop app.")
+                result = self.server.connections.dispatch(action, payload)
+                if result["services"]:
+                    self.server.balance_ready = result["services"][0]["state"] == "saved"
             elif action == "shutdownOracle":
                 if self.server.balance is None or payload != {"confirm": "shutdown"}:
                     return self._error(403, "Confirm shutdown in the private dashboard.")
@@ -224,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, result)
         except (ConnectionError, TimeoutError):
             return
+        except Refused as exc:
+            self._error(503, str(exc))
         except KalshiUnavailable as exc:
             if action in ("kalshiVerify", "kalshiBalance") and self.server.balance is not None:
                 delay = self.server.balance.cooldown()
@@ -255,6 +269,8 @@ class OracleServer(ThreadingHTTPServer):
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
             self.balance = BalanceReader() if kalshi_balance is True else None
+            self.connections = Connections() if kalshi_balance is True else None
+            self.balance_ready = True
             self._resources = ExitStack()
             self._resources.enter_context(exclusive_ledger(self.fleet_home))
             self.core = Core(self.fleet_home / "oracle.sqlite3", LAB_PRICE)
@@ -265,6 +281,8 @@ class OracleServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         super().server_close()
+        if getattr(self, "connections", None) is not None:
+            self.connections.close()
         try:
             if hasattr(self, "core"):
                 self.core.close()

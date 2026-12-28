@@ -59,6 +59,7 @@ paths.forecast = paths.pulse;
 paths.cpi = paths.calendar;
 paths.forward = paths.calendar;
 paths.health = paths.shield;
+paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 const pages = {
   overview: "Overview",
   stocks: "Equity history",
@@ -69,6 +70,7 @@ const pages = {
   cpi: "CPI forecast lab",
   forward: "Forecast journal",
   health: "System health",
+  connections: "Connections",
   wealth: "Wealth simulator",
   physical: "Physical economy",
   radar: "Distress radar",
@@ -259,7 +261,7 @@ function download(data, name) {
 const groups = {
   "Markets & data": ["overview", "stocks", "regimes", "kalshi", "discovery"],
   "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
-  "Your records": ["journal", "data", "health"],
+  "Your records": ["journal", "data", "health", "connections"],
   "Company studies": [
     "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
     "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
@@ -283,7 +285,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "cpi", "forward", "health"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -2036,6 +2038,7 @@ async function navigate(key, top = true) {
     kalshi: kalshiMarkets,
     forward: forwardLab,
     health: systemHealth,
+    connections: connectionsPage,
     wealth: planner,
     graph: map,
     forecast: forecasts,
@@ -2542,4 +2545,5 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => redraw(), 80);
 });
-navigate(connected && document.body.dataset.kalshiBalance === "yes" ? "kalshi" : "overview").catch(reportError);
+const { kalshiBalance, kalshiKey } = document.body.dataset;
+navigate(!connected || kalshiBalance !== "yes" ? "overview" : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);
