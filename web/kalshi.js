@@ -56,7 +56,7 @@ function kalshiMarkets() {
       ${rows.join("") || '<p>No bids returned</p>'}</div>`;
   }
 
-  function inspect(m) {
+  function inspect(m, received, rows) {
     const panel = $("#ksDetail");
     const noBid = m.ask == null ? null : 10000 - m.ask;
     const noAsk = m.bid == null ? null : 10000 - m.bid;
@@ -71,15 +71,19 @@ function kalshiMarkets() {
       <details><summary>Contract rules</summary><p>${esc(m.primary || "Primary rules unavailable.")}</p>
         ${m.secondary ? `<p>${esc(m.secondary)}</p>` : ""}</details>
       <div class="split"><h3>Order book</h3><button type="button" id="ksBook">Load bids</button></div>
-      <div id="ksDepth" class="stack" role="status"><p>Depth is a separate snapshot. It may differ from the listing.</p></div>`;
+      <div id="ksDepth" class="stack" role="status"><p>Depth is a separate snapshot. It may differ from the listing.</p></div>
+      <hr><div id="ksLab" class="stack"></div>`;
+    const updateLab = contractPanel($("#ksLab"), m, received, rows, when);
     const book = $("#ksBook"), depth = $("#ksDepth");
     book.onclick = async () => {
       book.disabled = true;
+      updateLab(null);
       depth.textContent = "Requesting bids…";
       try {
         const d = await api("kalshi", { ticker: m.ticker, optIn: true });
         if (!depth.isConnected) return;
         if (d.ticker !== m.ticker) throw Error("Order book ticker mismatch.");
+        updateLab(d);
         const peak = Math.max(0, ...[...d.yes, ...d.no].map(pair => Number(pair[1]))) || 1;
         depth.innerHTML = `<small>Book received · ${when(d.received)}</small>
           <div class="ksLadders">${ladder("Yes", d.yes, peak)}${ladder("No", d.no, peak)}</div>
@@ -128,7 +132,7 @@ function kalshiMarkets() {
       const buttons = [...list.querySelectorAll("button")];
       function select(m) {
         for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.ticker === m.ticker));
-        inspect(m);
+        inspect(m, data.received, rows);
       }
       buttons.forEach((b, index) => b.onclick = () => {
         select(rows[index]);
@@ -178,17 +182,26 @@ function setupBalanceView(when) {
       <button type="button" id="ksReadBalance" class="primary" disabled>Show balance</button>
       <button type="button" id="ksHideBalance" hidden>Hide</button>
     </div>
+    <small id="ksRetry" hidden></small>
     <div id="ksAmounts" hidden></div>
     <p>Check connection hides amounts. Each click sends one request. Amounts clear after 60 seconds or when you leave this view.
        No orders or transfers. Paper funds stay separate.</p>
   </section>`);
   const read = $("#ksReadBalance"), hide = $("#ksHideBalance"), box = $("#ksAmounts");
   const permission = $("#ksReadOnly"), status = $("#ksStatus"), stop = $("#ksShutdown");
-  const verify = $("#ksVerify");
-  let version = 0, timer, pending = false;
+  const verify = $("#ksVerify"), retry = $("#ksRetry");
+  let version = 0, timer, pending = false, next = 0;
+  function countdown() {
+    if (!retry.isConnected) return;
+    const seconds = Math.ceil((next - Date.now()) / 1000);
+    retry.hidden = seconds <= 0;
+    retry.textContent = retry.hidden ? "" : "Retry manually in " + seconds + "s";
+    update();
+    if (!retry.hidden) setTimeout(countdown, 1000);
+  }
   permission.checked = false;
   function update() {
-    verify.disabled = read.disabled = pending || !permission.checked || stop.disabled;
+    verify.disabled = read.disabled = pending || Date.now() < next || !permission.checked || stop.disabled;
   }
   function clear() {
     version++;
@@ -206,7 +219,7 @@ function setupBalanceView(when) {
   read.onclick = () => request(false);
   verify.onclick = () => request(true);
   async function request(checkOnly) {
-    if (pending || !permission.checked || stop.disabled) return;
+    if (pending || Date.now() < next || !permission.checked || stop.disabled) return;
     clear();
     const current = version;
     const active = () => current === version && box.isConnected && !document.hidden;
@@ -235,6 +248,10 @@ function setupBalanceView(when) {
       timer = setTimeout(clear, 60000);
     } catch (err) {
       if (active()) {
+        if (err.retryAfter) {
+          next = Date.now() + err.retryAfter * 1000;
+          countdown();
+        }
         status.textContent = "Read failed · No balance displayed";
         if (!checkOnly) read.textContent = "Retry balance";
         const message = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;

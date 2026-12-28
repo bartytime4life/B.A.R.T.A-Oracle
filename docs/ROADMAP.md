@@ -1,5 +1,11 @@
 # Oracle architecture and living roadmap
 
+## Linux storage and prediction research · in review
+
+Desktop installation and terminal startup share [ledger selection and conflict handling](STORAGE.md). Temporary-ledger checks cover alternate launch order, duplicate access, backup verification and recovery to an unused destination.
+
+[Contract lab and forecast journal](PREDICTION-LAB.md) separate manual book analysis from prospective paper records. The local health view replays receipts without contacting providers. Tests use synthetic markets, including late responses and fractional depth. No production sign-in or predictive advantage is claimed. Next review independent, predeclared holdout outcomes and evidence quality. Research remains **ABSTAIN**.
+
 ## Phase 30C-2B-16 · Local review
 
 [Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. Hosted checks pending publication.

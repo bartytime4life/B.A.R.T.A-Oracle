@@ -33,10 +33,11 @@ jobs:
       - run: node --test "tests/*.cjs"
       - run: node --check web/app.js
       - run: node --check web/kalshi.js
+      - run: node --check web/research.js
       - run: python build_preview.py preview.html
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install playwright==1.62.0
+      - run: python -m pip install playwright==1.66.1 cryptography==51.0.1
       - run: python -m playwright install --with-deps chromium
+      - run: python -W error -m unittest discover -s tests -p "test_kalshi*.py"
       - run: python tests/ui_smoke.py
