@@ -1,6 +1,10 @@
 "use strict";
 
 // Public receipts only. No provider requests, account imports or automatic journal writes.
+function cpi() {
+  return cpiLab();
+}
+
 async function cpiLab() {
   const d = globalThis.EquitAI.cpi;
   if (!d) {

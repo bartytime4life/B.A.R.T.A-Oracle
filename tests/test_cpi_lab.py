@@ -49,9 +49,11 @@ class FirstPrintTests(unittest.TestCase):
                 self.assertGreater(hi, 0)
 
     def test_damaged_study_is_withheld(self):
-        from discovery import cpi_dashboard
+        from discovery import load_studies, STUDIES
         with patch.object(lab, "RECENT", "0"*64):
-            self.assertIsNone(cpi_dashboard())
+            data, unavailable = load_studies()
+        self.assertEqual(unavailable, {"cpi":"ValueError"})
+        self.assertEqual(set(data), set(STUDIES) - {"cpi"})
 
     def test_tampering_missingness_and_late_reports(self):
         with self.assertRaises(ValueError):

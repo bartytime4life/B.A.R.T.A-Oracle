@@ -135,6 +135,7 @@ STUDIES = {
     "financing": ("financing", "release"),
     "ghost": ("ghost", "release"),
     "liquidity": ("liquidity", "release"),
+    "cpi": ("cpi_lab", "release"),
     "macro": ("macro", "release"),
     "payroll": ("payroll", "release"),
     "physical": ("physical", "release"),
@@ -207,21 +208,11 @@ def dashboard():
                 otcReview=settlements.otc_review(), settlements=settlements.dashboard(), comparison=settlements.comparison(), earlier=terminal.catalog(True),
                 terminal=terminal.catalog(), windows=daily_windows.release(), clovis=daily_windows.clovis_review(),
                 vintages=release(), audit=audit, csv=raw.decode("ascii"), reviews=evidence,
-                cpi=cpi_dashboard(),
                 attribution="EquitAI Research (2026) · DOI 10.5281/zenodo.24654613 · CC BY 4.0",
                 source="https://github.com/equitai/point-in-time-quant-benchmark",
                 licenseUrl="https://creativecommons.org/licenses/by/4.0/")
     script = ("globalThis.EquitAI=" + canonical(data).replace("<", "\\u003c") + ";").encode()
     return script, unavailable
-
-
-def cpi_dashboard():
-    """A changed public receipt disables only the CPI lab."""
-    try:
-        import cpi_lab
-        return cpi_lab.release()
-    except (ImportError, OSError, ValueError, KeyError, TypeError, IndexError):
-        return None
 
 
 def candidates(provider, raw, now):
