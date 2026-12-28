@@ -164,51 +164,118 @@ function kalshiMarkets() {
 
 // Only present when the operator starts an explicitly enabled local session.
 function setupBalanceView(when) {
-  $("#kalshiView").insertAdjacentHTML("afterbegin", `
-    <section id="ksAccount" class="card stack">
-      <div class="split">
-        <div><div class="eyebrow">Production · Real funds</div><h2>Private balance</h2></div>
-        <div class="row"><button type="button" id="ksHideBalance" hidden>Hide</button>
-          <button type="button" id="ksReadBalance" class="primary">Show balance</button></div>
-      </div>
-      <p>Each click sends one signed request to Kalshi. Confirm your key is read-only before continuing.
-        Amounts clear after 60 seconds or when you leave this view. No orders or transfers.</p>
-      <div id="ksAmounts" hidden></div>
-    </section>`);
+  $("#kalshiView").insertAdjacentHTML("afterbegin", `<section id="ksAccount" class="card stack">
+    <div class="split">
+      <div><div class="eyebrow">Production · Real funds</div><h2>Private balance</h2></div>
+      <button type="button" id="ksShutdown">Shut down Oracle</button>
+    </div>
+    <p id="ksStatus" role="status">Local checks passed · No balance requested</p>
+    <label class="ksPermission"><input type="checkbox" id="ksReadOnly" autocomplete="off">
+      <span>I checked this key in Kalshi. It allows balance reads and has no write permissions.</span>
+    </label>
+    <div class="row">
+      <button type="button" id="ksVerify" disabled>Check connection</button>
+      <button type="button" id="ksReadBalance" class="primary" disabled>Show balance</button>
+      <button type="button" id="ksHideBalance" hidden>Hide</button>
+    </div>
+    <div id="ksAmounts" hidden></div>
+    <p>Check connection hides amounts. Each click sends one request. Amounts clear after 60 seconds or when you leave this view.
+       No orders or transfers. Paper funds stay separate.</p>
+  </section>`);
   const read = $("#ksReadBalance"), hide = $("#ksHideBalance"), box = $("#ksAmounts");
-  let version = 0, timer;
+  const permission = $("#ksReadOnly"), status = $("#ksStatus"), stop = $("#ksShutdown");
+  const verify = $("#ksVerify");
+  let version = 0, timer, pending = false;
+  permission.checked = false;
+  function update() {
+    verify.disabled = read.disabled = pending || !permission.checked || stop.disabled;
+  }
   function clear() {
     version++;
     clearTimeout(timer);
+    if (!box.hidden) status.textContent = "Amounts hidden · No automatic refresh";
     box.replaceChildren();
     box.hidden = hide.hidden = true;
     read.textContent = "Show balance";
   }
+  permission.onchange = () => {
+    clear();
+    update();
+  };
   hide.onclick = clear;
-  read.onclick = async () => {
+  read.onclick = () => request(false);
+  verify.onclick = () => request(true);
+  async function request(checkOnly) {
+    if (pending || !permission.checked || stop.disabled) return;
     clear();
     const current = version;
     const active = () => current === version && box.isConnected && !document.hidden;
-    read.disabled = true;
+    pending = true;
+    update();
     box.hidden = hide.hidden = false;
-    box.textContent = "Checking Kalshi…";
+    status.textContent = "Checking Kalshi…";
     try {
-      const data = await api("kalshiBalance", { optIn: true });
+      const data = await api(checkOnly ? "kalshiVerify" : "kalshiBalance",
+        { optIn: true, readOnlyConfirmed: true });
       if (!active()) return;
+      if (checkOnly) {
+        box.hidden = hide.hidden = true;
+        status.textContent = data.verified === true
+          ? "Kalshi accepted the read · Amounts hidden" : "Could not verify the connection.";
+        return;
+      }
       const amount = s => esc(s.replace(/^(-?)([0-9]+)(\.[0-9]{2})0*$/, "$1$2$3"));
       const updated = data.updated ? when(data.updated) : "Unavailable";
+      status.textContent = `Kalshi read succeeded · ${when(data.received)}`;
       box.innerHTML = `<div class="ksQuotes">
         <div><small>Available balance · USD</small><b>${amount(data.available)}</b></div>
         <div><small>Portfolio value · USD</small><b>${amount(data.portfolio)}</b></div>
-        </div><p>Balance updated · ${updated}<br>Received · ${when(data.received)}</p>`;
+        </div><p>Balance updated · ${updated}</p>`;
       read.textContent = "Refresh balance";
       timer = setTimeout(clear, 60000);
     } catch (err) {
-      if (active()) box.innerHTML = `<p role="alert" class="red">${esc(err.message)}</p>`;
+      if (active()) {
+        status.textContent = "Read failed · No balance displayed";
+        if (!checkOnly) read.textContent = "Retry balance";
+        const message = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+        box.innerHTML = `<p role="alert" class="red">${esc(message)}</p>`;
+      }
     } finally {
-      read.disabled = false;
+      pending = false;
+      update();
+    }
+  }
+  stop.onclick = async () => {
+    clear();
+    if (!window.confirm("Shut down this local Oracle server for all its tabs?")) return;
+    stop.disabled = permission.disabled = true;
+    permission.checked = false;
+    update();
+    status.textContent = "Closing Oracle…";
+    try {
+      await api("shutdownOracle", { confirm: "shutdown" });
+      shutdownChannel?.postMessage("stopped");
+      stoppedView();
+    } catch {
+      status.textContent = "Could not confirm shutdown. Reopen Oracle from the launcher to check.";
+      stop.disabled = permission.disabled = false;
     }
   };
+}
+
+const shutdownChannel = document.body.dataset.kalshiBalance === "yes" && "BroadcastChannel" in window
+  ? new BroadcastChannel("oracle-local-shutdown") : null;
+if (shutdownChannel) shutdownChannel.onmessage = e => {
+  if (e.data === "stopped") stoppedView();
+};
+
+function stoppedView() {
+  document.getElementById("ksHideBalance")?.click();
+  token = "";
+  try { sessionStorage.removeItem("session"); } catch {}
+  document.body.innerHTML = `<main><section class="card stack"><h1>Oracle stopped</h1>
+    <p>You can close this tab. Open B.A.R.T.A Oracle again to start a new local session.</p>
+    </section></main>`;
 }
 
 document.addEventListener("visibilitychange", () => {

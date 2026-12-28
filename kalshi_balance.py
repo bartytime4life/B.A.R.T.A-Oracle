@@ -18,6 +18,7 @@ HOST = "external-api-read.kalshi.com"
 PATH = "/trade-api/v2/portfolio/balance"
 FOLDER = ".barta-oracle-kalshi"
 MAX_BODY = 65536
+VERIFIED = "CONNECTED — Kalshi accepted the balance read. Amounts hidden."
 
 # These are the only diagnostics allowed across the helper boundary.
 ERRORS = {
@@ -196,8 +197,14 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--verify", action="store_true", help="Read once and print success or error only")
     group.add_argument("--snapshot", action="store_true", help="Output private balance JSON to Oracle's pipe")
+    parser.add_argument("--read-only-confirmed", action="store_true",
+                        help="I checked the key permits balance reads and has no write permissions")
     args = parser.parse_args()
     try:
+        if (args.verify or args.snapshot) and not args.read_only_confirmed:
+            print("Confirm read-only key permissions in Kalshi before requesting a balance.",
+                  file=sys.stderr)
+            return 1
         if args.snapshot and not stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode):
             raise Failure("failed")
         if sys.platform == "linux":
@@ -206,8 +213,7 @@ def main():
         credentials = _credentials()
         if args.verify or args.snapshot:
             result = _read_balance(*credentials)
-            print(json.dumps(result) if args.snapshot else
-                  "CONNECTED — Kalshi accepted the balance read. Amounts hidden.")
+            print(json.dumps(result) if args.snapshot else VERIFIED)
         else:
             print("LOCAL OK — key format and permissions checked. No network request made.")
         return 0

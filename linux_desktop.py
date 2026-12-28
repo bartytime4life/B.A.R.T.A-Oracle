@@ -1,0 +1,125 @@
+"""Linux single-instance launcher. No account data or session URL on disk or stdout."""
+from __future__ import annotations
+
+import errno
+import os
+from pathlib import Path
+import socket
+import struct
+import subprocess
+import sys
+import webbrowser
+
+from kalshi_balance import ERRORS
+
+ROOT = Path(__file__).resolve().parent
+
+
+def preflight() -> str:
+    """Only the isolated helper has to open the two local files."""
+    check = subprocess.run(
+        [sys.executable, "-I", "-B", str(ROOT / "kalshi_balance.py")],
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
+        env={"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8"})
+    if check.returncode:
+        error = check.stderr.decode("utf-8", "replace").strip()
+        return error if error in ERRORS.values() else ERRORS["failed"]
+    return ""
+
+
+def open_dashboard(url: str) -> bool:
+    # Ask the desktop to open the URL in memory. No shell, logs or URL file.
+    try:
+        from gi.repository import Gio, GLib
+    except ImportError:
+        return webbrowser.open(url)
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                      "org.freedesktop.portal.OpenURI", "OpenURI",
+                      GLib.Variant("(ssa{sv})", ("", url, {})), None,
+                      Gio.DBusCallFlags.NONE, 5000, None)
+        return True
+    except GLib.Error:
+        return webbrowser.open(url)
+
+
+def alert(message: str) -> int:
+    print(message, file=sys.stderr)
+    if not sys.stderr.isatty() and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        try:
+            subprocess.Popen(["/usr/bin/zenity", "--error", "--title=B.A.R.T.A Oracle",
+                              "--no-markup", "--text", message],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+    return 1
+
+
+class Activation:
+    """Linux abstract socket, released by the kernel even after a crash.
+
+    A second click asks the owner process to open its own dashboard. The only
+    reply is a fixed acknowledgment. Never disclose the URL to another process.
+    """
+    def __init__(self, address):
+        self.address = address
+        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+
+    def claim(self) -> bool:
+        try:
+            self.listener.bind(self.address)
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(15)
+                peer.connect(self.address)
+                if peer.recv(1) != b"1":
+                    raise OSError("Reopen failed.")
+            return False
+        self.listener.listen(4)
+        self.listener.setblocking(False)
+        return True
+
+    def poll(self, url):
+        try:
+            connection, _ = self.listener.accept()
+        except BlockingIOError:
+            return
+        with connection:
+            try:
+                credentials = connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                _, uid, _ = struct.unpack("iII", credentials)
+                ok = uid == os.geteuid() and open_dashboard(url)
+                connection.sendall(b"1" if ok else b"0")
+            except OSError:
+                pass
+
+
+def run(args, server_type) -> int:
+    if sys.platform != "linux" or os.geteuid() == 0:
+        return alert(ERRORS["platform"])
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    os.umask(0o077)
+    activation = Activation(f"\0barta-oracle-kalshi-{os.geteuid()}")
+    with activation.listener:
+        try:
+            if not activation.claim():
+                return 0
+            error = preflight()
+            if error:
+                return alert(error)
+            with server_type(args.home, args.port, kalshi_balance=True) as server:
+                # Finish outstanding requests before releasing the ledger.
+                server.daemon_threads = False
+                server.service_actions = lambda: activation.poll(server.launch_url)
+                if not args.no_browser and not open_dashboard(server.launch_url):
+                    return alert("Could not open the local browser. Check the default browser and try again.")
+                print("Oracle is ready locally. Use Shut down Oracle to stop.", flush=True)
+                server.serve_forever(poll_interval=0.25)
+                return 0
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return alert("Oracle could not start or reopen. Check the running session and local ledger.")

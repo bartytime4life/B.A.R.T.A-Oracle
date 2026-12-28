@@ -1121,3 +1121,8 @@ dialog::backdrop {
 #ksAccount .split:first-child {margin-bottom:0}
 #ksAmounts .ksQuotes {margin-bottom:10px;overflow-wrap:anywhere}
 @media (max-width:480px) {#ksAmounts .ksQuotes {grid-template-columns:1fr}}
+#ksAccount .split {flex-wrap:wrap;gap:12px}
+#ksStatus {background:var(--tint);color:var(--accent);padding:10px 12px;border-radius:8px}
+#ksAccount .ksPermission {flex-direction:row;gap:10px;align-items:center;color:var(--ink);cursor:pointer;font-size:14px}
+#ksReadOnly {width:19px;height:19px;min-height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
+#ksShutdown {font-size:13px;color:var(--muted)}

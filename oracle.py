@@ -193,10 +193,19 @@ class Handler(BaseHTTPRequestHandler):
             action, payload = _parse(data)
             if action == "kalshi":
                 result = self.server.kalshi.read(payload)
-            elif action == "kalshiBalance":
+            elif action in ("kalshiBalance", "kalshiVerify"):
                 if self.server.balance is None:
                     return self._error(403, "Private balance access is off for this session.")
-                result = self.server.balance.read(payload)
+                result = self.server.balance.read(payload, verify_only=action == "kalshiVerify")
+            elif action == "shutdownOracle":
+                if self.server.balance is None or payload != {"confirm": "shutdown"}:
+                    return self._error(403, "Confirm shutdown in the private dashboard.")
+                try:
+                    self._json(200, {"stopping": True})
+                finally:
+                    # This handler runs on a worker, separate from serve_forever.
+                    self.server.shutdown()
+                return
             elif action == "fleetReport" and payload == {}:
                 from fleet_watch import report
                 result = report(self.server.fleet_home)
@@ -255,12 +264,15 @@ def main() -> int:
     parser.add_argument("--home", type=Path,
                         default=Path(os.environ.get("ORACLE_HOME") or "~/.barta-oracle"),
                         help="Local storage directory (default ORACLE_HOME or ~/.barta-oracle)")
-    parser.add_argument("--no-browser", action="store_true", help="Print the private launch URL")
+    parser.add_argument("--no-browser", action="store_true", help="Skip opening a browser. Only the standard launcher prints a link.")
     parser.add_argument("--kalshi-balance", action="store_true",
                         help="Enable manual production balance reads for this Linux session")
     args = parser.parse_args()
     try:
-        with OracleServer(args.home, args.port, kalshi_balance=args.kalshi_balance) as server:
+        if args.kalshi_balance:
+            from linux_desktop import run
+            return run(args, OracleServer)
+        with OracleServer(args.home, args.port) as server:
             opened = False
             if not args.no_browser:
                 try:

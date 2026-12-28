@@ -152,18 +152,35 @@ class ServerTests(unittest.TestCase):
             headers = self.headers.copy()
             del headers[key]
             self.assertEqual(self.request("POST", "/api", body, headers)[0], 403)
-        self.api("kalshiBalance", 400, optIn=1)
+        self.api("kalshiVerify", 400, optIn=True)
+        self.api("kalshiBalance", 400, optIn=True)
+        self.api("kalshiBalance", 400, optIn=True, readOnlyConfirmed=False)
+        self.api("kalshiBalance", 400, optIn=1, readOnlyConfirmed=True)
         self.api("kalshiBalance", 400, optIn=True, url="https://example.invalid")
-        self.api("kalshiBalance", 400, optIn=True, side="buy")
+        self.api("kalshiBalance", 400, optIn=True, readOnlyConfirmed=True, side="buy")
         read.assert_not_called()
         read.return_value = {"available": "111.0001", "portfolio": "22.2222",
                              "updated": None, "received": "2025-01-01T00:00:00+00:00"}
-        self.assertEqual(self.api("kalshiBalance", optIn=True), read.return_value)
-        read.assert_called_once_with()
+        self.assertEqual(self.api("kalshiBalance", optIn=True, readOnlyConfirmed=True), read.return_value)
+        read.assert_called_once_with(False)
         self.assertEqual(before, self.api("status"))
         self.assertNotIn("111.0001", json.dumps(self.api("events")))
         for path in ("/kalshi.key", "/kalshi.key-id.txt", "/kalshi_balance.py"):
             self.assertEqual(self.request("GET", path)[0], 404)
+
+    def test_shutdown_requires_private_mode_session_and_explicit_confirmation(self):
+        self.api("shutdownOracle", 403, confirm="shutdown")
+        self.service.balance = oracle.BalanceReader()
+        body = b'{"action":"shutdownOracle","payload":{"confirm":"shutdown"}}'
+        for key in ("X-Oracle-Session", "Origin"):
+            headers = self.headers.copy()
+            del headers[key]
+            self.assertEqual(self.request("POST", "/api", body, headers)[0], 403)
+        self.api("shutdownOracle", 403)
+        self.api("shutdownOracle", 403, confirm="shutdown", extra=True)
+        self.assertEqual(self.api("shutdownOracle", confirm="shutdown"), {"stopping": True})
+        self.thread.join(3)
+        self.assertFalse(self.thread.is_alive())
 
     def test_only_interpret_calls_optional_model(self):
         fake = types.ModuleType("council")

@@ -207,8 +207,9 @@ class BalanceReader:
         self._lock = threading.Lock()
         self._next = 0.0
 
-    def read(self, payload: dict) -> dict:
-        if set(payload) != {"optIn"} or payload["optIn"] is not True:
+    def read(self, payload: dict, *, verify_only: bool = False) -> dict:
+        if (set(payload) != {"optIn", "readOnlyConfirmed"} or payload["optIn"] is not True
+                or payload["readOnlyConfirmed"] is not True):
             raise ValueError("Confirm one read-only production balance request.")
         if not self._lock.acquire(blocking=False):
             raise Unavailable("A balance check is already in progress.")
@@ -216,28 +217,35 @@ class BalanceReader:
             if monotonic() < self._next:
                 raise Unavailable("Please wait before another balance check.")
             self._next = monotonic() + 2
-            return self._request()
+            return self._request(verify_only)
         finally:
             self._lock.release()
 
-    def _request(self) -> dict:
+    def _request(self, verify_only: bool) -> dict:
         import os
         from pathlib import Path
         import subprocess
         import sys
-        from kalshi_balance import ERRORS
+        from kalshi_balance import ERRORS, VERIFIED
 
         helper = Path(__file__).resolve().with_name("kalshi_balance.py")
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", "-B", str(helper), "--snapshot"],
+                [sys.executable, "-I", "-B", str(helper), "--read-only-confirmed",
+                 "--verify" if verify_only else "--snapshot"],
                 stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False,
                 env={"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8"})
             if proc.returncode:
                 code = proc.stderr.decode("ascii").strip()
+                if verify_only:
+                    code = next((k for k, msg in ERRORS.items() if msg == code), "failed")
                 if code == "limit":
                     self._next = monotonic() + 60
                 raise Unavailable(ERRORS.get(code, ERRORS["failed"]))
+            if verify_only:
+                if proc.stdout.decode("utf-8").strip() != VERIFIED:
+                    raise Unavailable(ERRORS["failed"])
+                return {"verified": True}
             result = json.loads(proc.stdout, object_pairs_hook=_unique)
             if (type(result) is not dict or set(result) != {"available", "portfolio", "updated", "received"}
                     or any(not isinstance(result[k], str) or
