@@ -123,6 +123,10 @@ function forward55() {
       ${rows.length?table(["Target","Lead","Locked","Outcome","State"],rows.map(r=>[
         `<button data-case-id="${esc(r.case)}">${esc(r.day)}</button>`,esc(r.lead),stamp(r.registered),
         r.status==="resolved"?r.actual+"°F":"—",esc(r.status)])):"<p class='note'>No matching prospective records.</p>"}
+      <h3>Unfilled windows</h3>
+      <p>Only actual collection attempts appear. No forecast is created from an ineligible bulletin.</p>
+      ${live?.gaps.length?table(["Target","Lead","Attempt","State","Feed"],live.gaps.slice(-60).reverse().map(g=>
+         [esc(g.day),esc(g.lead),stamp(g.attempt),esc(g.status),esc(g.reason)])):"<small>No unfilled attempts loaded.</small>"}
       ${nav(9,"Inspect collection attempts")}`);
   }
   const threshold=()=>list("Cut","Strictly above",units.map(n=>[n,n+"°F"]),cut);
@@ -191,7 +195,7 @@ function forward55() {
     const items=obs().slice().reverse();
     return card("Evidence explorer",`<p>Published and received times are independent. Unknown publication clocks exclude observations from timed prediction.</p>
       ${items.length?items.map(e=>`<details class="fcInset"><summary>${esc(e.source)} · ${esc(e.day)} · ${esc(e.revision)}</summary>
-        <p>${esc(e.method)} · ${esc(JSON.stringify(e.value))} ${esc(e.unit)} · ${esc(e.grade)}</p>
+        <p>${esc(e.method)} · ${esc(JSON.stringify(e.value))} ${esc(e.unit)} · ${esc(e.grade)} · ${Math.floor((Date.now()-Date.parse(e.received))/60000)} min since receipt</p>
         <p>Published ${stamp(e.issued)} · Received ${stamp(e.received)} ${e.observed?" · Observed "+stamp(e.observed):""}</p>
         <p>${link(e.url,"Source")} · ${link(e.terms,"Source terms")} · ${esc(e.rights)}</p>
         <p>Response SHA-256</p><code>${esc(e.hash)}</code><p>Observation SHA-256</p><code>${esc(e.fingerprint)}</code></details>`).join(""):
@@ -253,7 +257,7 @@ function forward55() {
       ${metric("User timer",esc(live?.timer||"Unavailable"),"At :10 and :40")}</div>
       ${live?`<p>Current SHA-256 tip</p><code>${esc(live.head)}</code>
         <div class="row"><button id="fcEnable">Enable timer…</button><button id="fcDisable">Stop timer</button></div>
-        <p>The optional Linux timer runs twice an hour without a browser. It stops at the end of the user session. No account reads. An unavailable timer has unknown status.</p>
+        <p>The optional Linux timer runs twice an hour without a browser. It stops at the end of the user session. No account reads. An unavailable timer has unknown status. The separate terminal watch runs until Ctrl+C.</p>
         ${table(["Provider","Last attempt","Result","Age"],Object.entries(live.latest).map(([k,[t,s]])=>[
           esc(k),stamp(t),esc(s),Math.floor((Date.now()-Date.parse(t))/60000)+" min"]))}
         ${table(["Finished","Network bytes","Duration","Flags"],live.runs.slice().reverse().map(r=>[

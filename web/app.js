@@ -2552,4 +2552,5 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => redraw(), 80);
 });
 const { kalshiBalance, kalshiKey } = document.body.dataset;
-navigate(!connected || kalshiBalance !== "yes" ? "overview" : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);
+const firstPage = !connected && document.body.dataset.start === "forward55" ? "forward55" : "overview";
+navigate(!connected || kalshiBalance !== "yes" ? firstPage : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);

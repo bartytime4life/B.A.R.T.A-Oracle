@@ -84,6 +84,16 @@ class Models(unittest.TestCase):
             self.assertEqual(selection["key"],"next")
             self.assertEqual(set(select.call_args.args[0]), {"classification","verdict","fixes","changedCalls","coreDeltas"})
 
+    def test_effective_rate_and_conditions_remain_context(self):
+        sample = b'<th id="col1" class="colhead">2026<br>Dec<br>10</th>Release date: sample<tr>Federal funds (effective)<td headers="id col1">&nbsp;3.12&nbsp;</td></tr>'
+        data=s.economic("effective",sample)
+        self.assertEqual((data["day"],data["value"],data["issued"]), ("2026-12-10",3.12,None))
+        raw=b"date,FCI-G Index (baseline)\n2026-09-30,-0.21"
+        obs=s.observation("conditions","sample",raw,"2026-12-01T00:00:00Z")
+        self.assertEqual((obs["grade"],obs["value"]),("context",-.21))
+        with self.assertRaises(ValueError):
+            s.economic("conditions",raw.replace(b"-0.21",b"NaN"))
+
     def test_retry_bounded(self):
         with patch.object(s,"build_opener") as builder, patch.object(s.time,"sleep"):
             builder.return_value.open.side_effect=TimeoutError()
@@ -204,6 +214,22 @@ class Collection(unittest.TestCase):
         self.assertIsNone(f.attempt(item,AT-timedelta(minutes=1)))
         with self.assertRaises(ValueError):
             s.observation("forecast","",PFM.encode(),f.stamp(AT-s.DAY))
+
+    def test_declined_fallback_and_interruption(self):
+        with patch("field55.collect") as run, patch("field55.scheduler",return_value="unavailable"):
+            with self.assertRaises(ValueError):
+                f.watch(self.home)
+            run.assert_not_called()
+            with self.assertRaises(KeyboardInterrupt):
+                f.watch(self.home,True,wait=Mock(side_effect=KeyboardInterrupt()))
+            run.assert_called_once_with(self.home)
+
+    def test_rejected_and_insufficient_evidence_count_only_attempts(self):
+        self.collect(AT,lambda _:b"malformed")
+        self.collect(AT+timedelta(minutes=30),Mock(side_effect=TimeoutError()))
+        report=f.report(self.home,AT+timedelta(hours=1))
+        self.assertEqual(report["rows"],[])
+        self.assertEqual([e["status"] for e in report["gaps"]],["rejected","insufficient evidence"])
 
     @patch("field55.subprocess.run")
     def test_scheduler_requires_consent(self,run):

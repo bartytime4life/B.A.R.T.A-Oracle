@@ -11,7 +11,7 @@ from fx_history import read as read_ecb
 WEB = APP.parent
 
 
-def build() -> str:
+def build(*, forecast_center=False) -> str:
     read_ecb()
     read_snapshot(APP, datetime.now(timezone.utc).date())
     page = (WEB / 'index.html').read_text('utf-8')
@@ -28,7 +28,8 @@ def build() -> str:
         if '</script' in src.lower():
             raise ValueError('Unexpected script closing tag')
         page=page.replace(f'<script src="{name}.js"></script>','<script>'+src+'</script>')
-    page=page.replace('<body>', '<body data-preview="true">')
+    start = ' data-start="forward55"' if forecast_center else ''
+    page=page.replace('<body>', '<body data-preview="true"'+start+'>')
     if '<script src=' in page or '<link rel="stylesheet"' in page:
         raise ValueError('External dependency detected')
     return page+'\n<!-- Bundled Inter font license\n'+(WEB/'fonts/OFL.txt').read_text()+'\n-->\n'
@@ -37,5 +38,6 @@ def build() -> str:
 if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
+    parser.add_argument("--forecast-center", action="store_true")
     args=parser.parse_args()
-    args.output.write_text(build(),encoding='utf-8')
+    args.output.write_text(build(forecast_center=args.forecast_center),encoding='utf-8')

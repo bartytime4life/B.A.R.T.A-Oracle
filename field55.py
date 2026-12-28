@@ -8,7 +8,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-from time import monotonic
+from time import monotonic, sleep
 from urllib.error import HTTPError
 
 import forecast55 as model
@@ -290,6 +290,7 @@ def collect(home, fetch=sources.read, clock=now):
 
 def report(home, at=None):
     at = at or now()
+    model.verify()
     folder = directory(home)
     events = []
     path = folder/"public.sqlite3"
@@ -306,9 +307,22 @@ def report(home, at=None):
         if row["status"]=="pending" and at>=local_time(date.fromisoformat(row["day"])+DAY,0):
             row["status"] = "awaiting evidence"
     records = list(cases.values())
+    gaps = []
+    for run in runs:
+        status = run["results"].get("forecast")
+        moment = datetime.fromisoformat(run["stamp"])
+        lead = window(moment)
+        if not status or not lead:
+            continue
+        day = str(moment.astimezone(eastern()).date()+DAY)
+        if f"CP55-{day}-{lead}" in cases:
+            continue
+        gaps.append(dict(day=day,lead=lead,attempt=run["stamp"],reason=status,
+                         status="rejected" if status=="rejected" else "insufficient evidence"))
+
     comparisons = {lead:{str(t):model.prospective(records,lead,t) for t in model.CUTS} for lead in WINDOWS}
     return dict(asOf=stamp(at),count=len(events),head=events[-1]["hash"] if events else GENESIS,
-                observations=obs,rows=records,latest=latest,runs=runs[-48:],comparisons=comparisons,
+                observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
                 bytes=path.stat().st_size if path.exists() else 0,free=shutil.disk_usage(folder).free,
                 verdict="ABSTAIN",tradeEligible=False)
 
@@ -377,6 +391,20 @@ def scheduler(home, action="status", approved=False):
     return "unavailable"
 
 
+def watch(home, approved=False, wait=sleep):
+    """Explicit foreground fallback for desktops without a user service manager."""
+    require(approved is True, "Confirm recurring public collection separately.")
+    folder = directory(home)
+    worker = folder/"watch"
+    worker.mkdir(mode=0o700,exist_ok=True)
+    private(worker)
+    with guard(worker):
+        require(scheduler(home)!="active", "A user timer is already active.")
+        while True:
+            collect(home)
+            wait(1800)
+
+
 def api(home, payload):
     require(type(payload) is dict and type(payload.get("mode")) is str, "Specify a research control.")
     mode = payload["mode"]
@@ -394,7 +422,7 @@ def main():
     import argparse
     from storage import ledger_home
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("collect","status","enable","disable","backup","restore","verify"))
+    parser.add_argument("action",choices=("collect","status","enable","disable","watch","backup","restore","verify"))
     parser.add_argument("--home",type=Path)
     parser.add_argument("--confirm-recurring",action="store_true")
     parser.add_argument("--source",type=Path)
@@ -405,6 +433,11 @@ def main():
     if args.action=="collect":
         results = collect(home)
         print(canonical(results) if results else "Cooldown. No requests sent.")
+    elif args.action=="watch":
+        try:
+            watch(home,args.confirm_recurring)
+        except KeyboardInterrupt:
+            print("Foreground collection stopped.")
     elif args.action in ("enable","disable"):
         print(scheduler(home,args.action,args.confirm_recurring))
     elif args.action=="backup":

@@ -1,4 +1,5 @@
 """Allowlisted public agency observations. No secret, broker, proxy or redirect support."""
+import csv
 from datetime import date, datetime, timedelta, timezone
 from html import unescape
 from http.client import HTTPException
@@ -31,6 +32,8 @@ def eastern():
 
 def endpoints(now):
     return {**BULLETINS, "calendar":FED+"/monetarypolicy/fomccalendars.htm",
+            "effective":FED+"/releases/h15/",
+            "conditions":FED+"/econres/notes/feds-notes/fci_g_public_monthly_3yr.csv",
             "curve":YIELDS+now.strftime("%Y%m"),
             **{name:BLS+key+".nr0.htm" for name,key in ECON.items()}}
 
@@ -142,6 +145,24 @@ def economic(name,raw):
         key = max(matches).decode("ascii")
         return dict(day=str(datetime.strptime(key,"%Y%m%d").date()),issued=None,
                     method="Latest statement link on Fed calendar",unit="date",value=key)
+    if name=="effective":
+        dates = re.findall(rb'<th id="col(\d+)" class="colhead">([^<]+)<br>(\w+)<br>(\d+)</th>',raw)
+        row = re.search(rb"Federal funds \(effective\)(.*?)</tr>",raw,re.S)
+        require(dates and row and b"Release date:" in raw, "Incomplete H.15")
+        index,year,month,day = dates[-1]
+        cell = re.search(rb'col'+index+rb'"[^>]*>&nbsp;([-0-9.]+)&nbsp;</td>',row[1])
+        require(cell and -10<float(cell[1])<100, "Invalid effective rate")
+        target = datetime.strptime(b" ".join((year,month,day)).decode(),"%Y %b %d").date()
+        return dict(day=str(target), issued=None, value=float(cell[1]), unit="%",
+                    method="H.15 observed effective funds rate, latest daily column")
+    if name=="conditions":
+        rows = list(csv.reader(raw.decode("utf-8-sig").splitlines()))
+        require(rows[0][:2]==["date","FCI-G Index (baseline)"],"Wrong financial conditions index")
+        target = date.fromisoformat(rows[-1][0])
+        value = float(rows[-1][1])
+        require(isfinite(value) and abs(value)<100,"Invalid index")
+        return dict(day=str(target),issued=None,value=value,unit="percentage points",
+                    method="Board FCI-G monthly baseline, three-year lookback")
     if name=="curve":
         rows = []
         for part in raw.decode("utf-8").split("<entry>")[1:]:
