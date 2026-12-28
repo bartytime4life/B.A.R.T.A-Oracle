@@ -4,9 +4,13 @@
 
 [News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live provider replies have not been tested. Next: press headlines, if a publisher's terms clearly allow them.
 
-## Expansion signals · in review
+## Expansion signals
 
-[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. Live provider replies have not been tested. Next: a separate study, with its rules fixed first, of whether heavy spending comes before sales growth.
+[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. Live provider replies have not been tested. Next: run the study below.
+
+## Investment and revenue study · rules frozen, not run
+
+The [study](INVESTMENT.md) asks whether heavy capital spending comes before faster sales growth. Its [rules](INVESTMENT-PROTOCOL.md) were fixed first. It needs an SEC contact and 28 SEC files. Until it runs and is reviewed, the decision is ABSTAIN.
 
 ## Phase 54 · Integrated event research
 
