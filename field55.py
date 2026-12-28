@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 
 import forecast55 as model
 import operations57 as ops
+import station58 as station
 from physical import canonical, digest, require
 import sources55 as sources
 from sources55 import DAY, eastern, utc
@@ -272,15 +273,14 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
             if not weather_only:
                 groups.append({n:u for n,u in endpoints.items() if n not in sources.BULLETINS})
             for group in groups:
-                results, checks, byte_count = {}, {}, 0
+                results, checks, retry_after, byte_count = {}, {}, {}, 0
                 elapsed = monotonic()
                 batch_start = clock() if clock is now else started
                 queue = list(group.items())
                 while queue:
                     name,url = queue.pop(0)
                     previous = next((r for r in reversed(runs) if name in r["results"]),None)
-                    delay = 900 if name in sources.BULLETINS else 21600
-                    if previous and (started-datetime.fromisoformat(checked(previous,name))).total_seconds()<delay:
+                    if previous and started < station.eligible(previous,name):
                         continue
                     try:
                         data = fetch(url)
@@ -297,6 +297,11 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                         results[name] = "partial"
                         continue
                     except HTTPError as exc:
+                        failed = clock()
+                        checks[name] = stamp(failed)
+                        delay = station.retry_after((exc.headers or {}).get("Retry-After"),failed)
+                        if delay:
+                            retry_after[name] = stamp(delay)
                         results[name] = "rate limited" if exc.code==429 else "denied" if exc.code==403 else "unavailable"
                         continue
                     except (ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError):
@@ -341,7 +346,7 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                             update = settlement(row,obs,runs,ended)
                             if update:
                                 append(db,events,ended,"outcome",update)
-                run = dict(results=results, checks=checks, bytes=byte_count, sync=sync,
+                run = dict(results=results, checks=checks, retryAfter=retry_after, bytes=byte_count, sync=sync,
                            elapsedMs=round((monotonic()-elapsed)*1000))
                 append(db,events,ended,"run",run)
                 db.commit()
@@ -386,9 +391,19 @@ def report(home, at=None):
     current = intake(at,cases,runs)
     history = ops.missed(at,cases,runs,gaps,WINDOWS)
     health = ops.health(at,current,latest,records,history,comparisons["afternoon"]["60"])
-    return dict(asOf=stamp(at),operations=health,watching=watching(folder),count=len(events),head=events[-1]["hash"] if events else GENESIS,
+    copies = [p.stat().st_mtime for p in folder.glob("receipt-*.sqlite3")
+              if not p.is_symlink() and p.is_file()]
+    backup_at = stamp(datetime.fromtimestamp(max(copies), timezone.utc)) if copies else None
+    size = path.stat().st_size if path.exists() else 0
+    info = station.describe(at,runs,backup_at,size)
+    free = shutil.disk_usage(folder).free
+    if free < 128*1024**2:
+        health["alerts"].append("Storage below 128 MiB. Collection is paused.")
+    elif free < 1024**3:
+        health["alerts"].append("Less than 1 GiB available on the journal volume.")
+    return dict(asOf=stamp(at),operations=health,station=info,watching=watching(folder),count=len(events),head=events[-1]["hash"] if events else GENESIS,
                 intake=current,observations=obs,rows=records,gaps=gaps,latest=latest,runs=runs[-48:],comparisons=comparisons,
-                bytes=path.stat().st_size if path.exists() else 0,free=shutil.disk_usage(folder).free,
+                bytes=size,free=free,
                 verdict="ABSTAIN",tradeEligible=False)
 
 
@@ -439,10 +454,34 @@ def backup(home):
     with guard(folder), database(folder/"public.sqlite3") as src:
         history = replay(src)
         dest = folder/("receipt-"+stamp(now()).replace(":","")+".sqlite3")
-        with database(dest,True) as out:
-            src.backup(out)
-            require(replay(out)==history,"Backup verification failed.")
+        # Publish a name only after a complete, independently reopened snapshot.
+        temp = folder/(".copy-"+str(os.getpid())+"-"+os.urandom(6).hex())
+        try:
+            with database(temp,True) as out:
+                src.backup(out)
+            with database(temp) as check:
+                require(replay(check)==history,"Backup verification failed.")
+            os.link(temp,dest)
+        finally:
+            temp.unlink(missing_ok=True)
         return dest.name, digest(dest.read_bytes())
+
+
+def verify_copy(home, name=None):
+    folder = directory(home)
+    with guard(folder):
+        if name is None:
+            paths = [p for p in folder.glob("receipt-*.sqlite3") if p.is_file() and not p.is_symlink()]
+            require(paths, "No local station backup.")
+            copy = max(paths,key=lambda p:p.stat().st_mtime_ns)
+        else:
+            copy = folder/name
+        with database(copy) as db:
+            prior = replay(db)
+        with database(folder/"public.sqlite3") as db:
+            current = replay(db)
+        require(prior and current[:len(prior)]==prior,"Backup is not a prefix of this journal.")
+        return len(prior), len(current)-len(prior)
 
 
 def restore(source, home, expected):
@@ -478,6 +517,19 @@ def watching(folder):
 
 
 def scheduler(home, action="status", approved=False, alerts=False):
+    # Serialize registration with the foreground watcher. Neither may win a race
+    # after the other checks for an existing worker.
+    if action=="enable":
+        require(approved is True,"Confirm recurring public collection separately.")
+        worker = directory(home)/"watch"
+        worker.mkdir(mode=0o700,exist_ok=True)
+        private(worker)
+        with guard(worker):
+            return _timer(home,action,approved,alerts)
+    return _timer(home,action,approved,alerts)
+
+
+def _timer(home, action, approved, alerts):
     """Transient user timer. No install, no login persistence and no silent activation."""
     require(sys.platform=="linux", "Scheduling requires Linux.")
     def command(*args):
@@ -485,8 +537,6 @@ def scheduler(home, action="status", approved=False, alerts=False):
     try:
         if action=="enable":
             require(approved is True, "Confirm recurring public collection separately.")
-            folder = directory(home)
-            require(not watching(folder),"A terminal collector is already running.")
             require("%" not in str(home)+str(ROOT) and "$" not in str(home)+str(ROOT), "Unsupported unit path.")
             result = command("/usr/bin/systemd-run", "--user", "--quiet", "--collect", "--unit="+UNIT,
                 "--on-calendar=*-*-* *:10,40:00", "--timer-property=AccuracySec=30s",
@@ -496,6 +546,10 @@ def scheduler(home, action="status", approved=False, alerts=False):
                 "collect","--weather-only","--home",str(Path(home).resolve()),
                 *(["--notify"] if alerts else []))
             require(result.returncode==0,"Could not create user timer. Check its status.")
+        elif action=="restart":
+            require(approved is True, "Confirm the timer restart.")
+            result = command("/usr/bin/systemctl","--user","try-restart",UNIT+".timer")
+            require(result.returncode==0,"Could not restart user timer.")
         elif action=="disable":
             result = command("/usr/bin/systemctl","--user","stop",UNIT+".timer")
             require(result.returncode==0,"Could not stop timer. Check its status.")
@@ -531,19 +585,33 @@ def watch(home, approved=False, wait=sleep):
             wait(max(1,1800-(monotonic()-start)))
 
 
+def snapshot(home):
+    data = report(home)
+    state = scheduler(home)
+    return dict(data,timer=state,sync=ops.sync_state(),
+                nextTick=station.next_tick(now()) if state=="active" else None)
+
+
 def api(home, payload):
     require(type(payload) is dict and type(payload.get("mode")) is str, "Specify a research control.")
     mode = payload["mode"]
     if mode=="report" and set(payload)=={"mode"}:
-        return dict(report(home), timer=scheduler(home), sync=ops.sync_state())
+        return snapshot(home)
     if mode=="weather" and payload=={"mode":"weather","confirm":"weather-once"}:
         return {"checked":len(collect(home,weather_only=True))}
     if mode=="collect" and payload=={"mode":"collect","confirm":"public-once"}:
         results = collect(home)
         return {"checked":len(results)}
+    if mode=="checkpoint" and payload=={"mode":"checkpoint","confirm":"checkpoint-public-journal"}:
+        repeated = audit(home)
+        name, checksum = backup(home)
+        require(repeated["head"]==audit(home)["head"],"Journal changed during backup. Verify again.")
+        count,gap = verify_copy(home,name)
+        require(gap==0 and count==repeated["entries"],"Check new receipts after backup.")
+        return {"entries":count,"digest":checksum}
     if mode=="alerts" and payload=={"mode":"alerts","confirm":"alerts-public-timer"}:
         return {"timer":scheduler(home,"enable",approved=True,alerts=True)}
-    if mode in ("enable","disable") and payload=={"mode":mode,"confirm":mode+"-public-timer"}:
+    if mode in ("enable","disable","restart") and payload=={"mode":mode,"confirm":mode+"-public-timer"}:
         return {"timer":scheduler(home,mode,approved=True)}
     raise ValueError("Unknown or unconfirmed research control.")
 
@@ -552,8 +620,9 @@ def main():
     import argparse
     from storage import ledger_home
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("collect","status","enable","disable","watch","backup","restore","verify"))
+    parser.add_argument("action",choices=("collect","status","next","enable","disable","restart","watch","backup","backup-check","verify-backup","restore","verify"))
     parser.add_argument("--home",type=Path)
+    parser.add_argument("--json",action="store_true",help="Structured output for next or collect")
     parser.add_argument("--confirm-recurring",action="store_true")
     parser.add_argument("--notify",action="store_true",help="Generic local notification if intervention is needed")
     parser.add_argument("--weather-only",action="store_true",help="Limit a one-time collection to NWS")
@@ -571,16 +640,31 @@ def main():
             if args.notify:
                 ops.notify()
             raise
-        print(canonical(results) if results else "Cooldown. No requests sent.")
+        if results or args.json:
+            print(canonical(results))
+        else:
+            print("Cooldown. No requests sent.")
+            print(station.summary(report(home)))
+    elif args.action=="next":
+        data = snapshot(home)
+        if args.json:
+            print(canonical({k:data[k] for k in ("asOf","intake","timer","sync","nextTick","station","verdict")}))
+        else:
+            print(station.summary(data))
     elif args.action=="watch":
         try:
             watch(home,args.confirm_recurring)
         except KeyboardInterrupt:
             print("Foreground collection stopped.")
-    elif args.action in ("enable","disable"):
+    elif args.action in ("enable","disable","restart"):
         result = scheduler(home,args.action,args.confirm_recurring,alerts=args.notify)
         print(result)
-        require(result==("active" if args.action=="enable" else "off"),"Timer state unconfirmed.")
+        require(result==("off" if args.action=="disable" else "active"),"Timer state unconfirmed.")
+    elif args.action in ("backup-check","verify-backup"):
+        audit(home)
+        name = backup(home)[0] if args.action=="backup-check" else None
+        count, gap = verify_copy(home,name)
+        print(f"Verified {count} backed-up receipts. Newer journal entries outside this copy: {gap}.")
     elif args.action=="backup":
         name,h = backup(home)
         print(name,h)

@@ -31,8 +31,62 @@ function forward55() {
   const pending=()=>cases().filter(r=>["pending","awaiting evidence"].includes(r.status));
   const events=()=>[...study.calendar.map(([name,date])=>({name,date,day:date.slice(0,10)})),
     ...cases().map(r=>({name:"Central Park · "+r.lead+" · "+r.status,day:r.day,key:r.case}))];
+  const localClock=t=>new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"});
+  function station(){
+    const s=live?.station;
+    if(!s)return "";
+    const panels=Object.entries(s.feeds).map(([key,f])=>{
+      const label={forecast:"Point forecast",climate:"Climate report",hourly:"Station reading"}[key];
+      return `<div class="fcSignal">
+        <div class="split"><strong>${label}</strong>${tag(esc(f.result),["recorded","unchanged"].includes(f.result)?"green":"gold")}</div>
+        <span class="fcWait" data-ready="${esc(f.ready)}"></span>
+        <small>Last successful check<br>${f.success?esc(localClock(f.success)):"None recorded"}</small>
+        ${f.result==="partial"?"<small>Partial report only. No settlement.</small>":""}</div>`;
+    });
+    const backup=s.backup?esc(localClock(s.backup)):"No copy detected";
+    const opportunity=live.intake.windows.find(w=>w.state==="open"||w.state==="upcoming");
+    const tip=opportunity?(opportunity.state==="open"?"Check weather while the window is open.":"Next "+opportunity.lead+" window opens "+localClock(opportunity.start)+"."):
+      "No more forecast windows today. Check overnight coverage below.";
+    return `<section class="card stack fcStation" aria-label="Weather station status">
+      <div class="split"><h3>Station monitor</h3><span class="fcLocal"></span></div>
+      <div class="fcRibbon">${panels.join("")}</div>
+      <div class="fcColumns"><div><b>${live.watching?"Terminal watch active":live.timer==="active"?"Timer active":live.timer==="off"?"Manual checks":"Timer unverified"}</b>
+        <p>${live.nextTick?"Next nominal timer check "+esc(localClock(live.nextTick))+". ":""}${esc(tip)}</p></div>
+        <div><b>Latest backup file</b><p>${backup}</p><small>${s.longGaps} intervals over 65 minutes across all weather checks. Overnight eligibility uses climate receipts only.</small></div></div>
+      <small>Local clock · ${esc(live.sync||"unknown")}. A feed can be ready before a registration window opens. The timer requires an awake computer.</small></section>`;
+  }
+  function rolling(rows){
+    if(rows.length<30)return "<p>Rolling loss requires 30 observations in this group.</p>";
+    const losses=rows.map(r=>{
+      const error=Math.abs(r[method]-r.y);
+      return [error**2,-Math.log(Math.max(1e-6,Math.min(1-1e-6,1-error)))];
+    });
+    return `<div class="fcColumns">`+["Brier","Log loss"].map((label,k)=>{
+      let total=0;
+      const values=[];
+      losses.forEach((x,i)=>{
+        total+=x[k];
+        if(i>=30)total-=losses[i-30][k];
+        if(i>=29)values.push(Math.max(0,total/30));
+      });
+      const peak=Math.max(.001,...values);
+      const points=values.map((v,i)=>`${8+i*284/Math.max(1,values.length-1)},${82-72*v/peak}`).join(" ");
+      return `<div class="fcInset"><b>${label} · trailing 30</b>
+        <svg viewBox="0 0 300 94" role="img" aria-label="${label} moving average. Lower is better. Latest value ${num(values.at(-1),5)}">
+        <path stroke="var(--grid)" d="M8 10H292 M8 46H292 M8 82H292"/>
+        <polyline fill="none" stroke="var(--blue)" stroke-width="2" points="${points}"/>
+        <circle cx="${values.length===1?8:292}" cy="${82-72*values.at(-1)/peak}" r="3" fill="var(--accent)"/></svg>
+        <small>Latest ${num(values.at(-1),5)} · scale 0 to ${num(peak,4)}<br>${esc(rows[29].day)} to ${esc(rows.at(-1).day)}</small></div>`;
+    }).join("")+"</div>";
+  }
+
   function clocks(){
     if (!root.isConnected) {clearInterval(tick);return;}
+    for(const el of root.querySelectorAll(".fcLocal"))el.textContent=localClock(Date.now());
+    for(const el of root.querySelectorAll("[data-ready]")){
+      const n=Math.max(0,Math.ceil((Date.parse(el.dataset.ready)-Date.now())/1000));
+      el.textContent=n?"Wait "+Math.floor(n/60)+"m "+String(n%60).padStart(2,"0")+"s":"Ready to check";
+    }
     for(const el of root.querySelectorAll("[data-clock]")){
       const n=Math.floor((Date.parse(el.dataset.clock)-Date.now())/1000);
       el.textContent=n>0?`${Math.floor(n/86400)}d ${Math.floor(n/3600)%24}h ${Math.floor(n/60)%60}m ${n%60}s`:"Past schedule · verify release";
@@ -146,7 +200,7 @@ function forward55() {
       <div class="labFacts">${metric("Pending",connected&&live?pending().length:"—","Across both leads")}
       ${metric("Primary days",live?live.comparisons.afternoon[60].n:"—","365 required for first review")}
       ${metric("Public feeds",live?missed.length+" flagged":"—",recent?stamp(recent.stamp):"No run available")}
-      ${metric("Timer",live?esc(live.timer):"—","Independent of browser")}</div>${controls()}</section>`+intake()+operations()+
+      ${metric("Timer",live?esc(live.timer):"—","Independent of browser")}</div>${controls()}</section>`+station()+intake()+operations()+
       card("Release watch",`<div class="fcColumns">${study.calendar.map(([name,s])=>`<div class="fcInset">
         <h3>${name}</h3><b>${clock(s)}</b><p>${stamp(s)}</p></div>`).join("")}</div>
         <p>Schedules frozen Dec 28, 2026. Verify against agency calendars. Each day has two Eastern intake windows, 04:00–12:00 and 14:00–18:00.</p>
@@ -280,7 +334,7 @@ function forward55() {
     let sum=0;
     const values=rows.map((r,i)=>(sum+=(r[method]-r.y)**2)/(i+1));
     const points=values.map((v,i)=>`${8+i*584/Math.max(1,rows.length-1)},${114-108*v}`).join(" ");
-    return `<h3>Cumulative Brier · ${names[method]}</h3>
+    return rolling(rows)+`<h3>Cumulative Brier · ${names[method]}</h3>
       <svg viewBox="0 0 600 120" role="img" aria-label="Cumulative mean loss from 0 to 1. Values in chronological table.">
       <path stroke="var(--grid)" d="M8 6H592 M8 60H592 M8 114H592"/>
       <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${points}"/></svg>
@@ -334,6 +388,11 @@ function forward55() {
         ${table(study.rates.columns.map(esc),study.rates.rows.map(([date,...rates])=>[esc(date),...rates.map(x=>num(x,2))]))}
         <p>Checked ${esc(study.rates.reviewedDay)}. Source link rotates. Exact publication and original receipt clocks unknown.
         ${link(study.rates.terms,"Board terms")}</p><code>${esc(study.ratesHash)}</code></details>
+      <details><summary>Weekly US fuel prices · EIA</summary>
+        <p>${link(study.energy.url,study.energy.source)} · ${esc(study.energy.release)} · ${esc(study.energy.units)}</p>
+        ${table(study.energy.series.map(esc),study.energy.rows.map(([d,g,h])=>[esc(d),num(g,3),num(h,3)]))}
+        <p>${esc(study.energy.vintage)} Context only. ${link(study.energy.terms,"Source terms")}</p>
+        <code>${esc(study.energyHash)}</code></details>
       <h3>First releases and projections · December 2026</h3>
       <p>Separately checked public facts. Local receipt times are unknown. These values remain outside scoring.</p>
       ${study.context.map(([name,period,t,id,url,unit,values],i)=>`<div class="fcInset"><h3>${esc(name)} · ${period}</h3>
@@ -390,13 +449,14 @@ function forward55() {
   }
   function performanceNow(){return window.performance.now();}
   function health(){
-    return attention()+intake()+card("Research health",`${controls()}<div class="labFacts">
+    return attention()+station()+intake()+card("Research health",`${controls()}<div class="labFacts">
       ${metric("Receipt chain",live?live.count:"—",live?"Replayed":"No verified report")}
       ${metric("Database",live?num(live.bytes/1024,1)+" KiB":"—","Public evidence only")}
       ${metric("Space available",live?num(live.free/2**30,1)+" GiB":"—","Local filesystem")}
       ${metric("User timer",esc(live?.timer||"Unavailable"),"At :10 and :40")}</div>
       ${live?`<p>Current SHA-256 tip</p><code>${esc(live.head)}</code>
-        <div class="row"><button id="fcEnable">Enable weather timer…</button><button id="fcAlerts">Enable with desktop alerts…</button><button id="fcDisable">Stop timer</button></div>
+        <div class="row"><button id="fcEnable">Enable weather timer…</button><button id="fcAlerts">Enable with desktop alerts…</button>${live.timer==="active"?'<button id="fcRestart">Restart active timer…</button>':""}<button id="fcDisable">Stop timer</button>
+        <button id="fcBackup">Verify and back up journal…</button></div>
         <p>Terminal watch · ${live.watching?"active":"off"}. New Linux timers check only NWS twice an hour without a browser. Check timer status again after login. No account reads. An unavailable timer has unknown status. The separate terminal watch runs until Ctrl+C.</p>
         ${table(["Provider","Last attempt","Result","Age"],Object.entries(live.latest).map(([k,[t,s]])=>[
           esc(k),stamp(t),esc(s),Math.floor((Date.now()-Date.parse(t))/60000)+" min"]))}
@@ -413,7 +473,7 @@ function forward55() {
     view.innerHTML=[today,calendar,forecast,journal,()=>performance(false),()=>performance(true),errors,evidence,market,health][page]();
     if(page===8)price();
     clocks();
-    root.querySelectorAll("#fcRun,#fcWeather,#fcEnable,#fcAlerts,#fcRefresh,#fcDisable").forEach(b=>b.disabled=working);
+    root.querySelectorAll("#fcRun,#fcWeather,#fcEnable,#fcAlerts,#fcRefresh,#fcDisable,#fcRestart,#fcBackup").forEach(b=>b.disabled=working);
   }
   async function load(mode="report"){
     if(working)return;
@@ -423,8 +483,8 @@ function forward55() {
     render();
     try {
       if(mode!=="report"){
-        const result=await api("field55",{mode,confirm:once?(mode==="weather"?"weather-once":"public-once"):mode+"-public-timer"});
-        message=once?(result.checked?result.checked+" feeds checked. See Health for gaps.":"Cooldown · no requests sent."):"Timer · "+result.timer;
+        const result=await api("field55",{mode,confirm:mode==="checkpoint"?"checkpoint-public-journal":once?(mode==="weather"?"weather-once":"public-once"):mode+"-public-timer"});
+        message=mode==="checkpoint"?result.entries+" receipts verified and backed up locally.":once?(result.checked?result.checked+" feeds checked. See Health for gaps.":"Cooldown · no requests sent."):"Timer · "+result.timer;
       }else message="";
       live=await api("field55",{mode:"report"});
     } catch {live=null;message="ABSTAIN · Local report unavailable. Check receipt integrity, storage and Linux timer access.";}
@@ -441,6 +501,14 @@ function forward55() {
     }
     if(b.id==="fcEnable"){
       if(window.confirm("Enable weather collection twice an hour, including overnight? Only NWS forecasts, climate reports and station readings. Eligible paper locks are permanent. No Kalshi access."))return load("enable");
+      return;
+    }
+    if(b.id==="fcRestart"){
+      if(window.confirm("Restart the existing NWS weather timer for this user session?"))return load("restart");
+      return;
+    }
+    if(b.id==="fcBackup"){
+      if(window.confirm("Replay the public forecast journal and make a local backup on this volume?"))return load("checkpoint");
       return;
     }
     if(b.id==="fcDisable")return load("disable");

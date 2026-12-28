@@ -46,7 +46,9 @@ class Direct(HTTPRedirectHandler):
 def read(url):
     opener = build_opener(ProxyHandler({}), Direct())
     request = Request(url,headers={"User-Agent":"OracleResearch/1.0 (+https://github.com/bartytime4life/B.A.R.T.A-Oracle)"})
-    for attempt in range(2):
+    # Retry only transient gateway failures. Never override a provider delay.
+    attempts = 3 if url in BULLETINS.values() else 2
+    for attempt in range(attempts):
         try:
             with opener.open(request,timeout=7) as response:
                 raw = response.read(1500001)
@@ -56,12 +58,12 @@ def read(url):
                 return raw
         except HTTPError as exc:
             exc.close()
-            if attempt or exc.code not in (502,503,504) or exc.headers.get("Retry-After"):
+            if attempt+1 >= attempts or exc.code not in (502,503,504) or exc.headers.get("Retry-After"):
                 raise
         except (TimeoutError, HTTPException, URLError):
             if attempt:
                 raise
-        time.sleep(1)
+        time.sleep(2**attempt)
     raise ValueError("Source unavailable")
 
 
