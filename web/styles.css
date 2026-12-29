@@ -1317,3 +1317,11 @@ dialog::backdrop {
   #fc55 .fcRibbon {grid-template-columns:1fr}
   #fc55 .fcSignal {gap:8px}
 }
+/* Kalshi paper orders */
+#kalshiPaper, #kpBody, #kalshiPaper .stack {grid-template-columns:minmax(0,1fr)}
+#kalshiPaper :is(.card, label, details, td) {min-width:0;overflow-wrap:anywhere}
+#kalshiPaper .columns, #kalshiPaper .card {align-items:start;align-content:start}
+#kalshiPaper a {color:var(--accent)}
+#kalshiPaper details p {white-space:pre-line}
+.kpTicket {border-color:var(--amber)}
+@media print {#kalshiPaper {display:none}}

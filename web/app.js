@@ -61,6 +61,7 @@ paths.eventDesk = paths.pulse;
 paths.cpi = paths.calendar;
 paths.forward = paths.calendar;
 paths.health = paths.shield;
+paths.paperOrders = paths.desk;
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
 const pages = {
@@ -70,6 +71,7 @@ const pages = {
   regimes: "Market regimes",
   replay: "Market replay",
   kalshi: "Kalshi markets",
+  paperOrders: "Kalshi paper orders",
   forward55: "Forecast center",
   eventDesk: "Event intelligence",
   news: "News & filings",
@@ -265,7 +267,7 @@ function download(data, name) {
 }
 // The menu lists pages by purpose. A test checks that every page appears once.
 const groups = {
-  "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "news", "kalshi", "discovery"],
+  "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "news", "kalshi", "paperOrders", "discovery"],
   "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
   "Your records": ["forward55", "journal", "data", "health", "connections"],
   "Company studies": [
@@ -289,9 +291,9 @@ function frame() {
     )
     .join("");
   $(".foot").innerHTML =
-    `<div><span class="row green">${ico("shield")} Research only</span><small>${connected ? "Local database" : "Offline preview"} · Trading off</small></div>`;
+    `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1698,7 +1700,7 @@ function answer(query) {
   if (/\b(trade|execute|buy|sell|invest my|transfer|broker|purchase|password|order)\b/.test(q)) {
     kind = "DENY";
     msg =
-      "Oracle cannot place live orders or transfer funds. The simulator accepts only separate manual previews.";
+      "Oracle cannot place live orders or transfer funds. Paper orders use pretend money and need your approval one at a time.";
   } else if (/my (portfolio|holdings|balance|account)|profit.*real|making me|my money/.test(q)) {
     kind = "ABSTAIN";
     msg = "This lookup has no access to private balances or personal results.";
@@ -2046,6 +2048,7 @@ async function navigate(key, top = true) {
     regimes,
     replay: machine,
     kalshi: kalshiMarkets,
+    paperOrders,
     news: newsPage,
     forward: forwardLab,
     health: systemHealth,

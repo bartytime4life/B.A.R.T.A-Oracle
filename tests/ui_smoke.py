@@ -34,6 +34,84 @@ def check_cpi_lock(browser):
             server.shutdown()
 
 
+def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """Write, approve, settle and stop paper orders on a synthetic contract."""
+    final = {}
+
+    def reply(url):
+        rules = dict(title="Highest temperature in a <b>synthetic</b> city?", rules_primary="Synthetic rules",
+                     close_time="2099-01-01T12:00:00Z")
+        if "/series/" in url:
+            return {"series": {"ticker": "DEMO", "fee_type": "quadratic", "fee_multiplier": 1}}
+        if "/orderbook" in url:
+            return book([["0.2110", "42.25"]], [["0.7650", "5.00"]])
+        if "?" in url:
+            return listing(market(**rules), cursor="")
+        return {"market": market(**{**rules, **final})}
+
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, \
+            patch("kalshi._get", side_effect=reply) as get:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(5000)
+        errors = []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:paperOrders"]')
+            expect(p.locator("#kpBody")).to_contain_text("Choose a contract")
+            expect(p.locator('#top [data-action="export"]')).to_have_count(0)
+            get.assert_not_called()
+            p.click('#kpBody [data-action="go:kalshi"]')
+            p.select_option("#ksForm select", "")
+            p.fill("#ksForm input", "demo")
+            p.click("#ksForm button")
+            p.click("#ksPaper")
+            expect(p.locator('#kpForm [name="limit"]')).to_have_value("23.5")
+            expect(p.locator("#kpBody h2 b")).to_have_count(0)
+            p.fill('#kpForm [name="count"]', "8")
+            p.fill('#kpForm [name="reason"]', "Check the approval steps")
+            p.click("#kpForm button.primary")
+            expect(p.locator(".kpTicket")).to_contain_text("Waiting for you")
+            expect(p.locator("#kpBody")).to_contain_text("No open positions")
+            for width in (390, 820, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+                if shots:
+                    p.evaluate("scrollTo(0, 0)")
+                    p.screenshot(path=f"{shots}/paper-{width}.png", full_page=True)
+            p.click('.kpTicket [data-do="approve"]')
+            expect(p.locator("#kpNotice")).to_contain_text("Bought 5 of 8")
+            expect(p.locator(".kpTicket")).to_have_count(0)
+            p.click("#kpSettle")
+            expect(p.locator("#kpNotice")).to_contain_text("1 still waiting")
+            final.update(status="finalized", result="yes", settlement_value_dollars="1.0000")
+            p.click("#kpSettle")
+            expect(p.locator("#kpNotice")).to_contain_text("1 settled")
+            expect(p.locator("#kpBody")).to_contain_text("$3.76")
+            if shots:
+                p.screenshot(path=f"{shots}/paper-settled.png", full_page=True)
+            final.clear()
+            # A refused order keeps what was typed.
+            p.fill('#kpForm [name="count"]', "9999")
+            p.fill('#kpForm [name="reason"]', "Too large on purpose")
+            p.click("#kpForm button.primary")
+            expect(p.locator("#kpNotice")).to_contain_text("5%")
+            expect(p.locator('#kpForm [name="reason"]')).to_have_value("Too large on purpose")
+            p.click("#kpStop")
+            expect(p.locator("#kpBlocked")).to_be_visible()
+            expect(p.locator("#kpForm button.primary")).to_be_disabled()
+            p.click("#kpStop")
+            expect(p.locator("#kpBlocked")).to_have_count(0)
+            p.click("#kpBackup")
+            expect(p.locator("#kpNotice")).to_contain_text("Backup saved")
+            assert not errors, errors
+            print("PASS Kalshi paper orders, synthetic replies")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_private_view(browser):
     # Substitute the reader before the server starts. Never use operator files.
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.BalanceReader") as reader, \
@@ -1197,6 +1275,7 @@ if __name__=='__main__':
             check_private_view(b)
             check_connections(b)
             check_cpi_lock(b)
+            check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')

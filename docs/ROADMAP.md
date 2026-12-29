@@ -12,6 +12,10 @@
 
 The [study](INVESTMENT.md) asked whether heavy capital spending comes before faster sales growth. Both signals failed under [rules](INVESTMENT-PROTOCOL.md) fixed first. They added almost nothing to a forecast based on last year's growth. The decision is **ABSTAIN**. Do not retune the signals on 2009 to 2015 data. A new question needs its own protocol and unused data.
 
+## Kalshi paper orders
+
+[Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. Next: a scoreboard by strategy, then one strategy with rules fixed in advance. No strategy has been tested here and none is approved. Real orders stay disabled.
+
 ## Phase 54 · Integrated event research
 
 [Event intelligence](EVENT54.md) brings together the original CPI panel, scheduled Federal Reserve decisions and 724 usable Central Park forecast pairs. Historical logistic comparisons warrant an independent test. Reject the CPI blend. Withhold fitting on the sparse FOMC sample. The [journal](PREDICTION-LAB.md) preserves versions, rejected entries, misses and comparisons. No promotion. **ABSTAIN**.
@@ -137,7 +141,7 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 | 1 · Foundation | Verified subset | 246 historical curves, manual validated CSV import, versioned evidence, exact-cent LAB ledger, dashboard, backup and restore. Next validate licensed equity coverage and future revisions. |
 | 2 · Research | Verified mechanics, experimental results | Six rules, three forward folds, reserved final window, paired uncertainty, five-rule Holm correction, costs, replay, forecasting and scenarios. Add a point-in-time universe, exchange calendar, distributions, delistings, taxes and suitable total-return benchmarks. |
 | 3 · Intelligence | In progress | Ten rule-based reviews, evidence lookup, a three-link hypothesis graph, SEC metadata and optional Qwen selector. Need actual local model testing, issuer fact reconciliation, source retrieval review and independent replication. |
-| 4 · Prospective paper | Blocked | Fixed LAB accounting only. Require authorized current data, a clock and session model, liquidity and quote checks, delayed fills, daily and weekly loss limits, portfolio correlations and prospective scorekeeping. |
+| 4 · Prospective paper | Started for Kalshi | [Kalshi paper orders](KALSHI-PAPER.md) have current prices, visible size, fees, daily and weekly loss limits. Stocks still have fixed LAB accounting only. They require authorized current data, a clock and session model, liquidity and quote checks, delayed fills, daily and weekly loss limits, portfolio correlations and prospective scorekeeping. |
 | 5 · Broker readiness | Awaiting approval and validation | Provider documents reviewed. No credential, integration, entitlement, subscription or live synchronization. Require a separate process, store, endpoint restrictions, OS credential vault, encrypted storage, broker reconciliation, recovery test and independent assessment. |
 | 6 · Real money | Disabled | No live route. Ask about financial circumstances, goals, cash needs, taxes, constraints and tolerance first. Only the owner can define allocation and limits. Account access, each transaction and any automation require distinct decisions. |
 | 7 · Scientific improvement | Experimental | Track attempts now. Add pre-registered future trials, genuine monitoring, drift checks, champion versus challenger reviews and human-approved promotion later. |
