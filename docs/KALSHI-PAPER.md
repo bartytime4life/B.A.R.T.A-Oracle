@@ -12,6 +12,17 @@ Practice buying real Kalshi contracts with pretend money. **Oracle cannot place 
 
 Oracle fetches the price again when you approve. It fills nothing if the price is past your limit, the rules changed, or fees rose above the most you approved.
 
+## Link the forecast behind an order
+
+**Forecast behind it** lists forecasts that were locked earlier and are still waiting for their outcome:
+
+- Entries from your [forecast journal](PREDICTION-LAB.md). Oracle cannot check that an entry's rule matches the contract, so read both. Its chance must be for Yes.
+- For New York highs, the [weather study's](FORWARD55.md) forecasts for that day. Oracle works out the chance for the contract's [temperature range](KALSHI-WEATHER.md).
+
+The order saves a copy of the forecast, its lock time and its fingerprint, and shows the forecast chance beside the price paid. For a No order it shows the chance of No. Oracle refuses a forecast that is missing, resolved or locked after the order. It checks again when you approve and fills nothing if the forecast changed. Orders without a forecast still work and say **No forecast linked**.
+
+Linking changes nothing in either journal. Existing ledgers still open. An older Oracle version cannot read a ledger once this version has written an order to it.
+
 ## How a fill is worked out
 
 - You pay the asking price, starting with the cheapest offer, up to five price levels.
@@ -59,7 +70,7 @@ A strategy is **Practice** until you choose **Lock a strategy's rules**. After t
 | Profit | The low end of a 95% range for the average result per event is above zero, after fees |
 | Largest drop | No more than 15% of the starting paper account |
 
-These numbers are a proposal. They are in `PROOF` at the top of `kalshi_score.py`. Locking saves them with the rules, so changing them later affects only rules locked afterwards.
+The owner confirmed these numbers on December 29, 2026. They are in `PROOF` at the top of `kalshi_score.py`. Locking saves them with the rules, so changing them later affects only rules locked afterwards.
 
 - Every time you lock any rules, the profit check gets stricter for all strategies, because one of many can look good by luck.
 - The range is an approximation. It never assumes less spread than fair prices imply, so a run of small wins on near-certain contracts does not pass too easily. It is less reliable for contracts costing a few cents.

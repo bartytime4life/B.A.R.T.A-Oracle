@@ -32,6 +32,11 @@ function paperOrders() {
   const cents = units => units == null ? "—" : (units / 100).toFixed(2).replace(/\.?0+$/, "") + "¢";
   const side = value => value === "yes" ? "Yes" : "No";
   const name = m => esc(m.label || m.title || m.ticker);
+  // A forecast gives the chance of Yes. Show the chance that this order pays.
+  const percent = units => (units / 100).toFixed(2).replace(/\.?0+$/, "") + "%";
+  const pays = t => percent(t.side === "yes" ? t.forecast.chance : 10000 - t.forecast.chance);
+  const beside = t => (t.forecast ? "Forecast " + pays(t) : "No forecast linked")
+    + (t.filled ? " · Paid " + cents(Math.round((t.paid - t.fees) / t.filled / 100)) : "");
   let busyHere = false;
 
   function say(text, bad = false) {
@@ -83,6 +88,8 @@ function paperOrders() {
           <label>Most you’d pay each (¢)<input type="number" name="limit" min="0.01" max="99.99" step="0.01" required ${off}></label>
           <label>Your chance it pays (%)<input type="number" name="chance" min="0" max="100" step="0.01" placeholder="Optional" ${off}></label>
         </div>
+        <label>Forecast behind it<select name="forecast" ${off}><option value="">None</option></select></label>
+        <p id="kpLinks" class="small"></p>
         <label>Why this order?<textarea name="reason" maxlength="500" required ${off}></textarea></label>
         <label>Strategy<input name="strategy" maxlength="60" value="My own idea" list="kpStrategies" required ${off}></label>
         <datalist id="kpStrategies">${s.scoreboard.map(x => `<option value="${esc(x.strategy)}"></option>`).join("")}</datalist>
@@ -98,6 +105,7 @@ function paperOrders() {
       <p>${esc(t.market.title)}</p>
       <div>${lines([["Most you’d pay each", cents(t.limit)], ["Most it can cost, with fees", most(t.maxCost)],
         ["Pays if right", usd(t.count)], ["Your chance it pays", t.chance == null ? "Not given" : num(t.chance / 100, 2) + "%"],
+        ["Forecast chance it pays", t.forecast ? `${pays(t)}<br><small>${esc(t.forecast.about)} · locked ${when(t.forecast.locked)}</small>` : "No forecast linked"],
         ["Strategy", esc(t.strategy)], ["Expires", when(t.expires)]])}</div>
       <p>Reason · ${esc(t.reason)}</p>
       <details><summary>Contract rules</summary><p>${esc(t.market.primary)}</p>
@@ -167,13 +175,13 @@ function paperOrders() {
       <section class="card stack"><div class="split"><h2>Open positions</h2>
           ${s.positions.length ? '<button type="button" id="kpSettle">Check results</button>' : ""}</div>
         ${s.positions.length ? table(["Contract", "Side", "Contracts", "Cost", "Pays if right", "Closes"],
-          s.positions.map(p => [name(p) + "<br><small>" + esc(p.ticker) + "</small>", side(p.side), p.count, cash(p.paid), usd(p.count), when(p.close)]))
+          s.positions.map(p => [name(p) + "<br><small>" + esc(p.ticker) + p.orders.map(t => "<br>" + beside(t)).join("") + "</small>", side(p.side), p.count, cash(p.paid), usd(p.count), when(p.close)]))
           : "<p>No open positions.</p>"}
         <p>Positions are held until Kalshi settles the contract. Selling early is not available yet.</p></section>
       ${board(s)}
       <section class="card stack"><div class="split"><h2>Past orders</h2><button type="button" id="kpBackup">Back up paper orders</button></div>
         ${s.history.length ? table(["Order", "Contract", "Contracts", "Strategy", "Outcome", "Result"],
-          s.history.map(t => [t.id, side(t.side) + " · " + name(t.market) + "<br><small>" + esc(t.market.ticker) + "</small>",
+          s.history.map(t => [t.id, side(t.side) + " · " + name(t.market) + "<br><small>" + esc(t.market.ticker) + "<br>" + beside(t) + "</small>",
             t.filled ?? t.count, esc(t.strategy), tag(...paperStates[t.state]), outcome(t)]))
           : "<p>Settled, rejected, expired and unfilled orders appear here. Losses stay visible.</p>"}
         ${s.denied.length ? `<details><summary>Refused by your limits · ${s.denied.length}</summary>
@@ -245,19 +253,37 @@ function paperOrders() {
     };
     pick.onchange = price;
     price();
+    const links = $("#kpLinks"), choice = f.elements.forecast;
+    links.textContent = "Looking for locked forecasts…";
+    api("paperForecasts", { event: m.event }).then(d => {
+      if (!choice.isConnected) return;
+      for (const x of d.forecasts) {
+        const label = x.source === "weather" ? x.about : `${x.case} · ${percent(x.chance)} Yes · ${x.about}`;
+        choice.add(new Option(label, JSON.stringify([x.source, x.case])));
+      }
+      choice.value = f.dataset.forecast || "";
+      if (choice.selectedIndex < 0) choice.value = "";
+      links.textContent = d.forecasts.length ? "Only forecasts locked before this order are listed. For a journal entry, check that its rule matches this contract and that its chance is for Yes."
+        : "No locked forecast is waiting for an outcome. You can still write the order.";
+    }).catch(err => {
+      if (choice.isConnected) links.textContent = "Forecasts are unavailable. " + err.message;
+    });
     f.onsubmit = e => {
       e.preventDefault();
       e.stopPropagation();
       if (busyHere) return;
       const v = Object.fromEntries(new FormData(f));
       const saved = { ...v };
+      const picked = v.forecast ? JSON.parse(v.forecast) : null;
       say("Asking Kalshi about this contract…");
       send("paperTicket", { ticker: m.ticker, side: v.side, count: Number(v.count),
         limit: Math.round(Number(v.limit) * 100), reason: v.reason, strategy: v.strategy,
-        chance: v.chance === "" ? null : Math.round(Number(v.chance) * 100), optIn: true },
+        chance: v.chance === "" ? null : Math.round(Number(v.chance) * 100),
+        forecast: picked && { source: picked[0], case: picked[1] }, optIn: true },
       () => "Order written. It needs your approval below.").then(d => {
         const again = $("#kpForm");
         if (d || !again) return;
+        again.dataset.forecast = saved.forecast;  // Chosen again once the list has loaded.
         for (const [key, value] of Object.entries(saved)) again.elements[key].value = value;
       });
     };

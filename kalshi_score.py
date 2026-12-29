@@ -4,7 +4,7 @@ from __future__ import annotations
 from math import sqrt
 from statistics import NormalDist, fmean, pvariance
 
-# The proof test. Change it here. Locking a strategy's rules saves these numbers with them,
+# The proof test, confirmed by the owner on December 29, 2026. Change it here. Locking a strategy's rules saves these numbers with them,
 # so a later change applies only to rules locked after it.
 PROOF = {"events": 200, "confidencePct": 95, "dropPct": 15}
 

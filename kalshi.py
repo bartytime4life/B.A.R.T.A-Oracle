@@ -86,6 +86,16 @@ def _side(row: dict, side: str) -> int | None:
     return price if 0 < price < DOLLAR else None
 
 
+def _strike(row: dict) -> list | None:
+    """Comparison and bounds as Kalshi lists them, or None when there is nothing to compare."""
+    kind, floor, cap = row.get("strike_type"), row.get("floor_strike"), row.get("cap_strike")
+    if kind is None:
+        return None
+    _check(isinstance(kind, str) and len(kind) <= 64
+           and all(v is None or type(v) in (int, float) and abs(v) < 1e12 for v in (floor, cap)))
+    return [kind, floor, cap]
+
+
 def _market(row: dict, series: str) -> dict:
     _check(type(row) is dict and row.get("market_type") == "binary"
            and row.get("status") == "active" and _price(row["notional_value_dollars"]) == DOLLAR)
@@ -106,6 +116,7 @@ def _market(row: dict, series: str) -> dict:
         "title": _text(row.get("title", "")), "label": _text(row.get("yes_sub_title", "")),
         "primary": _text(row.get("rules_primary", ""), 8192),
         "secondary": _text(row.get("rules_secondary", ""), 8192),
+        "strike": _strike(row),
         "bid": bid, "ask": ask, "volume24h": _quantity(row["volume_24h_fp"]),
         "openInterest": _quantity(row["open_interest_fp"]),
     }
