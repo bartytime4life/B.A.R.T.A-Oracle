@@ -26,10 +26,13 @@ def _spread(ticket) -> float:
 
 
 def _drop(settled) -> int:
-    """Largest fall of the running result from its best point so far."""
+    """Largest fall of the running result from its best point so far, in ledger order."""
+    results = {}
+    for ticket in settled:  # Orders in one contract settle together.
+        results[ticket["settledSeq"]] = results.get(ticket["settledSeq"], 0) + ticket["net"]
     total = best = worst = 0
-    for ticket in sorted(settled, key=lambda t: (t["settledAt"], t["id"])):
-        total += ticket["net"]
+    for _, net in sorted(results.items()):
+        total += net
         best = max(best, total)
         worst = max(worst, best - total)
     return worst

@@ -197,7 +197,7 @@ class _Book:
             for number in held["tickets"]:
                 ticket = self.tickets[number]
                 got = ticket["filled"] * each * 100
-                ticket.update(state="settled", payout=got, net=got - ticket["paid"], settledAt=now)
+                ticket.update(state="settled", payout=got, net=got - ticket["paid"], settledSeq=seq)
         elif kind == "stop":
             _need(type(d["stopped"]) is bool)
             self.stopped = d["stopped"]
