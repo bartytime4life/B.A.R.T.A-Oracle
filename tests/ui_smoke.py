@@ -1,7 +1,7 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
 import os, re, sys, tempfile, threading, json
-from time import perf_counter
+from time import perf_counter, sleep, time
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -51,6 +51,10 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
 
     with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, \
             patch("kalshi._get", side_effect=reply) as get:
+        server.core.dispatch("forwardEntry", {"step": "lock", "input": {
+            "case": "DEMO-1", "rule": "Synthetic <i>rule</i> for the demo contract", "cohort": "practice",
+            "prob": 6200, "cutoff": int(time()) + 86400, "model": "demo-1"}})
+        sleep(1.1)  # An order can link only to a forecast locked before it.
         threading.Thread(target=server.serve_forever, daemon=True).start()
         p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
         p.set_default_timeout(5000)
@@ -71,8 +75,12 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#kpBody h2 b")).to_have_count(0)
             p.fill('#kpForm [name="count"]', "8")
             p.fill('#kpForm [name="reason"]', "Check the approval steps")
+            expect(p.locator("#kpLinks")).to_contain_text("locked before this order")
+            p.select_option('#kpForm [name="forecast"]', index=1)
             p.click("#kpForm button.primary")
             expect(p.locator(".kpTicket")).to_contain_text("Waiting for you")
+            expect(p.locator(".kpTicket")).to_contain_text("62%")
+            expect(p.locator(".kpTicket i")).to_have_count(0)
             expect(p.locator("#kpBody")).to_contain_text("No open positions")
             for width in (390, 820, 1360):
                 p.set_viewport_size({"width": width, "height": 900})
@@ -83,6 +91,7 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click('.kpTicket [data-do="approve"]')
             expect(p.locator("#kpNotice")).to_contain_text("Bought 5 of 8")
             expect(p.locator(".kpTicket")).to_have_count(0)
+            expect(p.locator("#kpBody")).to_contain_text("Forecast 62% · Paid 23.5¢")
             p.click("#kpSettle")
             expect(p.locator("#kpNotice")).to_contain_text("1 still waiting")
             final.update(status="finalized", result="yes", settlement_value_dollars="1.0000")
@@ -112,9 +121,12 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             # A refused order keeps what was typed.
             p.fill('#kpForm [name="count"]', "9999")
             p.fill('#kpForm [name="reason"]', "Too large on purpose")
+            expect(p.locator("#kpLinks")).to_contain_text("locked before this order")
+            p.select_option('#kpForm [name="forecast"]', index=1)
             p.click("#kpForm button.primary")
             expect(p.locator("#kpNotice")).to_contain_text("5%")
             expect(p.locator('#kpForm [name="reason"]')).to_have_value("Too large on purpose")
+            expect(p.locator('#kpForm [name="forecast"] option:checked')).to_contain_text("DEMO-1")
             p.click("#kpStop")
             expect(p.locator("#kpBlocked")).to_be_visible()
             expect(p.locator("#kpForm button.primary")).to_be_disabled()

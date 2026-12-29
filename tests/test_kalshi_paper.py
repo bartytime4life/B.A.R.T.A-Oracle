@@ -54,7 +54,7 @@ class PaperOrderTests(unittest.TestCase):
 
     def ticket(self, ticker="DEMO-A-T1", **changes):
         payload = dict(ticker=ticker, side="yes", count=10, limit=4500, reason="Test the arithmetic",
-                       strategy="My own idea", chance=None, optIn=True)
+                       strategy="My own idea", chance=None, forecast=None, optIn=True)
         return self.desk.dispatch("paperTicket", {**payload, **changes})["waiting"][0]
 
     def approve(self, number):

@@ -21,6 +21,7 @@ from core import Core
 from storage import exclusive_ledger, ledger_home
 from connections import Connections, Refused
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
+from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
 
@@ -296,7 +297,9 @@ class OracleServer(ThreadingHTTPServer):
             self.launch_url = f"{self.origin}/#{self.token}"
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
-            self.orders = PaperOrders(self.fleet_home, self.kalshi)
+            self.orders = PaperOrders(
+                self.fleet_home, self.kalshi,
+                Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
             self.news = NewsDesk(self.fleet_home)
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None

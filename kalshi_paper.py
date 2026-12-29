@@ -35,7 +35,8 @@ SCHEMA = (
 )
 MISSES = {"price": "The price moved past your limit.",
           "fees": "Fees rose above the most you approved.",
-          "rules": "Kalshi changed the contract rules."}
+          "rules": "Kalshi changed the contract rules.",
+          "forecast": "The linked forecast is missing, changed or already resolved."}
 MARKET = ("ticker", "event", "title", "label", "primary", "secondary", "close", "expected")
 
 
@@ -73,6 +74,16 @@ def _words(value, name, limit) -> str:
     _need(isinstance(value, str) and 0 < len(value.strip()) <= limit and "\0" not in value,
           f"Enter {name} of up to {limit} characters.")
     return value.strip()
+
+
+def _link(d, now) -> None:
+    """A forecast is linked as a copy: what it said, when it was locked and its fingerprint."""
+    _need(set(d) == {"source", "case", "receipt", "locked", "chance", "about"})
+    _need(d["source"] in ("weather", "journal") and re.fullmatch("[0-9a-f]{64}", d["receipt"]) is not None)
+    _words(d["case"], "a forecast", 64)
+    _words(d["about"], "a forecast description", 200)
+    _need(type(d["locked"]) is int and d["locked"] < now, "Link only a forecast locked before this order.")
+    _need(type(d["chance"]) is int and 0 <= d["chance"] <= DOLLAR)
 
 
 def charge(levels, count, multiplier) -> dict:
@@ -152,8 +163,11 @@ class _Book:
         if kind == "init":
             _need(seq == 1 and d == POLICY)
         elif kind == "ticket":
-            _need(set(d) == {"market", "side", "count", "limit", "reason", "strategy", "chance",
-                             "multiplier", "maxCost", "expires", "seen"})
+            # Orders written before forecast links existed have no "forecast" entry.
+            _need(set(d) - {"forecast"} == {"market", "side", "count", "limit", "reason", "strategy", "chance",
+                                            "multiplier", "maxCost", "expires", "seen"})
+            if d.get("forecast") is not None:
+                _link(d["forecast"], now)
             _need(set(d["market"]) == set(MARKET) and d["side"] in ("yes", "no"))
             _need(type(d["count"]) is int and 1 <= d["count"] <= MAX_COUNT)
             _need(type(d["limit"]) is int and 0 < d["limit"] < DOLLAR)
@@ -237,7 +251,8 @@ class _Book:
                        "day": START * POLICY["dayLossPct"] // 100, "week": START * POLICY["weekLossPct"] // 100,
                        "dayUsed": self.loss(now, 1), "weekUsed": self.loss(now, 7)},
             "waiting": [r for r in rows if r["state"] == "waiting"],
-            "positions": sorted(self.positions.values(), key=lambda p: (p["close"], p["ticker"])),
+            "positions": sorted(({**p, "orders": [self.tickets[n] for n in p["tickets"]]}
+                                 for p in self.positions.values()), key=lambda p: (p["close"], p["ticker"])),
             "history": [r for r in rows if r["state"] not in ("waiting", "filled")][:200],
             "denied": self.denied[:-21:-1],
             "scoreboard": score.scoreboard(rows[::-1], self.rules, self.locks, START), "proof": score.PROOF,
@@ -267,10 +282,11 @@ def _replay(db) -> tuple[_Book, int, str]:
 class PaperOrders:
     """One operator, one ledger. Nothing here can reach an account."""
     ACTIONS = frozenset({"paperStatus", "paperTicket", "paperApprove", "paperReject", "paperStop",
-                         "paperSettle", "paperBackup", "paperRules"})
+                         "paperSettle", "paperBackup", "paperRules", "paperForecasts"})
 
-    def __init__(self, home, reader):
+    def __init__(self, home, reader, forecasts=None):
         self.path = Path(home) / "kalshi-paper.sqlite3"
+        self._forecasts = forecasts
         self._reader = reader
         self._lock = threading.RLock()
         self._db = None
@@ -345,10 +361,11 @@ class PaperOrders:
             return _replay(self._open())[0]
 
     def dispatch(self, action, payload):
-        fields = {"paperStatus": set(), "paperBackup": set(), "paperReject": {"id"},
+        fields = {"paperStatus": set(), "paperForecasts": {"event"}, "paperBackup": set(), "paperReject": {"id"},
                   "paperStop": {"stopped"}, "paperApprove": {"id", "approved", "optIn"},
                   "paperSettle": {"ticker", "optIn"}, "paperRules": {"strategy", "rules"},
-                  "paperTicket": {"ticker", "side", "count", "limit", "reason", "strategy", "chance", "optIn"}}
+                  "paperTicket": {"ticker", "side", "count", "limit", "reason", "strategy", "chance",
+                                  "forecast", "optIn"}}
         _need(action in fields and set(payload) == fields[action], "Invalid paper order request.")
         _need("optIn" not in payload or payload["optIn"] is True, "Explicit Kalshi request required.")
         try:
@@ -367,13 +384,19 @@ class PaperOrders:
         _need(chance is None or type(chance) is int and 0 <= chance <= DOLLAR,
               "Enter a chance from 0 to 100%, or leave it empty.")
         reason, strategy = _words(p["reason"], "a reason", 500), _words(p["strategy"], "a strategy name", 60)
+        picked = p["forecast"]
+        _need(picked is None or isinstance(picked, dict) and set(picked) == {"source", "case"}
+              and all(isinstance(v, str) for v in picked.values()), "Choose a listed forecast.")
+        _need(picked is None or self._forecasts is not None, "Forecasts are not available here.")
         self._read()  # A damaged ledger is reported before anything is sent to Kalshi.
         q = self._reader.quote(p["ticker"])
         market = q["market"]
         _need(market["primary"].strip(), "Kalshi returned no settlement rules for this contract.")
 
+        link = None if picked is None else self._forecasts.find(picked["source"], picked["case"], market, _now())
+
         def make(_book, now):
-            return {"market": {k: market[k] for k in MARKET}, "side": side, "count": count, "limit": limit,
+            return {"forecast": link, "market": {k: market[k] for k in MARKET}, "side": side, "count": count, "limit": limit,
                     "reason": reason, "strategy": strategy, "chance": chance, "multiplier": q["multiplier"],
                     "maxCost": charge([[limit, count * 100]], count, q["multiplier"])["paid"] + ROUNDING,
                     "expires": min(now + POLICY["ticketSeconds"], _seconds(market["close"])),
@@ -390,6 +413,7 @@ class PaperOrders:
         _need(p["approved"] is True, "Approve this order explicitly.")
         ticket = self._read().waiting(p["id"], _now())
         q = self._reader.quote(ticket["market"]["ticker"])
+        intact = self._intact(ticket.get("forecast"), q["market"])
 
         def make(book, now):
             # The order can be stopped, rejected or filled while Kalshi answers, so check it again.
@@ -401,6 +425,8 @@ class PaperOrders:
                 return "miss", {"ticket": p["id"], "reason": reason}
             if any(q["market"][k] != current["market"][k] for k in ("event", "primary", "secondary")):
                 return miss("rules")
+            if not intact:
+                return miss("forecast")
             levels = [x for x in offers(q["book"], current["side"]) if x[0] <= current["limit"]]
             count = min(current["count"], sum(size for _, size in levels) // 100)
             if not count:
@@ -413,6 +439,18 @@ class PaperOrders:
         result = self._write(None, make, ticket["market"]["ticker"])
         done = self._read().tickets[p["id"]]
         return {**result, "filledNow": done.get("filled", 0)}
+
+    def _intact(self, link, market) -> bool:
+        if link is None:
+            return True
+        try:
+            return self._forecasts.find(link["source"], link["case"], market, _now()) == link
+        except (ValueError, AttributeError):
+            return False
+
+    def _paperForecasts(self, p):
+        _need(isinstance(p["event"], str) and len(p["event"]) <= 160, "Choose a contract first.")
+        return {"forecasts": [] if self._forecasts is None else self._forecasts.options(p["event"], _now())}
 
     def _paperReject(self, p):
         return self._write("reject", lambda _book, _now: {"ticket": p["id"]})
