@@ -14,7 +14,7 @@ The [study](INVESTMENT.md) asked whether heavy capital spending comes before fas
 
 ## Kalshi paper orders
 
-[Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. A scoreboard shows results by strategy and applies a paper test to rules locked in advance. An order can point to the forecast behind it, and [New York highs](KALSHI-WEATHER.md) are matched to the weather study. Next: the owner reviews the [draft rules for New York highs](NYC-HIGH-PROTOCOL.md). No strategy has been tested here and none is approved. Real orders stay disabled.
+[Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. A scoreboard shows results by strategy and applies a paper test to rules locked in advance. An order can point to the forecast behind it, and [New York highs](KALSHI-WEATHER.md) are matched to the weather study. One page step applies the [draft rules for New York highs](NYC-HIGH-PROTOCOL.md) and records skipped days. Next: the owner accepts and locks those rules. No strategy has been tested here and none is approved. Real orders stay disabled.
 
 ## Phase 54 · Integrated event research
 

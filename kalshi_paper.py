@@ -120,6 +120,7 @@ class _Book:
         self.cash, self.stopped, self.time = START, False, 0
         self.tickets, self.positions, self.settled = {}, {}, []
         self.denied, self.rules, self.locks = [], {}, 0
+        self.skips = []
 
     @property
     def invested(self):
@@ -151,6 +152,14 @@ class _Book:
         _allow((self.invested + amount) * 100 <= equity * POLICY["totalPct"],
                f"This would put more than {POLICY['totalPct']}% of the paper account at risk.")
         _allow(amount <= self.cash, "Not enough paper cash.")
+
+    def looked(self, strategy, event):
+        """The order or skip already recorded for this event under the current rules, if any."""
+        name = score.key(strategy)
+        start = self.rules[name]["seq"] if name in self.rules else 0
+        rows = [t for t in self.tickets.values() if t["market"]["event"] == event and t["id"] > start]
+        rows += [s for s in self.skips if s["event"] == event and s["seq"] > start]
+        return next((r for r in rows if score.key(r["strategy"]) == name), None)
 
     def waiting(self, number, now):
         ticket = self.tickets.get(number) if type(number) is int else None
@@ -224,6 +233,12 @@ class _Book:
             _words(d["rules"], "the rules", 2000)
             self.rules[score.key(d["strategy"])] = {**d, "seq": seq, "time": now}
             self.locks += 1
+        elif kind == "skip":
+            _need(set(d) == {"strategy", "event", "why"})
+            for name, limit in (("strategy", 60), ("event", 160), ("why", 300)):
+                _words(d[name], "a " + name, limit)
+            _need(not self.looked(d["strategy"], d["event"]), "This day already has its one look.")
+            self.skips.append({**d, "seq": seq, "time": now})
         elif kind == "deny":
             self.denied.append({"time": now, "ticker": d["ticker"], "reason": d["reason"]})
         else:
@@ -231,6 +246,20 @@ class _Book:
         # Second calculation: cash must follow from the orders alone.
         _need(self.cash == START + sum(s["net"] for s in self.settled) - self.invested and self.cash >= 0)
         self.time = now
+
+    def rule(self, now):
+        """Where the New York high rule stands today. None where New York time is unavailable."""
+        import nyc_high
+        try:
+            today = nyc_high.when(now)
+        except (ValueError, KeyError, OSError):
+            return None
+        name = score.key(nyc_high.STRATEGY)
+        done = self.looked(nyc_high.STRATEGY, today["event"])
+        lock = self.rules.get(name)
+        return {**today, "state": "done" if done else today["state"], "strategy": nyc_high.STRATEGY,
+                "locked": None if lock is None else lock["time"], "why": (done or {}).get("why", ""),
+                "skipped": sum(score.key(s["strategy"]) == name for s in self.skips)}
 
     def status(self, now):
         equity = self.cash + self.invested
@@ -255,6 +284,7 @@ class _Book:
                                  for p in self.positions.values()), key=lambda p: (p["close"], p["ticker"])),
             "history": [r for r in rows if r["state"] not in ("waiting", "filled")][:200],
             "denied": self.denied[:-21:-1],
+            "skips": self.skips[:-51:-1], "rule": self.rule(now),
             "scoreboard": score.scoreboard(rows[::-1], self.rules, self.locks, START), "proof": score.PROOF,
         }
 
@@ -282,7 +312,7 @@ def _replay(db) -> tuple[_Book, int, str]:
 class PaperOrders:
     """One operator, one ledger. Nothing here can reach an account."""
     ACTIONS = frozenset({"paperStatus", "paperTicket", "paperApprove", "paperReject", "paperStop",
-                         "paperSettle", "paperBackup", "paperRules", "paperForecasts"})
+                         "paperSettle", "paperBackup", "paperRules", "paperForecasts", "paperRule"})
 
     def __init__(self, home, reader, forecasts=None):
         self.path = Path(home) / "kalshi-paper.sqlite3"
@@ -361,7 +391,8 @@ class PaperOrders:
             return _replay(self._open())[0]
 
     def dispatch(self, action, payload):
-        fields = {"paperStatus": set(), "paperForecasts": {"event"}, "paperBackup": set(), "paperReject": {"id"},
+        fields = {"paperStatus": set(), "paperRule": {"optIn"}, "paperForecasts": {"event"}, "paperBackup": set(),
+                  "paperReject": {"id"},
                   "paperStop": {"stopped"}, "paperApprove": {"id", "approved", "optIn"},
                   "paperSettle": {"ticker", "optIn"}, "paperRules": {"strategy", "rules"},
                   "paperTicket": {"ticker", "side", "count", "limit", "reason", "strategy", "chance",
@@ -451,6 +482,49 @@ class PaperOrders:
     def _paperForecasts(self, p):
         _need(isinstance(p["event"], str) and len(p["event"]) <= 160, "Choose a contract first.")
         return {"forecasts": [] if self._forecasts is None else self._forecasts.options(p["event"], _now())}
+
+    def _paperRule(self, _):
+        """Apply the fixed New York high rule once: one waiting order, or one recorded skip."""
+        import nyc_high
+        now = _now()
+        book = self._read()
+        today = book.rule(now)
+        _need(today is not None, "New York time is unavailable on this computer.")
+        _need(today["state"] != "done", "Today's look at the New York high is already recorded.")
+        _need(today["state"] != "early", "The afternoon forecast locks between 2 and 6 PM New York time.")
+
+        def skip(why):
+            return self._write("skip", lambda _book, _now: {
+                "strategy": nyc_high.STRATEGY, "event": today["event"], "why": why})
+        if today["state"] == "late":
+            return skip("Not looked at before 8 PM New York time.")
+        _need(self._forecasts is not None, "Forecasts are not available here.")
+        case = self._forecasts.weather_case(today["case"])
+        if case is None:
+            _need(today["forecastOver"], "The afternoon forecast has not locked yet. Try again later.")
+            return skip("The afternoon forecast is missing.")
+        try:
+            book.ready(now)
+        except Blocked as exc:
+            return skip(str(exc))
+        listed = self._reader.series("KXHIGHNY")
+        _need(not listed["partial"], "Kalshi's list was incomplete. Try again.")
+        contracts = [m for m in listed["markets"] if m["event"] == today["event"]]
+        if not contracts:
+            return skip("No open contracts for that day.")
+        found = nyc_high.decide(case["high"], contracts, listed["multiplier"])
+        order = found["order"]
+        if order is None:
+            return skip(found["why"])
+        try:
+            return self._paperTicket({
+                "ticker": order["ticker"], "side": order["side"], "count": order["count"], "limit": order["limit"],
+                "strategy": nyc_high.STRATEGY, "chance": None, "optIn": True,
+                "forecast": {"source": "weather", "case": today["case"]},
+                "reason": f"{nyc_high.VERSION}: lowest chance {order['chance']:.1%}, "
+                          f"edge {order['edge'] / 100:.1f} cents after fees, forecast high {case['high']}°F."})
+        except Blocked as exc:
+            return skip(str(exc))
 
     def _paperReject(self, p):
         return self._write("reject", lambda _book, _now: {"ticket": p["id"]})

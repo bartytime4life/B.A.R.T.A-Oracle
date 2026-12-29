@@ -66,6 +66,8 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#kpBody")).to_contain_text("Choose a contract")
             expect(p.locator('#top [data-action="export"]')).to_have_count(0)
             get.assert_not_called()
+            expect(p.locator("#kpRule")).to_contain_text("New York high for")
+            expect(p.locator("#kpRule")).to_contain_text("Practice")
             p.click('#kpBody [data-action="go:kalshi"]')
             p.select_option("#ksForm select", "")
             p.fill("#ksForm input", "demo")

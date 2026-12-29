@@ -197,6 +197,11 @@ def _quote(ticker: str) -> dict:
     return {"market": market, "multiplier": _multiplier(series), "book": _book(ticker)}
 
 
+def _series(series: str) -> dict:
+    """Every open contract of one series, with its fee multiplier."""
+    return {"multiplier": _multiplier(series), **_listing(series)}
+
+
 def _result(ticker: str) -> dict:
     """The official result, only once Kalshi has finished settling the contract."""
     row = _single(ticker)
@@ -233,6 +238,11 @@ class KalshiReader:
 
     def quote(self, ticker: str) -> dict:
         return self._contract(_quote, ticker)
+
+    def series(self, series: str) -> dict:
+        if not isinstance(series, str) or not SERIES.fullmatch(series):
+            raise ValueError("Invalid Kalshi ticker.")
+        return self._run(_series, series)
 
     def result(self, ticker: str) -> dict:
         return self._contract(_result, ticker)

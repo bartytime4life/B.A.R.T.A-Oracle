@@ -35,6 +35,10 @@ class Forecasts:
     def _about(row):
         return f"Central Park high for {row['day']}, {row['lead']} forecast {row['high']}°F, {weather.VERSION}"
 
+    def weather_case(self, case):
+        """One pending weather forecast, or None."""
+        return weather.locked_cases(self._home).get(case)
+
     def find(self, source, case, market, now) -> dict:
         """The forecast as it stands now. `chance` is the chance of Yes in hundredths of a percent."""
         if source == "journal":

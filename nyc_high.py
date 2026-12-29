@@ -1,14 +1,29 @@
 """The fixed rule of docs/NYC-HIGH-PROTOCOL.md. It picks at most one paper order and places none."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import kalshi_paper as paper
 import kalshi_weather as weather
 
 VERSION = "NYH1"
+STRATEGY = "NYC high NYH1"
+OPENS, LAST = 14, 20             # New York hours: the afternoon forecast can lock, the rule stops.
+FORECAST_ENDS = 18
 COUNT = 50
 EDGE = 500                    # 5 cents per contract after fees, in $0.0001 units.
 CHEAPEST, DEAREST = 500, 9500  # Buy only between 5 and 95 cents.
 HISTORIES = ("all", "2014", "2015")
+
+
+def when(now: int) -> dict:
+    """Tomorrow's event, and whether the rule may be applied at this moment."""
+    from sources55 import eastern
+    local = datetime.fromtimestamp(now, timezone.utc).astimezone(eastern())
+    day = str(local.date() + timedelta(days=1))
+    state = "early" if local.hour < OPENS else "late" if local.hour >= LAST else "open"
+    return {"event": weather.event_of(day), "case": f"CP55-{day}-afternoon", "day": day, "state": state,
+            "forecastOver": local.hour >= FORECAST_ENDS}
 
 
 def _covers(spans) -> bool:
@@ -19,13 +34,15 @@ def _covers(spans) -> bool:
 
 
 def decide(high: int, contracts: list, multiplier: int) -> dict:
-    """`contracts` are all of one event's contracts, each with ticker, strike, bid and ask."""
+    """`contracts` are all of one event's contracts, each with ticker, strike, primary, bid and ask."""
     try:
         spans = [weather.span(c["strike"]) for c in contracts]
     except ValueError:
         return {"order": None, "why": "A contract's range could not be read."}
     if not _covers(spans):
         return {"order": None, "why": "The contracts do not cover every degree exactly once."}
+    if not all("(CLINYC)" in c["primary"] and "The Weather Company" in c["primary"] for c in contracts):
+        return {"order": None, "why": "Kalshi changed the settlement station or source."}
     rows = []
     for contract, (low, top) in zip(contracts, spans):
         chances = [weather.chance(high, low, top, name) for name in HISTORIES]
