@@ -70,7 +70,7 @@ A strategy is **Practice** until you choose **Lock a strategy's rules**. After t
 | Profit | The low end of a 95% range for the average result per event is above zero, after fees |
 | Largest drop | No more than 15% of the starting paper account |
 
-These numbers are a proposal. They are in `PROOF` at the top of `kalshi_score.py`. Locking saves them with the rules, so changing them later affects only rules locked afterwards.
+The owner confirmed these numbers on December 29, 2026. They are in `PROOF` at the top of `kalshi_score.py`. Locking saves them with the rules, so changing them later affects only rules locked afterwards.
 
 - Every time you lock any rules, the profit check gets stricter for all strategies, because one of many can look good by luck.
 - The range is an approximation. It never assumes less spread than fair prices imply, so a run of small wins on near-certain contracts does not pass too easily. It is less reliable for contracts costing a few cents.
