@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from urllib.parse import urlencode
 
-from physical import CARRIERS, COMPANIES, FMCSA, RefuseRedirect, archive_fleet, canonical, digest, require, save_fleet, snapshot
+from physical import CARRIERS, COMPANIES, FMCSA, RefuseRedirect, Rejected, archive_fleet, canonical, check, digest, require, save_fleet, snapshot
 
 class Unavailable(Exception):
     """A fixed, operator-safe message."""
@@ -31,20 +31,33 @@ def read(url):
     req = Request(url, headers={"User-Agent":"Oracle fleet research","Accept":"application/json"})
     with build_opener(RefuseRedirect()).open(req, timeout=45) as r:
         raw = r.read(500001)
-        require(r.status == 200 and len(raw) <= 500000 and r.headers.get_content_type() == "application/json",
-                "Unexpected response")
+        part = "Release details" if url == META else "Carrier records"
+        check(r.status == 200, part+": unexpected status")
+        check(len(raw) <= 500000, part+": reply too large")
+        check(r.headers.get_content_type() == "application/json", part+": reply is not JSON")
         return raw
 
 
 def collect(folder, now, fetch=read):
-    meta = json.loads(fetch(META))
-    require(meta["id"] == "az4n-8mr2" and meta["metadata"]["custom_fields"]["Common Core 3"]["Rights"] == "public",
-            "Review census access")
-    updated = datetime.fromtimestamp(meta["rowsUpdatedAt"], UTC)
-    require(timedelta() <= now-updated <= timedelta(days=7), "Stale release")
+    try:
+        meta = json.loads(fetch(META))
+        found = meta["id"]
+        rights = meta["metadata"]["custom_fields"]["Common Core 3"]["Rights"]
+        updated = datetime.fromtimestamp(meta["rowsUpdatedAt"], UTC)
+    except Rejected:
+        raise
+    except (ValueError, KeyError, TypeError, IndexError, OverflowError) as exc:
+        raise Rejected("Release details: a field is missing or unreadable") from exc
+    check(found == "az4n-8mr2", "Release details: different dataset")
+    check(rights == "public", "Release details: public access is not stated")
+    check(updated <= now, "Release details: dated in the future")
+    check(now-updated <= timedelta(days=7), "Release details: more than seven days old")
     raw = fetch(API)
-    rows = json.loads(raw)
-    require(isinstance(rows,list) and len(rows)<=len(CARRIERS), "Unexpected carriers")
+    try:
+        rows = json.loads(raw)
+    except ValueError as exc:
+        raise Rejected("Carrier records: unreadable reply") from exc
+    check(isinstance(rows,list) and len(rows)<=len(CARRIERS), "Carrier records: unexpected list")
     values, held = snapshot(rows, updated.date())
     return save_fleet(folder, now.date(), digest(raw), values, held, published=updated.isoformat(), query=API)
 
@@ -70,6 +83,7 @@ def tick(folder, now, fetch=read):
         db.execute("INSERT INTO attempts VALUES(?,?,?)",(stamp,"PENDING",(now+timedelta(hours=6)).isoformat()))
         db.commit()
         due = now + timedelta(hours=6)
+        reason = None
         try:
             collect(folder,now,fetch)
             state = "OK"
@@ -78,12 +92,17 @@ def tick(folder, now, fetch=read):
             state = "HTTP "+str(exc.code)
             due = max(due, retry_after((exc.headers or {}).get("Retry-After","0"),now))
             exc.close()
-        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, IndexError):
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, IndexError) as exc:
             state = "REVIEW"
+            reason = str(exc) if isinstance(exc, Rejected) else "A field is missing or unreadable"
         except (HTTPException, OSError):
             state = "UNAVAILABLE"
         db.execute("UPDATE attempts SET status=?,due=? WHERE at=?",(state,due.isoformat(),stamp))
-        return dict(status=state, due=due.isoformat(), skipped=False)
+        if reason:
+            # A separate table, so an older Oracle can still write to this journal.
+            db.execute("CREATE TABLE IF NOT EXISTS reasons(at TEXT PRIMARY KEY, reason TEXT)")
+            db.execute("INSERT INTO reasons VALUES(?,?)",(stamp,reason))
+        return dict(status=state, due=due.isoformat(), skipped=False, reason=reason)
 
 
 def classify(a, b, day):
@@ -113,7 +132,8 @@ def report(folder, today=None):
         if "attempts" in tables:
             r = db.execute("SELECT at,status,due FROM attempts ORDER BY at DESC LIMIT 1").fetchone()
             if r:
-                result["attempt"] = dict(at=r[0],status=r[1],due=r[2])
+                why = db.execute("SELECT reason FROM reasons WHERE at=?",(r[0],)).fetchone() if "reasons" in tables else None
+                result["attempt"] = dict(at=r[0],status=r[1],due=r[2],reason=why[0] if why else None)
         if "census" not in tables:
             return result
         previous, seen, events = None, {}, {}

@@ -64,9 +64,18 @@ REVENUE = "RevenueFromContractWithCustomerIncludingAssessedTax"
 LIMIT = 12_000_000
 
 
+class Rejected(ValueError):
+    """A failed check, described in fixed words. Never quotes the reply."""
+
+
 def require(ok, reason):
     if not ok:
         raise ValueError(reason)
+
+
+def check(ok, reason):
+    if not ok:
+        raise Rejected(reason)
 
 
 def digest(raw):
@@ -199,12 +208,12 @@ def compile_panel(folder, contact=None):
 
 def _carrier(row, symbol, observed):
     normalize = lambda x: re.sub("[^A-Z0-9]", "", x.upper())
-    require(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3])
+    check(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3])
             and row["status_code"] == "A", "Review identity or authority")
     form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
-    require(form <= observed, "Future MCS-150")
+    check(form <= observed, "Future MCS-150")
     counts = [row[x].strip() for x in ("power_units", "total_drivers")]
-    require(all(re.fullmatch("[0-9]{1,7}", x) for x in counts), "Invalid census count")
+    check(all(re.fullmatch("[0-9]{1,7}", x) for x in counts), "Invalid census count")
     return dict(dot=CARRIERS[symbol][2], form=form.isoformat(), units=int(counts[0]), drivers=int(counts[1]))
 
 
@@ -221,14 +230,15 @@ def snapshot(rows, observed):
         if not symbol:
             continue
         try:
-            require(symbol not in results and symbol not in held, "Duplicate carrier")
+            check(symbol not in results and symbol not in held, "Duplicate carrier")
             results[symbol] = _carrier(row, symbol, observed)
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
             if symbol in COMPANIES:
-                raise
+                reason = str(exc) if isinstance(exc, Rejected) else "A field is missing or unreadable"
+                raise Rejected(f"{symbol}: {reason}") from exc
             results.pop(symbol, None)
             held.add(symbol)
-    require(COMPANIES.keys() <= results.keys(), "Both original carriers required")
+    check(COMPANIES.keys() <= results.keys(), "Both original carriers required")
     return results, sorted(CARRIERS.keys() - results.keys())
 
 
@@ -249,7 +259,7 @@ def archive_fleet(folder, filename, observed):
 
 
 def save_fleet(folder, observed, sha, data, held=(), **extra):
-    require(observed <= datetime.now(timezone.utc).date(), "Future observation")
+    check(observed <= datetime.now(timezone.utc).date(), "Future observation")
     with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS census(day TEXT PRIMARY KEY, body TEXT NOT NULL, received TEXT NOT NULL)")
         db.execute("BEGIN IMMEDIATE")
@@ -275,14 +285,14 @@ def save_fleet(folder, observed, sha, data, held=(), **extra):
         encoded = canonical(receipt)
         if latest and encoded == latest[1]:
             return dict(receipt, repeated=True)
-        require(not latest or observed.isoformat() > latest[0], "Older or revised snapshot needs manual review")
+        check(not latest or observed.isoformat() > latest[0], "Older or revised snapshot needs manual review")
         changes = {}
         if latest:
             last = json.loads(latest[1])
             if "published" in extra and "published" in last:
-                require(extra["published"] >= last["published"], "Publication regressed")
+                check(extra["published"] >= last["published"], "Publication regressed")
             for symbol in COMPANIES:
-                require(symbol not in problems, problems.get(symbol))
+                check(symbol not in problems, f"{symbol}: {problems.get(symbol)}")
             for symbol, row in data.items():
                 if symbol not in previous:
                     continue  # A new carrier starts with no history

@@ -46,7 +46,7 @@ ODFL and JBHT must be present and valid, as before. If any other carrier is miss
 
 **Counts can be old.** The registry [suspended enforcement of its two-year update](https://www.fmcsa.dot.gov/registration/temporary-suspension-biennial-update-requirement) while it moves to a new system. The notice was last updated September 10, 2026 and gives no end date. An unchanged count means little.
 
-The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit.
+The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit. If Oracle rejects the reply, the page names the check that failed. The reason is saved with the attempt and never quotes the reply.
 
 ### Offline delivery
 

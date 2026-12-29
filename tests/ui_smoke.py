@@ -344,6 +344,9 @@ def check_news(browser, screenshots=None):
             with patch("fleet_watch.tick", side_effect=OSError("private path")):
                 p.click("#nwTruckLoad")
                 expect(p.locator("#nwStatus")).to_contain_text("truck journal is busy")
+            with patch("fleet_watch.tick", return_value=dict(status="REVIEW", due="2026-01-06T00:00:00+00:00", skipped=False, reason="Release details: <b>test</b>")):
+                p.click("#nwTruckLoad")
+                expect(p.locator("#nwTrucks")).to_contain_text("Reason: Release details: <b>test</b>.")
             carriers = {k: dict(dot=c[2], form="2026-01-05", units=900, drivers=800) for k, c in physical.CARRIERS.items() if k != "KNX"}
             physical.save_fleet(Path(tmp), dt.date(2026, 1, 6), "0" * 64, carriers, ["KNX"])
             with patch("fleet_watch.tick", return_value=dict(status="OK", due="2026-01-07T00:00:00+00:00", skipped=False)):
