@@ -18,7 +18,7 @@ The question: can Oracle's locked forecast of the Central Park high beat Kalshi'
 | Size | 50 contracts, at a limit equal to the price seen |
 | Exit | Hold to Kalshi's final result |
 
-`nyc_high.py` applies the rule. A person approves each order as usual, and links the forecast to it.
+`nyc_high.py` applies the rule. On **Kalshi paper orders**, choose **Apply the rule** once each evening. Oracle writes one order with its forecast linked, or records why it skipped the day. A person approves or rejects each order as usual.
 
 **Why three ways.** Past forecasts ran 0.8°F too cool in 2014 and 2.0°F in 2015. An edge that exists only under one year's errors may be an artifact. Taking the worst case trades less often but does not need newer data.
 
@@ -32,7 +32,7 @@ The question: can Oracle's locked forecast of the Central Park high beat Kalshi'
 - no contract has enough edge
 - the paper account's limits refuse the order, or paper trading is stopped
 
-Never use another forecast, a guess, a second contract or a second try. An order that is not filled stays unfilled. Partial fills count. Write down each skipped day and the reason.
+Never use another forecast, a guess, a second contract or a second try. An order that is not filled stays unfilled. Partial fills count. Oracle records each skipped day it was asked about, with the reason. A day when nobody opened the page leaves no record, so its absence shows a gap.
 
 ## Results
 

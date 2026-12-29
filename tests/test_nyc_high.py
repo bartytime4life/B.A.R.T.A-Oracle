@@ -2,17 +2,22 @@
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
 
 import kalshi_weather as weather
 import nyc_high
+from kalshi_links import Forecasts
+from test_kalshi import listing, market
+import test_kalshi_paper as paper
 
+RULES = "Synthetic high recorded at New York City (CLINYC) according to The Weather Company."
 STRIKES = [["less", None, 40], ["between", 40, 41], ["between", 42, 43], ["between", 44, 45],
            ["between", 46, 47], ["greater", 47, None]]
 
 
 def event(prices, strikes=STRIKES):
     """`prices` are Yes bid and ask per contract."""
-    return [{"ticker": f"KXHIGHNY-30JAN01-{i}", "strike": s, "bid": b, "ask": a}
+    return [{"ticker": f"KXHIGHNY-30JAN01-{i}", "strike": s, "bid": b, "ask": a, "primary": RULES}
             for i, (s, (b, a)) in enumerate(zip(strikes, prices))]
 
 
@@ -62,6 +67,11 @@ class RuleTests(unittest.TestCase):
         only[2] = (None, 499)
         self.assertIsNone(nyc_high.decide(43, event(only), 100)["order"])
 
+    def test_changed_settlement_rules_skip_the_day(self):
+        contracts = event([(900, 1000)] * 6)
+        contracts[3]["primary"] = contracts[3]["primary"].replace("The Weather Company", "Another source")
+        self.assertIn("changed", nyc_high.decide(43, contracts, 100)["why"])
+
     def test_list_order_does_not_change_the_choice(self):
         contracts = event([(900, 1000)] * 6)
         self.assertEqual(nyc_high.decide(43, contracts, 100), nyc_high.decide(43, contracts[::-1], 100))
@@ -77,6 +87,132 @@ class RuleTests(unittest.TestCase):
         text = (Path(nyc_high.__file__).parent / "docs/NYC-HIGH-PROTOCOL.md").read_text(encoding="utf-8")
         rules = re.search(r"```text\n(.*?)\n```", text, re.S)[1]
         self.assertTrue(rules.startswith(nyc_high.VERSION) and len(rules) <= 2000)
+
+
+class DailyStepTests(unittest.TestCase):
+    """The paper clock starts on 2030-01-01 at 00:00 UTC, which is 7 PM on December 31 in New York."""
+    for _name in ("open", "approve"):
+        locals()[_name] = getattr(paper.PaperOrderTests, _name)
+    CASE = {"case": "CP55-2030-01-01-afternoon", "day": "2030-01-01", "lead": "afternoon", "high": 43,
+            "registered": "2029-12-31T20:10:00.000000Z", "receipt": "a" * 64}
+
+    def setUp(self):
+        self.asks = dict.fromkeys(range(6), "0.9700")
+        self.asks[2] = "0.1000"
+        paper.PaperOrderTests.setUp(self)
+        self.no, self.yes = [["0.9000", "500.00"]], []
+        self.cases = {self.CASE["case"]: self.CASE}
+        held = patch.object(weather, "locked_cases", side_effect=lambda _home: self.cases)
+        held.start()
+        self.addCleanup(held.stop)
+        self.desk._forecasts = Forecasts(self.home, lambda: [])
+
+    def rows_now(self):
+        result = []
+        for i, (kind, floor, cap) in enumerate(STRIKES):
+            ask = self.asks[i]
+            result.append(market(f"KXHIGHNY-30JAN01-{i}", rules_primary=RULES, strike_type=kind, floor_strike=floor,
+                                 cap_strike=cap, yes_bid_dollars="0.0000", yes_ask_dollars=ask,
+                                 no_bid_dollars=f"{1 - float(ask):.4f}", no_ask_dollars="1.0000",
+                                 yes_bid_size_fp="0.00", yes_ask_size_fp="500.00"))
+        return result
+
+    def reply(self, url):
+        self.calls.append(url)
+        if "/series/" in url:
+            return {"series": {"ticker": "KXHIGHNY", "fee_type": "quadratic", "fee_multiplier": 1}}
+        if "/orderbook" in url:
+            return {"orderbook_fp": {"yes_dollars": self.yes, "no_dollars": self.no}}
+        if "?" in url:
+            return listing(*self.rows_now())
+        return {"market": next(r for r in self.rows_now() if r["ticker"] == url.rsplit("/", 1)[1])}
+
+    def apply(self):
+        return self.desk.dispatch("paperRule", {"optIn": True})
+
+    def test_it_writes_one_order_and_never_a_second(self):
+        done = self.apply()
+        order = done["waiting"][0]
+        self.assertEqual((order["market"]["ticker"], order["side"], order["count"], order["limit"], order["strategy"]),
+                         ("KXHIGHNY-30JAN01-2", "yes", 50, 1000, "NYC high NYH1"))
+        self.assertEqual((order["forecast"]["case"], done["rule"]["state"], done["positions"]),
+                         (self.CASE["case"], "done", []))
+        calls = len(self.calls)
+        with self.assertRaisesRegex(ValueError, "already recorded"):
+            self.apply()
+        self.assertEqual(self.approve(order["id"])["filledNow"], 50)
+        with self.assertRaisesRegex(ValueError, "already recorded"):
+            self.apply()
+        self.assertGreater(calls, 0)
+
+    def test_a_day_without_an_edge_is_recorded_once(self):
+        self.asks[2] = "0.9700"
+        done = self.apply()
+        self.assertEqual((done["waiting"], len(done["skips"]), done["rule"]["state"]), ([], 1, "done"))
+        self.assertIn("edge", done["skips"][0]["why"])
+        self.asks[2] = "0.1000"
+        with self.assertRaisesRegex(ValueError, "already recorded"):
+            self.apply()
+        self.now += 86400
+        status = self.desk.dispatch("paperStatus", {})
+        self.assertEqual((status["rule"]["state"], status["rule"]["skipped"]), ("open", 1))
+
+    def test_missing_forecast(self):
+        self.cases = {}
+        self.assertIn("missing", self.apply()["skips"][0]["why"])
+        self.assertEqual(self.calls, [])
+
+    def test_hours(self):
+        self.now -= 6 * 3600  # 1 PM
+        with self.assertRaisesRegex(ValueError, "between 2 and 6 PM"):
+            self.apply()
+        self.now += 2 * 3600  # 3 PM, before the forecast locks
+        self.cases = {}
+        with self.assertRaisesRegex(ValueError, "not locked yet"):
+            self.apply()
+        self.assertEqual(self.desk.dispatch("paperStatus", {})["skips"], [])
+        self.now += 5 * 3600  # 8 PM
+        self.assertIn("8 PM", self.apply()["skips"][0]["why"])
+        self.assertEqual(self.calls, [])
+
+    def during_quote(self, action):
+        """Do something while Kalshi's answer for the order is on its way."""
+        quote = self.desk._reader.quote
+
+        def slow(ticker):
+            self.desk._reader.quote = quote
+            action()
+            return quote(ticker)
+        self.desk._reader.quote = slow
+
+    def test_a_second_window_cannot_write_a_second_order(self):
+        self.during_quote(self.apply)
+        with self.assertRaisesRegex(ValueError, "already recorded"):
+            self.apply()
+        status = self.desk.dispatch("paperStatus", {})
+        self.assertEqual((len(status["waiting"]), status["skips"]), (1, []))
+
+    def late_prices(self, wait):
+        self.now += 3599  # 7:59:59 PM
+        day = self.desk.dispatch("paperStatus", {})["rule"]["event"]
+        self.during_quote(lambda: setattr(self, "now", self.now + wait))
+        done = self.apply()
+        self.assertEqual((done["waiting"], done["skips"][0]["event"]), ([], day))
+        self.assertIn("after 8 PM", done["skips"][0]["why"])
+
+    def test_prices_after_the_cutoff_skip_the_day(self):
+        self.late_prices(2)
+
+    def test_prices_after_midnight_skip_the_day_they_were_for(self):
+        self.late_prices(5 * 3600)
+
+    def test_a_stopped_account_skips_and_locking_allows_a_counted_look(self):
+        self.desk.dispatch("paperStop", {"stopped": True})
+        self.assertIn("stopped", self.apply()["skips"][0]["why"])
+        self.desk.dispatch("paperStop", {"stopped": False})
+        locked = self.desk.dispatch("paperRules", {"strategy": nyc_high.STRATEGY, "rules": "Synthetic"})
+        self.assertEqual(locked["rule"]["state"], "open")
+        self.assertEqual(len(self.apply()["waiting"]), 1)
 
 
 if __name__ == "__main__":

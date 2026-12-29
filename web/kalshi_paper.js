@@ -115,6 +115,24 @@ function paperOrders() {
     </section>`;
   }
 
+  function rule(s) {
+    const r = s.rule;
+    if (!r) return "";
+    const text = {
+      early: "The afternoon forecast locks between 2 and 6 PM New York time. Come back then.",
+      open: "Oracle can apply the rule now. It writes one order for you to approve, or records why it skipped the day.",
+      late: "It is past 8 PM in New York. Record the day as skipped.",
+      done: r.why ? "Skipped · " + esc(r.why) : "Order written. Its result appears below.",
+    }[r.state];
+    return `<section class="card stack" id="kpRule"><div class="split"><h2>New York high for ${esc(r.day)}</h2>
+        ${tag(r.locked ? "Rules locked" : "Practice", r.locked ? "glow" : "")}</div>
+      <p>${text}</p>
+      ${r.locked ? "" : `<p>Orders count toward the paper test only after you lock the rules for ${esc(r.strategy)}.</p>`}
+      ${r.state === "open" || r.state === "late" ? `<div><button type="button" id="kpApply" class="primary">${r.state === "late" ? "Record skipped day" : "Apply the rule"}</button></div>` : ""}
+      ${s.skips.length ? `<details><summary>Skipped days · ${r.skipped}</summary>
+        ${lines(s.skips.map(x => [esc(x.event), esc(x.why)]))}</details>` : ""}</section>`;
+  }
+
   function proof(x) {
     const t = x.test, p = t.proof;
     const mark = ok => ok ? "Met" : "Not met";
@@ -164,6 +182,7 @@ function paperOrders() {
         ${metric("Paper cash", cash(s.cash), cash(s.start) + " to start")}
         ${metric("In open positions", cash(s.invested), s.positions.length + (s.positions.length === 1 ? " contract" : " contracts"))}
         ${metric("Settled result", cash(s.net), "After fees", tone(s.net))}</div>
+      ${rule(s)}
       ${s.waiting.map(ticket).join("")}
       <div class="columns equal">${form(s)}
         <section class="card stack"><h2>Limits</h2>
@@ -220,6 +239,11 @@ function paperOrders() {
       };
       el.querySelector('[data-do="reject"]').onclick = () => send("paperReject", { id }, () => "Order rejected.");
     });
+    const apply = $("#kpApply");
+    if (apply) apply.onclick = () => {
+      say("Reading the forecast and today’s prices…");
+      send("paperRule", { optIn: true }, d => d.rule.why ? "Day skipped. " + d.rule.why : "Order written. It needs your approval below.");
+    };
     const rules = $("#kpRules");
     rules.onsubmit = e => {
       e.preventDefault();
