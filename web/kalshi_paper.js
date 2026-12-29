@@ -6,6 +6,10 @@ const paperStates = {
   settled: ["Settled", "glow"], rejected: ["Rejected", ""], expired: ["Expired", ""],
   missed: ["Not filled", "gold"], stopped: ["Cancelled", ""],
 };
+const paperProof = {
+  collecting: ["Collecting results", "gold"], unproven: ["Not proven", ""],
+  failed: ["Failed", "red"], passed: ["Passed on paper", "glow"],
+};
 
 function paperOrders() {
   main.innerHTML = title("Kalshi paper orders", "Real prices · Pretend money · You approve every order",
@@ -80,7 +84,8 @@ function paperOrders() {
           <label>Your chance it pays (%)<input type="number" name="chance" min="0" max="100" step="0.01" placeholder="Optional" ${off}></label>
         </div>
         <label>Why this order?<textarea name="reason" maxlength="500" required ${off}></textarea></label>
-        <label>Strategy<input name="strategy" maxlength="60" value="My own idea" required ${off}></label>
+        <label>Strategy<input name="strategy" maxlength="60" value="My own idea" list="kpStrategies" required ${off}></label>
+        <datalist id="kpStrategies">${s.scoreboard.map(x => `<option value="${esc(x.strategy)}"></option>`).join("")}</datalist>
         <div class="row"><button class="primary" ${off}>Write order</button>${button("go:kalshi", "Choose another contract")}</div>
       </form>
       <p>Nothing is bought yet. The order waits for your approval for up to 24 hours, or until the contract closes.</p></section>`;
@@ -100,6 +105,44 @@ function paperOrders() {
       <div class="row"><button type="button" class="primary" data-do="approve">Approve paper order</button>
         <button type="button" data-do="reject">Reject</button></div>
     </section>`;
+  }
+
+  function proof(x) {
+    const t = x.test, p = t.proof;
+    const mark = ok => ok ? "Met" : "Not met";
+    return `<details class="kpProof"><summary>${esc(x.strategy)} · ${t.events} of ${p.events} events</summary>
+      <div>${lines([
+        [`Settled results on ${p.events} different events`, t.checks.events ? "Met" : t.events + " so far"],
+        ["Average result per event, after fees", t.mean == null ? "Needs 2 events" : cash(t.mean)],
+        ["Likely range of that average", t.low == null ? "—" : cash(t.low) + " to " + cash(t.high)],
+        ["Low end of the range is above zero", t.low == null ? "—" : mark(t.checks.profit)],
+        [`Largest drop, up to ${cash(t.dropLimit)}`, cash(t.drop) + " · " + mark(t.checks.drop)]])}</div>
+      <p>The range uses ${p.confidencePct}% certainty${t.tries > 1 ? `, made stricter because rules have been locked ${t.tries} times` : ""}. Counts only orders written after ${when(t.locked)}.</p>
+      <p>Locked rules · ${esc(t.rules)}</p>
+      ${t.state === "passed" ? "<p>Passing does not turn on real orders. That needs your separate decision.</p>" : ""}</details>`;
+  }
+
+  function board(s) {
+    const extra = c => [["filled", "open"], ["waiting", "waiting"], ["missed", "not filled"], ["rejected", "rejected"],
+      ["expired", "expired"], ["stopped", "cancelled"]].filter(([k]) => c[k]).map(([k, word]) => c[k] + " " + word).join(" · ");
+    const average = micros => micros == null ? "—" : cents(Math.round(micros / 100));
+    return `<section class="card stack" id="kpBoard"><h2>Scoreboard by strategy</h2>
+      ${s.scoreboard.length ? table(["Strategy", "Settled", "Won", "Average price paid", "Average paid out", "Fees", "Result after fees", "Paper test"],
+        s.scoreboard.map(x => [esc(x.strategy) + (extra(x.counts) ? "<br><small>" + extra(x.counts) + "</small>" : ""),
+          x.counts.settled, x.won, average(x.implied), average(x.actual), cash(x.fees),
+          `<b class="${x.counts.settled ? tone(x.net) : ""}">${cash(x.net)}</b>`,
+          x.test ? tag(...paperProof[x.test.state]) : tag("Practice")]))
+        : "<p>Each strategy appears here after its first order.</p>"}
+      <p>The average price paid is the chance the market gave you, before fees. A strategy earns money only when the average paid out is higher by more than the fees.</p>
+      ${s.scoreboard.filter(x => x.test).map(proof).join("")}
+      <details id="kpLock"><summary>Lock a strategy’s rules</summary>
+        <form id="kpRules" class="stack">
+          <p>Write exactly when it buys, which side, how many and at what price. Only orders written after you lock the rules count toward the paper test. Locking again restarts the count and makes the test stricter for every strategy.</p>
+          <label>Strategy<input name="strategy" maxlength="60" list="kpStrategies" required></label>
+          <label>Rules<textarea name="rules" maxlength="2000" required></textarea></label>
+          <p>To pass: results on ${s.proof.events} different events, a ${s.proof.confidencePct}% range that stays above zero after fees, and no drop over ${s.proof.dropPct}% of the starting account.</p>
+          <div><button>Lock rules</button></div>
+        </form></details></section>`;
   }
 
   const outcome = t => t.state === "settled" ? `<b class="${tone(t.net)}">${cash(t.net)}</b>` : esc(t.note || "—");
@@ -127,6 +170,7 @@ function paperOrders() {
           s.positions.map(p => [name(p) + "<br><small>" + esc(p.ticker) + "</small>", side(p.side), p.count, cash(p.paid), usd(p.count), when(p.close)]))
           : "<p>No open positions.</p>"}
         <p>Positions are held until Kalshi settles the contract. Selling early is not available yet.</p></section>
+      ${board(s)}
       <section class="card stack"><div class="split"><h2>Past orders</h2><button type="button" id="kpBackup">Back up paper orders</button></div>
         ${s.history.length ? table(["Order", "Contract", "Contracts", "Strategy", "Outcome", "Result"],
           s.history.map(t => [t.id, side(t.side) + " · " + name(t.market) + "<br><small>" + esc(t.market.ticker) + "</small>",
@@ -168,6 +212,19 @@ function paperOrders() {
       };
       el.querySelector('[data-do="reject"]').onclick = () => send("paperReject", { id }, () => "Order rejected.");
     });
+    const rules = $("#kpRules");
+    rules.onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (busyHere) return;
+      const v = Object.fromEntries(new FormData(rules));
+      send("paperRules", v, () => "Rules locked. New orders for this strategy count from now.").then(d => {
+        const again = $("#kpRules");
+        if (d || !again) return;
+        $("#kpLock").open = true;
+        for (const [key, value] of Object.entries(v)) again.elements[key].value = value;
+      });
+    };
     const settle = $("#kpSettle");
     if (settle) settle.onclick = async () => {
       let paid = 0, open = 0;

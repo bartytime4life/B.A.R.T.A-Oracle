@@ -89,6 +89,23 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click("#kpSettle")
             expect(p.locator("#kpNotice")).to_contain_text("1 settled")
             expect(p.locator("#kpBody")).to_contain_text("$3.76")
+            board = p.locator("#kpBoard")
+            expect(board.locator("tbody tr")).to_contain_text(["Practice"])
+            expect(board.locator("tbody tr")).to_contain_text(["23.5¢"])
+            p.click("#kpLock summary")
+            p.fill('#kpRules [name="strategy"]', "Synthetic <b>rule</b>")
+            p.fill('#kpRules [name="rules"]', "Buy one Yes below 20 cents")
+            p.click("#kpRules button")
+            expect(p.locator("#kpNotice")).to_contain_text("Rules locked")
+            expect(board.locator("tbody tr")).to_have_count(2)
+            expect(board.locator("tbody b b")).to_have_count(0)
+            p.click(".kpProof summary")
+            expect(p.locator(".kpProof")).to_contain_text("0 so far")
+            for width in (390, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+                if shots:
+                    p.screenshot(path=f"{shots}/board-{width}.png", full_page=True)
             if shots:
                 p.screenshot(path=f"{shots}/paper-settled.png", full_page=True)
             final.clear()

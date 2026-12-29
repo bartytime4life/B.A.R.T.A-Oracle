@@ -45,7 +45,30 @@ Kalshi's [Developer Agreement](https://kalshi.com/developer-agreement) allows st
 
 ## What the results mean
 
-A paper profit does not show that a strategy works. Results need enough settled orders, on different events, under rules fixed in advance. The page does not judge strategies yet.
+A paper profit alone does not show that a strategy works. The **Scoreboard by strategy** adds up every order under the strategy name you gave it. Losing, rejected, expired and unfilled orders stay visible.
+
+**Average price paid** is the chance the market gave you, before fees. **Average paid out** is what those contracts returned. A strategy earns money only when the second is higher by more than the fees.
+
+### The paper test
+
+A strategy is **Practice** until you choose **Lock a strategy's rules**. After that, only orders written later count. Locking again restarts the count.
+
+| Check | To pass |
+|---|---|
+| Record | Settled results on 200 different events. Several orders on one event count as one result. |
+| Profit | The low end of a 95% range for the average result per event is above zero, after fees |
+| Largest drop | No more than 15% of the starting paper account |
+
+These numbers are a proposal. They are in `PROOF` at the top of `kalshi_score.py`. Locking saves them with the rules, so changing them later affects only rules locked afterwards.
+
+- Every time you lock any rules, the profit check gets stricter for all strategies, because one of many can look good by luck.
+- The range is an approximation. It never assumes less spread than fair prices imply, so a run of small wins on near-certain contracts does not pass too easily. It is less reliable for contracts costing a few cents.
+- It treats events as independent. Results driven by the same news or weather are less certain than the range suggests.
+- Checking the board often gives luck more chances to look like a pass.
+- An event counts once all of the strategy's orders on it have settled. Use **Check results** regularly.
+- Oracle cannot check that an order followed the written rules. That is up to you.
+
+**Passed on paper** does not turn on real orders. Oracle still cannot place one.
 
 ## Test without contacting Kalshi
 

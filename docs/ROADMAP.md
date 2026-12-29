@@ -14,7 +14,7 @@ The [study](INVESTMENT.md) asked whether heavy capital spending comes before fas
 
 ## Kalshi paper orders
 
-[Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. Next: a scoreboard by strategy, then one strategy with rules fixed in advance. No strategy has been tested here and none is approved. Real orders stay disabled.
+[Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. A scoreboard shows results by strategy and applies a paper test to rules locked in advance. Next: one strategy with its own fixed rules. No strategy has been tested here and none is approved. Real orders stay disabled.
 
 ## Phase 54 · Integrated event research
 
