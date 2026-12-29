@@ -1,6 +1,6 @@
 # Kalshi markets in Oracle
 
-The viewer lets a Kalshi member inspect public event contracts for their own trading. Review the [Kalshi Developer Agreement](https://kalshi.com/developer-agreement), especially sections 3 and 4, before using it. The public endpoints work without a key. Keep data private. Public market queries never access private files. The optional private balance view is separate. Neither path supports orders or transfers.
+The viewer lets a Kalshi member inspect public event contracts for their own trading. Review the [Kalshi Developer Agreement](https://kalshi.com/developer-agreement), especially sections 3 and 4, before using it. The public endpoints work without a key. Keep data private. Public market queries never access private files. The optional private balance view is separate. Neither path supports real orders or transfers. [Paper orders](KALSHI-PAPER.md) use the same public prices and pretend money.
 
 ## Open a market
 
@@ -26,6 +26,8 @@ Only the local app's session-protected `POST /api` accepts the `kalshi` action. 
 |---|---|---|
 | Load markets | `GET /markets?series_ticker=…&status=open&limit=500` | Up to three pages using the returned cursor |
 | Load bids | `GET /markets/{ticker}/orderbook?depth=5` | One book for the selected contract |
+| Write or approve a paper order | `GET /markets/{ticker}`, `GET /series/{series}` and the order book | One of each per click |
+| Check results | `GET /markets/{ticker}` | One per open paper position |
 
 The public reader rejects redirects, limits responses to 2 MiB per page and uses an eight-second socket timeout. One request runs at a time. After rate limits, network errors or HTTP 5xx errors, wait before retrying manually. The cooldown starts at two seconds and doubles up to one minute. There is no background retry or polling.
 

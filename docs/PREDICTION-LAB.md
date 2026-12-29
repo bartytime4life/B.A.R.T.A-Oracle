@@ -36,7 +36,7 @@ Each hypothetical purchase consumes up to five visible opposite bid levels at th
 
 For a hypothetical direct-member purchase of one contract at 50 cents with a multiplier of one, the model fee is $0.0175, loss at zero payout is $0.5175 and break-even probability is 51.75%. The sensitivity chart shows expected net at the central and boundary probabilities, clipping probabilities to zero and one. No probability is estimated from private funds. No fills are guaranteed.
 
-The calculator abstains when either receipt reaches two minutes old, the scheduled close has passed, primary rules are missing, book or quotes are incomplete, the depth is inadequate, or inputs are unconfirmed. The two-minute bound is a local display rule. A fresh receipt cannot certify an executable price. Refresh requests are manual. Exchange responses remain in the view and never populate the journal, paper accounting, backups or model inputs.
+The calculator abstains when either receipt reaches two minutes old, the scheduled close has passed, primary rules are missing, book or quotes are incomplete, the depth is inadequate, or inputs are unconfirmed. The two-minute bound is a local display rule. A fresh receipt cannot certify an executable price. Refresh requests are manual. Exchange responses remain in the view and never populate the journal, the LAB paper desk or model inputs. A [Kalshi paper order](KALSHI-PAPER.md) saves the prices it used in its own ledger.
 
 ## Reproduce the checks
 

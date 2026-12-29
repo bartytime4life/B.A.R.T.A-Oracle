@@ -1,6 +1,7 @@
 "use strict";
 
 // All exchange state belongs to this view. Never send it to the journal or report.
+// A paper order takes only the ticker from here. The server fetches its own prices.
 function kalshiMarkets() {
   main.innerHTML = title("Kalshi markets", "Event contracts · Manual snapshots", tag("Read only", "glow"));
   if (!connected) {
@@ -70,9 +71,11 @@ function kalshiMarkets() {
       <div>${lines([["24h volume", quantity(m.volume24h)], ["Open interest", quantity(m.openInterest)]])}</div>
       <details><summary>Contract rules</summary><p>${esc(m.primary || "Primary rules unavailable.")}</p>
         ${m.secondary ? `<p>${esc(m.secondary)}</p>` : ""}</details>
+      <div>${button("go:paperOrders", "Write paper order", "primary", 'id="ksPaper"')}</div>
       <div class="split"><h3>Order book</h3><button type="button" id="ksBook">Load bids</button></div>
       <div id="ksDepth" class="stack" role="status"><p>Depth is a separate snapshot. It may differ from the listing.</p></div>
       <hr><div id="ksLab" class="stack"></div>`;
+    $("#ksPaper").onclick = () => { paperPick = { market: m }; };
     const updateLab = contractPanel($("#ksLab"), m, received, rows, when);
     const book = $("#ksBook"), depth = $("#ksDepth");
     book.onclick = async () => {

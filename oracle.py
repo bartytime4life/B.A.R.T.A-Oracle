@@ -21,6 +21,7 @@ from core import Core
 from storage import exclusive_ledger, ledger_home
 from connections import Connections, Refused
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
+from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -36,6 +37,7 @@ STATIC = {
     "/cpi.js": "cpi.js",
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
+    "/kalshi_paper.js": "kalshi_paper.js",
     "/connections.js": "connections.js",
     "/news.js": "news.js",
     "/physical.js": "physical.js",
@@ -205,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             action, payload = _parse(data)
             if action == "kalshi":
                 result = self.server.kalshi.read(payload)
+            elif action in PaperOrders.ACTIONS:
+                result = self.server.orders.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
                 result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
@@ -292,6 +296,7 @@ class OracleServer(ThreadingHTTPServer):
             self.launch_url = f"{self.origin}/#{self.token}"
             self.fleet_home = Path(home).expanduser()
             self.kalshi = KalshiReader()
+            self.orders = PaperOrders(self.fleet_home, self.kalshi)
             self.news = NewsDesk(self.fleet_home)
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
@@ -308,6 +313,8 @@ class OracleServer(ThreadingHTTPServer):
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()
+        if hasattr(self, "orders"):
+            self.orders.close()
         try:
             if hasattr(self, "core"):
                 self.core.close()

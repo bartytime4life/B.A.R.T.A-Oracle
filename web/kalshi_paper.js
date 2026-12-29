@@ -1,0 +1,210 @@
+"use strict";
+
+// Paper orders on real contracts. The server fetches prices itself and never takes them from this page.
+let paperPick = null;
+const paperStates = {
+  settled: ["Settled", "glow"], rejected: ["Rejected", ""], expired: ["Expired", ""],
+  missed: ["Not filled", "gold"], stopped: ["Cancelled", ""],
+};
+
+function paperOrders() {
+  main.innerHTML = title("Kalshi paper orders", "Real prices · Pretend money · You approve every order",
+    '<span id="kpTop" class="row"></span>');
+  if (!connected) {
+    main.innerHTML += `<section class="card stack"><h2>Offline preview</h2>
+      <p>Start the local Python app to write and approve paper orders. No orders or prices are bundled here.</p></section>`;
+    return;
+  }
+  main.insertAdjacentHTML("beforeend", `<div id="kalshiPaper" class="stack">
+    <p id="kpNotice" class="note" role="status">Checking paper orders…</p>
+    <div id="kpBody" class="stack"></div></div>`);
+  const view = $("#kalshiPaper"), notice = $("#kpNotice"), body = $("#kpBody"), top = $("#kpTop");
+  const clock = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric",
+    minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
+  const when = value => clock.format(new Date(typeof value === "number" ? value * 1000 : value));
+  const cash = micros => usd(micros / 1e6);
+  // Round a cost up, so the page never shows less than the order can cost.
+  const most = micros => usd(Math.ceil(micros / 1e4) / 100);
+  const cents = units => units == null ? "—" : (units / 100).toFixed(2).replace(/\.?0+$/, "") + "¢";
+  const side = value => value === "yes" ? "Yes" : "No";
+  const name = m => esc(m.label || m.title || m.ticker);
+  let busyHere = false;
+
+  function say(text, bad = false) {
+    notice.textContent = text;
+    notice.classList.toggle("red", bad);
+    notice.hidden = !text;
+  }
+
+  async function send(action, payload = {}, done = () => "") {
+    if (busyHere) return null;
+    busyHere = true;
+    view.querySelectorAll("button, input, select, textarea").forEach(el => { el.disabled = true; });
+    try {
+      const data = await api(action, payload);
+      if (!view.isConnected) return null;
+      busyHere = false;
+      render(data);
+      say(done(data));
+      return data;
+    } catch (err) {
+      busyHere = false;
+      if (!view.isConnected) return null;
+      const message = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+      if (action === "paperStatus") {
+        body.innerHTML = "";
+        top.innerHTML = "";
+      } else {
+        // The order may have been saved before the reply was lost, so show the ledger as it is.
+        await send("paperStatus");
+      }
+      if (view.isConnected) say(message, true);
+      return null;
+    }
+  }
+
+  function form(s) {
+    if (!paperPick) return `<section class="card stack"><h2>New paper order</h2>
+      <p>Open Kalshi markets, load a series and pick a contract. Then choose <b>Write paper order</b>.</p>
+      <div>${button("go:kalshi", "Choose a contract", "primary")}</div></section>`;
+    const m = paperPick.market, noAsk = m.bid == null ? null : 10000 - m.bid;
+    const off = s.blocked ? "disabled" : "";
+    return `<section class="card stack"><div><div class="eyebrow">${esc(m.ticker)}</div><h2>${esc(m.title || m.ticker)}</h2>
+        ${m.label ? `<p>${esc(m.label)}</p>` : ""}</div>
+      <p>Prices when you opened it · Yes ${cents(m.ask)} · No ${cents(noAsk)}. Oracle checks again when you approve.</p>
+      <form id="kpForm" class="stack">
+        <div class="fields">
+          <label>Buy<select name="side" ${off}><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Contracts<input type="number" name="count" min="1" max="10000" step="1" value="1" required ${off}></label>
+          <label>Most you’d pay each (¢)<input type="number" name="limit" min="0.01" max="99.99" step="0.01" required ${off}></label>
+          <label>Your chance it pays (%)<input type="number" name="chance" min="0" max="100" step="0.01" placeholder="Optional" ${off}></label>
+        </div>
+        <label>Why this order?<textarea name="reason" maxlength="500" required ${off}></textarea></label>
+        <label>Strategy<input name="strategy" maxlength="60" value="My own idea" required ${off}></label>
+        <div class="row"><button class="primary" ${off}>Write order</button>${button("go:kalshi", "Choose another contract")}</div>
+      </form>
+      <p>Nothing is bought yet. The order waits for your approval for up to 24 hours, or until the contract closes.</p></section>`;
+  }
+
+  function ticket(t) {
+    return `<section class="card stack kpTicket" data-id="${t.id}">
+      <div class="split"><div><div class="eyebrow">Order ${t.id} · ${esc(t.market.ticker)}</div>
+        <h2>Buy ${t.count} ${side(t.side)} · ${name(t.market)}</h2></div>${tag("Waiting for you", "gold")}</div>
+      <p>${esc(t.market.title)}</p>
+      <div>${lines([["Most you’d pay each", cents(t.limit)], ["Most it can cost, with fees", most(t.maxCost)],
+        ["Pays if right", usd(t.count)], ["Your chance it pays", t.chance == null ? "Not given" : num(t.chance / 100, 2) + "%"],
+        ["Strategy", esc(t.strategy)], ["Expires", when(t.expires)]])}</div>
+      <p>Reason · ${esc(t.reason)}</p>
+      <details><summary>Contract rules</summary><p>${esc(t.market.primary)}</p>
+        ${t.market.secondary ? `<p>${esc(t.market.secondary)}</p>` : ""}</details>
+      <div class="row"><button type="button" class="primary" data-do="approve">Approve paper order</button>
+        <button type="button" data-do="reject">Reject</button></div>
+    </section>`;
+  }
+
+  const outcome = t => t.state === "settled" ? `<b class="${tone(t.net)}">${cash(t.net)}</b>` : esc(t.note || "—");
+
+  function render(s) {
+    const used = s.limits;
+    top.innerHTML = `<button type="button" id="kpStop" class="${s.stopped ? "" : "danger"}">${s.stopped ? "Resume paper trading" : "Stop paper trading"}</button>`;
+    body.innerHTML = `
+      ${s.blocked ? `<div class="note red" id="kpBlocked">${esc(s.blocked)}</div>` : ""}
+      <div class="metrics">${metric("Paper account", cash(s.equity), "Open positions counted at cost")}
+        ${metric("Paper cash", cash(s.cash), cash(s.start) + " to start")}
+        ${metric("In open positions", cash(s.invested), s.positions.length + (s.positions.length === 1 ? " contract" : " contracts"))}
+        ${metric("Settled result", cash(s.net), "After fees", tone(s.net))}</div>
+      ${s.waiting.map(ticket).join("")}
+      <div class="columns equal">${form(s)}
+        <section class="card stack"><h2>Limits</h2>
+          <div>${lines([["One order", "up to " + cash(used.order)], ["One event", "up to " + cash(used.event)],
+            ["All open positions", "up to " + cash(used.total)],
+            ["Lost today", cash(used.dayUsed) + " of " + cash(used.day)],
+            ["Lost in 7 days", cash(used.weekUsed) + " of " + cash(used.week)]])}</div>
+          <p>New orders switch off when a loss limit is reached. Days follow UTC. Results still settle.</p></section></div>
+      <section class="card stack"><div class="split"><h2>Open positions</h2>
+          ${s.positions.length ? '<button type="button" id="kpSettle">Check results</button>' : ""}</div>
+        ${s.positions.length ? table(["Contract", "Side", "Contracts", "Cost", "Pays if right", "Closes"],
+          s.positions.map(p => [name(p) + "<br><small>" + esc(p.ticker) + "</small>", side(p.side), p.count, cash(p.paid), usd(p.count), when(p.close)]))
+          : "<p>No open positions.</p>"}
+        <p>Positions are held until Kalshi settles the contract. Selling early is not available yet.</p></section>
+      <section class="card stack"><div class="split"><h2>Past orders</h2><button type="button" id="kpBackup">Back up paper orders</button></div>
+        ${s.history.length ? table(["Order", "Contract", "Contracts", "Strategy", "Outcome", "Result"],
+          s.history.map(t => [t.id, side(t.side) + " · " + name(t.market) + "<br><small>" + esc(t.market.ticker) + "</small>",
+            t.filled ?? t.count, esc(t.strategy), tag(...paperStates[t.state]), outcome(t)]))
+          : "<p>Settled, rejected, expired and unfilled orders appear here. Losses stay visible.</p>"}
+        ${s.denied.length ? `<details><summary>Refused by your limits · ${s.denied.length}</summary>
+          ${lines(s.denied.map(d => [when(d.time) + " · " + esc(d.ticker), esc(d.reason)]))}</details>` : ""}</section>
+      <p>For your own trading under Kalshi’s <a href="https://kalshi.com/developer-agreement" target="_blank" rel="noopener noreferrer">Developer Agreement</a>.
+        Saved only on this computer. Oracle cannot place a real order.</p>`;
+    connect(s);
+  }
+
+  function connect(s) {
+    $("#kpStop").onclick = () => send("paperStop", { stopped: !s.stopped },
+      d => d.stopped ? "Paper trading stopped. Waiting orders were cancelled." : "Paper trading resumed.");
+    $("#kpBackup").onclick = async () => {
+      if (busyHere) return;
+      busyHere = true;
+      try {
+        const file = await api("paperBackup");
+        if (view.isConnected) say("Backup saved in Oracle’s backups folder as " + file.name + ".");
+      } catch (err) {
+        if (view.isConnected) say(err.message, true);
+      } finally {
+        busyHere = false;
+      }
+    };
+    view.querySelectorAll(".kpTicket").forEach(el => {
+      const id = Number(el.dataset.id);
+      el.querySelector('[data-do="approve"]').onclick = () => {
+        say("Checking the current price…");
+        send("paperApprove", { id, approved: true, optIn: true }, d => {
+          const missed = d.history.find(t => t.id === id && t.state === "missed");
+          if (missed) return "Not filled. " + missed.note;
+          const ordered = s.waiting.find(t => t.id === id).count;
+          const got = d.filledNow;
+          return got < ordered ? `Bought ${got} of ${ordered}. No more were on offer at your price.` : "Paper order filled.";
+        });
+      };
+      el.querySelector('[data-do="reject"]').onclick = () => send("paperReject", { id }, () => "Order rejected.");
+    });
+    const settle = $("#kpSettle");
+    if (settle) settle.onclick = async () => {
+      let paid = 0, open = 0;
+      for (const p of s.positions) {
+        say("Asking Kalshi for results…");
+        const d = await send("paperSettle", { ticker: p.ticker, optIn: true });
+        if (!d) return;
+        if (d.pending) open++; else paid++;
+      }
+      say(`${paid} settled. ${open} still waiting for Kalshi’s final result.`);
+    };
+    const f = $("#kpForm");
+    if (!f) return;
+    const m = paperPick.market, { side: pick, limit } = f.elements;
+    const price = () => {
+      const ask = pick.value === "yes" ? m.ask : m.bid == null ? null : 10000 - m.bid;
+      limit.value = ask == null ? "" : ask / 100;
+    };
+    pick.onchange = price;
+    price();
+    f.onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (busyHere) return;
+      const v = Object.fromEntries(new FormData(f));
+      const saved = { ...v };
+      say("Asking Kalshi about this contract…");
+      send("paperTicket", { ticker: m.ticker, side: v.side, count: Number(v.count),
+        limit: Math.round(Number(v.limit) * 100), reason: v.reason, strategy: v.strategy,
+        chance: v.chance === "" ? null : Math.round(Number(v.chance) * 100), optIn: true },
+      () => "Order written. It needs your approval below.").then(d => {
+        const again = $("#kpForm");
+        if (d || !again) return;
+        for (const [key, value] of Object.entries(saved)) again.elements[key].value = value;
+      });
+    };
+  }
+
+  send("paperStatus");
+}

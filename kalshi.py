@@ -11,6 +11,7 @@ from time import monotonic
 from urllib import error, parse, request
 
 MARKETS = "https://external-api-read.kalshi.com/trade-api/v2/markets"
+SERIES_URL = "https://external-api-read.kalshi.com/trade-api/v2/series"
 PAGE_SIZE = 500
 MAX_PAGES = 3
 MAX_BYTES = 2 * 1024 * 1024
@@ -156,6 +157,47 @@ def _book(ticker: str) -> dict:
     return {"ticker": ticker, "yes": yes, "no": no, "received": _now().isoformat()}
 
 
+def _single(ticker: str) -> dict:
+    row = _get(f"{MARKETS}/{ticker}")["market"]
+    _check(type(row) is dict and row.get("ticker") == ticker)
+    return row
+
+
+def _multiplier(series: str) -> int:
+    """Taker fee multiplier in hundredths. Only the general quadratic formula is modeled."""
+    row = _get(f"{SERIES_URL}/{series}")["series"]
+    _check(type(row) is dict and row.get("ticker") == series)
+    value = row["fee_multiplier"]
+    _check(type(value) in (int, float))
+    scaled = Decimal(str(value)) * 100
+    if (row["fee_type"] not in ("quadratic", "quadratic_with_maker_fees", "quadratic_with_combo_maker_fees")
+            or scaled != scaled.to_integral_value() or not 0 <= scaled <= 1000):
+        raise Unavailable("Oracle cannot model this contract's fees, so it cannot be used for paper orders.")
+    return int(scaled)
+
+
+def _quote(ticker: str) -> dict:
+    """One contract, its fee multiplier and its book. The book is read last so it is the freshest."""
+    row = _single(ticker)
+    if row.get("status") != "active":
+        raise Unavailable("This contract is not open for trading.")
+    series = ticker.split("-")[0]
+    market = _market(row, series)
+    return {"market": market, "multiplier": _multiplier(series), "book": _book(ticker)}
+
+
+def _result(ticker: str) -> dict:
+    """The official result, only once Kalshi has finished settling the contract."""
+    row = _single(ticker)
+    status = _text(row["status"], 32)
+    if status != "finalized":
+        return {"ticker": ticker, "status": status, "value": None}
+    _check(_price(row["notional_value_dollars"]) == DOLLAR)
+    value, result = _price(row["settlement_value_dollars"]), row["result"]
+    _check(result == "scalar" or (result, value) in (("yes", DOLLAR), ("no", 0)))
+    return {"ticker": ticker, "status": status, "value": value}
+
+
 class KalshiReader:
     """One request at a time per server. Never retry in the background."""
 
@@ -176,6 +218,20 @@ class KalshiReader:
         value = payload[key]
         if not isinstance(value, str) or not pattern.fullmatch(value):
             raise ValueError("Invalid Kalshi ticker.")
+        return self._run(fetch, value)
+
+    def quote(self, ticker: str) -> dict:
+        return self._contract(_quote, ticker)
+
+    def result(self, ticker: str) -> dict:
+        return self._contract(_result, ticker)
+
+    def _contract(self, fetch, ticker) -> dict:
+        if not isinstance(ticker, str) or not TICKER.fullmatch(ticker):
+            raise ValueError("Invalid Kalshi ticker.")
+        return self._run(fetch, ticker)
+
+    def _run(self, fetch, value: str) -> dict:
         if not self._lock.acquire(blocking=False):
             raise Unavailable("A Kalshi request is already in progress.")
         try:

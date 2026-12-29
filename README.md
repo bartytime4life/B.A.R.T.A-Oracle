@@ -1,6 +1,6 @@
 # B.A.R.T.A Oracle · Equity research preview
 
-Oracle is a local workbench for studying markets and testing ideas on historical data. **It is for research only.** It cannot place a real order. The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view. Most studies here end in ABSTAIN, and failed results stay visible.
+Oracle is a local workbench for studying markets, testing ideas on historical data and practicing trades with pretend money. **It is for research and paper trading.** It cannot place a real order. The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view. Most studies here end in ABSTAIN, and failed results stay visible.
 
 - **Try it:** follow [Start here](#start-here), then the [five-minute evaluation](#a-five-minute-evaluation).
 - **Read a study:** pick one from [Study guides](#study-guides).
@@ -21,7 +21,9 @@ The companion single-file HTML works offline in a modern browser, including the 
 
 Launch the local Python app, open **Kalshi markets** and choose **Load markets** to see monthly CPI contracts. You can also select Fed rates, New York weather or enter a public series ticker. Select a contract and choose **Load bids** for its order book. Each refresh is manual.
 
-No key is needed for public markets. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the ledger, forecasts, reports and offline preview. Oracle cannot submit orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
+No key is needed for public markets. Use this view only for your own trading as a Kalshi member under the [Developer Agreement](https://kalshi.com/developer-agreement). Quotes stay out of the main ledger, forecasts, reports and offline preview. Oracle cannot submit real orders. See [how to read the snapshots and test the connection](docs/KALSHI.md).
+
+**Paper orders.** Pick a contract and choose **Write paper order**. Oracle checks your limits, then waits for you to approve that one order. It buys with pretend money at the current asking price, plus fees. The prices used are saved in a separate ledger on your computer. See [Kalshi paper orders](docs/KALSHI-PAPER.md).
 
 **Optional Linux balance view.** Review [local setup and read-only permissions](docs/KALSHI.md#private-balance-on-linux). Run `/usr/bin/python3 -I -B install_desktop.py` once from this directory, then open **B.A.R.T.A Oracle** on the desktop. Alternatively run `sh Start-Kalshi.sh`. Open **Connections** to add, replace, check or remove your key in a separate window outside the browser. Oracle checks a saved key offline at launch and still opens without one. After you confirm permissions, **Check connection** makes one read without displaying amounts. **Show balance** and **Refresh balance** each make a separate read. Use **Shut down Oracle** when finished. The usual research launcher leaves private access off.
 
@@ -67,7 +69,7 @@ Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme
 | Credit and distress | [Distress radar](docs/LIQUIDITY.md) · [Lender distress](docs/DISTRESS.md) · [Secured parties and forecasting](docs/CREDIT-STUDY.md) · [After-cost return study](docs/CREDIT-RETURNS.md) · [Disclosure lab](docs/SURVEILLANCE.md) · [Capital preservation](docs/CAPITAL-REVIEW.md) · [Event timing](docs/TIMING.md) |
 | Economy | [Fed and refinancing](docs/POLICY.md) · [Inflation and rates](docs/INFLATION-RATES.md) · [Economic vintages](docs/ECONOMIC-VINTAGES.md) · [Payroll replay](docs/PAYROLL.md) · [Allocation lab](docs/ALLOCATION.md) |
 | Current reading | [News and filings](docs/NEWS.md) · [Expansion signals](docs/NEWS.md#expansion-signals) · [Investment study, both signals failed](docs/INVESTMENT.md) |
-| Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) |
+| Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) · [Kalshi paper orders](docs/KALSHI-PAPER.md) |
 | Freight and equipment | [Physical economy](docs/PHYSICAL-ECONOMY.md) · [Fleet monitoring](docs/FLEET.md) |
 
 ## What the checks establish
@@ -89,6 +91,7 @@ python3 -W error -m unittest discover -s tests
 node --test tests/*.cjs
 node --check web/app.js
 node --check web/kalshi.js
+node --check web/kalshi_paper.js
 node --check web/connections.js
 node --check web/news.js
 python3 build_preview.py ../Oracle-Preview.html

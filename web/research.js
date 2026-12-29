@@ -288,7 +288,7 @@ async function systemHealth() {
     if (!state.verified) throw Error();
     root.innerHTML = `<div class="labFacts">
       ${metric("Paper ledger","Verified",state.events+(state.events === 1 ? " event" : " events"),"green")}
-      ${metric("Live orders","Disabled","Research only")}
+      ${metric("Live orders","Disabled","Paper only")}
       ${metric("Private reader",document.body.dataset.kalshiBalance === "yes" ? "Opted in" : "Off","No authentication test")}
     </div>
     <div class="columns equal"><section class="card stack">${heading("Evidence and storage")}
@@ -303,8 +303,9 @@ async function systemHealth() {
         The forecast journal accepts independent paper estimates. No automatic account imports.</p>
       <div class="row">${button("go:kalshi","Kalshi markets")}${button("go:forward","Forecast journal")}</div>
       <hr>${heading("Simulation")}
-      <p>The paper desk uses its own fictional LAB instrument and cash. It cannot submit a live order.</p>
-      <div>${button("go:desk","Paper desk")}</div></section></div>`;
+      <p>The paper desk uses its own fictional LAB instrument and cash. It cannot submit a live order.
+        Kalshi paper orders keep a separate ledger with its own backup button.</p>
+      <div class="row">${button("go:desk","Paper desk")}${button("go:paperOrders","Kalshi paper orders")}</div></section></div>`;
   } catch {
     root.innerHTML = '<p role="alert" class="note red">Verification unavailable. Preserve the original ledger and check a separate backup before continuing.</p>';
   }

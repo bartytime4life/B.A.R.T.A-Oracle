@@ -140,6 +140,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(get.call_count, 3)
         self.assertEqual(self.api("status"), before)
 
+    @patch("kalshi._get")
+    def test_paper_orders_are_session_gated_and_use_their_own_ledger(self, get):
+        main = self.api("status")["head"]
+        home = self.service.core.path.parent
+        self.assertFalse((home / "kalshi-paper.sqlite3").exists())
+        for key in ("Origin", "X-Oracle-Session"):
+            headers = dict(self.headers)
+            del headers[key]
+            body = b'{"action":"paperStatus","payload":{}}'
+            self.assertEqual(self.request("POST", "/api", body, headers)[0], 403)
+        self.assertEqual(self.api("paperStatus")["cash"], 10_000_000_000)
+        self.assertTrue(self.api("paperStop", stopped=True)["stopped"])
+        self.api("paperApprove", 400, id=2, approved=True, optIn=True)
+        self.api("paperStatus", 400, home="/tmp")
+        get.assert_not_called()
+        self.assertEqual(self.api("status")["head"], main)
+
     @patch("kalshi.BalanceReader._request")
     def test_private_balance_requires_launch_flag_session_and_one_click(self, read):
         before = self.api("status")
