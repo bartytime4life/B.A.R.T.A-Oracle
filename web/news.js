@@ -203,7 +203,7 @@ function newsPage() {
   function trucks() {
     const last = fleet?.latest, held = last?.held || [], attempt = fleet?.update || fleet?.attempt;
     const stateText = !attempt ? "" : attempt.skipped ? `Already checked. The next check is allowed after ${when(attempt.due)}.`
-      : attempt.status === "OK" ? "" : attempt.status === "REVIEW" ? "The last reply did not pass Oracle’s checks, so nothing from it was saved."
+      : attempt.status === "OK" ? "" : attempt.status === "REVIEW" ? `The last reply did not pass Oracle’s checks, so no counts were saved.${attempt.reason ? ` Reason: ${attempt.reason}.` : ""}`
       : `The last check did not finish. The next one is allowed after ${when(attempt.due)}.`;
     $("#nwTrucks").innerHTML = `${heading("Truck counts", connected ? '<button type="button" id="nwTruckLoad">Check truck registry</button>' : "")}
       <p>Trucks that ${fleet ? Object.keys(fleet.carriers).length : "ten"} public carriers reported to the federal registry (FMCSA). History starts with your first check, at most one a day.</p>

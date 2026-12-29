@@ -75,7 +75,7 @@ function fleetPanel(ticker,series,link) {
   return `<section class="card stack" id="fleetMonitor">
     ${heading("Fleet monitor",tag(state,"gold"))}
     <div class="split"><b>${ticker} · reported power units · latest local census</b>${connected?button("go:physical","Refresh local history"):""}</div>
-    ${status?`<p>API attempt · ${esc(status.at)} · ${esc(status.status)} · next eligible ${esc(status.due)}</p>`:""}
+    ${status?`<p>API attempt · ${esc(status.at)} · ${esc(status.status)}${status.reason?" · "+esc(status.reason):""} · next eligible ${esc(status.due)}</p>`:""}
     ${current?`<p>Observed ${esc(last.observed)}${last.published?" · release "+esc(last.published.slice(0,10)):""} · ${num(current.units,0)} power units · ${num(current.drivers,0)} drivers · MCS-150 ${esc(current.form)}${old?" · Stale form":""}</p>`:
     "<p>No local observations available. The standalone preview cannot read the private fleet journal.</p>"}
     ${events.length?table(["Observed","MCS-150","Power units","Change","Drivers Δ","Review"],events.map(e=>[esc(e.day),esc(e.form),num(e.units,0),sign(e.delta)+num(e.delta,0),num(e.driverDelta,0),esc(e.direction)])):"<p>No recorded changes in this window.</p>"}

@@ -1,6 +1,8 @@
+from contextlib import closing
 import json
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from urllib.error import HTTPError
@@ -57,6 +59,44 @@ class FleetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"access"):
             w.collect(self.folder,self.now,self.fetch)
         self.assertIsNone(w.report(self.folder)["latest"])
+
+    def test_rejected_reply_says_which_check_failed(self):
+        good = json.dumps(self.meta), json.dumps(self.rows)
+        cases = [
+            (lambda: self.meta.update(rowsUpdatedAt=self.now.timestamp()-8*86400), "Release details: more than seven days old"),
+            (lambda: self.meta.update(rowsUpdatedAt=self.now.timestamp()+8*86400), "Release details: dated in the future"),
+            (lambda: self.meta.update(id="other"), "Release details: different dataset"),
+            (lambda: self.meta["metadata"].clear(), "Release details: a field is missing or unreadable"),
+            (lambda: self.meta["metadata"]["custom_fields"]["Common Core 3"].update(Rights="secret"), "Release details: public access is not stated"),
+            (lambda: self.rows.pop(), "Both original carriers required"),
+            (lambda: self.rows[0].update(legal_name="secret"), "ODFL: Review identity or authority"),
+            (lambda: self.rows[0].update(mcs150_date="secret"), "ODFL: A field is missing or unreadable"),
+            (lambda: self.rows.extend(self.rows*9), "Carrier records: unexpected list"),
+        ]
+        for i,(change,reason) in enumerate(cases):
+            with self.subTest(reason):
+                self.meta, self.rows = map(json.loads, good)
+                change()
+                folder = self.folder/str(i)
+                found = w.tick(folder,self.now,self.fetch)
+                self.assertEqual((found["status"],found["reason"]),("REVIEW",reason))
+                out = w.report(folder)
+                self.assertEqual(out["attempt"]["reason"],reason)
+                self.assertIsNone(out["latest"])
+
+    def test_reason_belongs_to_its_own_attempt_and_old_journals_open(self):
+        with closing(sqlite3.connect(self.folder/"fleet.sqlite3")) as db, db:
+            db.execute("CREATE TABLE attempts(at TEXT PRIMARY KEY, status TEXT, due TEXT)")
+            db.execute("INSERT INTO attempts VALUES(?,?,?)",("2024-12-01T00:00:00+00:00","REVIEW","2024-12-01T06:00:00+00:00"))
+        self.assertIsNone(w.report(self.folder)["attempt"]["reason"])
+        self.meta["id"] = "other"
+        w.tick(self.folder,self.now,self.fetch)
+        self.meta["id"] = "az4n-8mr2"
+        self.now += timedelta(days=1)
+        self.assertEqual(w.tick(self.folder,self.now,self.fetch)["status"],"OK")
+        self.assertIsNone(w.report(self.folder)["attempt"]["reason"])
+        with closing(sqlite3.connect(self.folder/"fleet.sqlite3")) as db, db:
+            db.execute("INSERT INTO attempts VALUES(?,?,?)",("2025-02-01","PENDING","2025-02-02"))
 
     def test_unchanged_vintage_cannot_gain_units_or_freshness(self):
         w.collect(self.folder,self.now,self.fetch)
