@@ -17,6 +17,8 @@ import sqlite3
 import threading
 import time
 
+import kalshi_score as score
+
 CENT = 10_000            # Money is in microdollars.
 START = 10_000 * 100 * CENT
 DOLLAR = 10_000          # Contract prices are in $0.0001 units.
@@ -106,7 +108,7 @@ class _Book:
     def __init__(self):
         self.cash, self.stopped, self.time = START, False, 0
         self.tickets, self.positions, self.settled = {}, {}, []
-        self.denied = []
+        self.denied, self.rules, self.locks = [], {}, 0
 
     @property
     def invested(self):
@@ -195,13 +197,19 @@ class _Book:
             for number in held["tickets"]:
                 ticket = self.tickets[number]
                 got = ticket["filled"] * each * 100
-                ticket.update(state="settled", payout=got, net=got - ticket["paid"])
+                ticket.update(state="settled", payout=got, net=got - ticket["paid"], settledAt=now)
         elif kind == "stop":
             _need(type(d["stopped"]) is bool)
             self.stopped = d["stopped"]
             for ticket in self.tickets.values():
                 if ticket["state"] == "waiting":
                     ticket.update(state="stopped", note="Paper trading was stopped.")
+        elif kind == "rules":
+            _need(set(d) == {"strategy", "rules", "proof"} and score.valid(d["proof"]))
+            _words(d["strategy"], "a strategy name", 60)
+            _words(d["rules"], "the rules", 2000)
+            self.rules[score.key(d["strategy"])] = {**d, "seq": seq, "time": now}
+            self.locks += 1
         elif kind == "deny":
             self.denied.append({"time": now, "ticker": d["ticker"], "reason": d["reason"]})
         else:
@@ -232,6 +240,7 @@ class _Book:
             "positions": sorted(self.positions.values(), key=lambda p: (p["close"], p["ticker"])),
             "history": [r for r in rows if r["state"] not in ("waiting", "filled")][:200],
             "denied": self.denied[:-21:-1],
+            "scoreboard": score.scoreboard(rows[::-1], self.rules, self.locks, START), "proof": score.PROOF,
         }
 
 
@@ -258,7 +267,7 @@ def _replay(db) -> tuple[_Book, int, str]:
 class PaperOrders:
     """One operator, one ledger. Nothing here can reach an account."""
     ACTIONS = frozenset({"paperStatus", "paperTicket", "paperApprove", "paperReject", "paperStop",
-                         "paperSettle", "paperBackup"})
+                         "paperSettle", "paperBackup", "paperRules"})
 
     def __init__(self, home, reader):
         self.path = Path(home) / "kalshi-paper.sqlite3"
@@ -338,7 +347,7 @@ class PaperOrders:
     def dispatch(self, action, payload):
         fields = {"paperStatus": set(), "paperBackup": set(), "paperReject": {"id"},
                   "paperStop": {"stopped"}, "paperApprove": {"id", "approved", "optIn"},
-                  "paperSettle": {"ticker", "optIn"},
+                  "paperSettle": {"ticker", "optIn"}, "paperRules": {"strategy", "rules"},
                   "paperTicket": {"ticker", "side", "count", "limit", "reason", "strategy", "chance", "optIn"}}
         _need(action in fields and set(payload) == fields[action], "Invalid paper order request.")
         _need("optIn" not in payload or payload["optIn"] is True, "Explicit Kalshi request required.")
@@ -411,6 +420,11 @@ class PaperOrders:
     def _paperStop(self, p):
         _need(type(p["stopped"]) is bool, "Choose stop or resume.")
         return self._write("stop", lambda _book, _now: {"stopped": p["stopped"]})
+
+    def _paperRules(self, p):
+        strategy, rules = _words(p["strategy"], "a strategy name", 60), _words(p["rules"], "the rules", 2000)
+        return self._write("rules", lambda _book, _now: {"strategy": strategy, "rules": rules,
+                                                         "proof": dict(score.PROOF)})
 
     def _paperSettle(self, p):
         _need(isinstance(p["ticker"], str) and p["ticker"] in self._read().positions,
