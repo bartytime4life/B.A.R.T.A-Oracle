@@ -14,7 +14,7 @@ def order(number, won, price=.5, count=10, event=None, **changes):
     paid = round(price * count * 1_000_000)
     payout = count * 1_000_000 if won else 0
     return {"id": number, "strategy": "Demo", "state": "settled", "filled": count, "paid": paid, "fees": 0,
-            "payout": payout, "net": payout - paid, "settledAt": number,
+            "payout": payout, "net": payout - paid, "settledSeq": number,
             "market": {"event": event or f"E{number}"}, **changes}
 
 
@@ -61,6 +61,14 @@ class ScoreTests(unittest.TestCase):
         rows += [order(i, True, count=1000) for i in range(3, 300)]
         self.assertEqual(judge(rows)["state"], "failed")
 
+    def test_drop_follows_settlement_order_not_order_number(self):
+        nets = {1: -400, 2: -400, 3: 400, 4: -400, 5: -400}
+        rows = [order(i, True, net=net * 1_000_000, settledSeq=seq)
+                for (i, net), seq in zip(nets.items(), (11, 12, 15, 13, 14))]
+        self.assertEqual((judge(rows)["drop"], judge(rows)["state"]), (1_600_000_000, "failed"))
+        together = [order(1, True, net=-9, settledSeq=7), order(2, True, net=9, settledSeq=7)]
+        self.assertEqual(judge(together)["drop"], 0)
+
     def test_totals_keep_losses_and_unfilled_orders(self):
         rows = [order(1, True, price=.4, fees=200_000), order(2, False, price=.6), order(3, False, state="rejected"),
                 {**order(4, False, state="expired"), "strategy": " DEMO "}]
@@ -86,6 +94,7 @@ class RulesLedgerTests(unittest.TestCase):
         self.assertEqual(self.lock()["scoreboard"][0]["test"]["events"], 0)
         self.approve(self.ticket("DEMO-B-T1", strategy="demo")["id"])
         row = self.settle("0.0000", "DEMO-B-T1")["scoreboard"][0]
+        self.assertEqual(row["test"]["drop"], 4_168_000)
         self.assertEqual((row["counts"]["settled"], row["test"]["events"], row["net"]),
                          (2, 1, 10_000_000 - 2 * 4_168_000))
         with unittest.mock.patch.dict(score.PROOF, events=300):
