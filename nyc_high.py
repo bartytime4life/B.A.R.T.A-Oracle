@@ -16,10 +16,20 @@ CHEAPEST, DEAREST = 500, 9500  # Buy only between 5 and 95 cents.
 HISTORIES = ("all", "2014", "2015")
 
 
+def _new_york(now: int) -> datetime:
+    """New York clock time by the US rule since 2007. Windows has no time zone database to ask."""
+    moment = datetime.fromtimestamp(now, timezone.utc)
+
+    def sunday(month, nth, hour):
+        first = datetime(moment.year, month, 1, hour, tzinfo=timezone.utc)
+        return first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (nth - 1))
+    summer = sunday(3, 2, 7) <= moment < sunday(11, 1, 6)  # 2 AM local time on both Sundays.
+    return moment + timedelta(hours=-4 if summer else -5)
+
+
 def when(now: int) -> dict:
     """Tomorrow's event, and whether the rule may be applied at this moment."""
-    from sources55 import eastern
-    local = datetime.fromtimestamp(now, timezone.utc).astimezone(eastern())
+    local = _new_york(now)
     day = str(local.date() + timedelta(days=1))
     state = "early" if local.hour < OPENS else "late" if local.hour >= LAST else "open"
     return {"event": weather.event_of(day), "case": f"CP55-{day}-afternoon", "day": day, "state": state,

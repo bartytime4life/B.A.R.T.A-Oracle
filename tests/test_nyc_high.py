@@ -1,5 +1,6 @@
 """The fixed New York high rule, on made-up prices."""
 from pathlib import Path
+from datetime import datetime, timezone
 import re
 import unittest
 from unittest.mock import patch
@@ -66,6 +67,16 @@ class RuleTests(unittest.TestCase):
         only = [(None, None)] * 6
         only[2] = (None, 499)
         self.assertIsNone(nyc_high.decide(43, event(only), 100)["order"])
+
+    def test_new_york_clock_around_both_changes(self):
+        def at(*utc):
+            return nyc_high.when(int(datetime(*utc, tzinfo=timezone.utc).timestamp()))
+        self.assertEqual([at(2027, *t)["state"] for t in
+                          ((3, 13, 18, 59), (3, 13, 19), (3, 14, 17, 59), (3, 14, 18),
+                           (11, 6, 17, 59), (11, 6, 18), (11, 7, 18, 59), (11, 7, 19))],
+                         ["early", "open"] * 4)
+        self.assertEqual([at(2027, 7, 1, h)["day"] for h in (3, 4)], ["2027-07-01", "2027-07-02"])
+        self.assertEqual([at(2027, 1, 1, h)["day"] for h in (4, 5)], ["2027-01-01", "2027-01-02"])
 
     def test_changed_settlement_rules_skip_the_day(self):
         contracts = event([(900, 1000)] * 6)

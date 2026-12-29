@@ -248,12 +248,9 @@ class _Book:
         self.time = now
 
     def rule(self, now):
-        """Where the New York high rule stands today. None where New York time is unavailable."""
+        """Where the New York high rule stands today."""
         import nyc_high
-        try:
-            today = nyc_high.when(now)
-        except (ValueError, KeyError, OSError):
-            return None
+        today = nyc_high.when(now)
         name = score.key(nyc_high.STRATEGY)
         done = self.looked(nyc_high.STRATEGY, today["event"])
         lock = self.rules.get(name)
@@ -493,7 +490,6 @@ class PaperOrders:
         now = _now()
         book = self._read()
         today = book.rule(now)
-        _need(today is not None, "New York time is unavailable on this computer.")
         _need(today["state"] != "done", "Today's look at the New York high is already recorded.")
         _need(today["state"] != "early", "The afternoon forecast locks between 2 and 6 PM New York time.")
 
