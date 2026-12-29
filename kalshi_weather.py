@@ -53,17 +53,20 @@ def span(strike) -> tuple[int | None, int | None]:
 
 
 @lru_cache(maxsize=1)
-def _errors() -> tuple[int, ...]:
+def _history() -> dict:
+    """The study's fixed forecast errors: all of them, and each year alone."""
     import forecast55
-    return tuple(r["actual"] - r["forecast"] for r in forecast55.development()[0])
+    rows = [(r["day"][:4], r["actual"] - r["forecast"]) for r in forecast55.development()[0]]
+    return {"all": tuple(e for _, e in rows),
+            **{year: tuple(e for y, e in rows if y == year) for year in sorted({y for y, _ in rows})}}
 
 
-def chance(high: int, low: int | None, top: int | None) -> float:
+def chance(high: int, low: int | None, top: int | None, history: str = "all") -> float:
     """Chance that the reported maximum is from `low` to `top`, for a forecast high.
 
     Differences of the study's own exceedance chances, so the ranges of one event add up to 1.
     """
-    errors = _errors()
+    errors = _history()[history]
 
     def above(degree):
         return (sum(high + e > degree for e in errors) + 1) / (len(errors) + 2)
