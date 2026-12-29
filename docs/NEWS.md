@@ -75,7 +75,12 @@ Oracle sends requests only when you press a button, at most five a second to the
 
 Oracle accepts only fixed HTTPS addresses at the SEC and Federal Reserve, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
 
-Tests use invented replies. No live provider was contacted during development. To check a real refresh:
+### Live checks
+
+- **December 28, 2026, SEC:** Old Dominion, Caterpillar and Walmart were loaded live. Revenue, capital spending, depreciation and one event from each group with entries matched the filings. None of the three had a real "Pulling back" event, so that group is unchecked.
+- **Truck registry:** a request on December 28 was refused with HTTP 429, too many requests. On December 29 a reply arrived, but Oracle's own checks rejected it. No truck counts were saved either time.
+
+Other companies have not been compared this way. Automated tests use invented replies. To check a real refresh yourself:
 
 1. Set up the SEC contact.
 2. Add a ticker you know and choose **Refresh all**.

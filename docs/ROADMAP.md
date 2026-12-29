@@ -2,11 +2,11 @@
 
 ## News and filings
 
-[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live provider replies have not been tested. Next: press headlines, if a publisher's terms clearly allow them.
+[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. Next: press headlines, if a publisher's terms clearly allow them.
 
 ## Expansion signals
 
-[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. Live provider replies have not been tested. The study below found no forecasting value in capital spending.
+[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. SEC figures and events [matched the filings](NEWS.md#live-checks) for three companies. Truck counts have not loaded yet. The study below found no forecasting value in capital spending.
 
 ## Investment and revenue study · failed
 
@@ -35,6 +35,8 @@ The [study](INVESTMENT.md) asked whether heavy capital spending comes before fas
 ## Phase 56 · Collection continuity
 
 [Weather collection and replay](CONTINUITY56.md) isolate the weather transaction, record response clocks, and replay journal decisions against their historical inputs. The dashboard shows deadlines, coverage gaps and the direction of calibration errors. Public rate panels are unscored context. **ABSTAIN**.
+
+Live collection has started. Scheduled checks began on December 28, 2026. The afternoon window for the December 29 target was missed and stays missing. No result is reported here.
 
 Next document the first qualifying afternoon and its full overnight chain. Count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
 
