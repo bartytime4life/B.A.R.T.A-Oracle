@@ -175,6 +175,37 @@ class DailyStepTests(unittest.TestCase):
         self.assertIn("8 PM", self.apply()["skips"][0]["why"])
         self.assertEqual(self.calls, [])
 
+    def during_quote(self, action):
+        """Do something while Kalshi's answer for the order is on its way."""
+        quote = self.desk._reader.quote
+
+        def slow(ticker):
+            self.desk._reader.quote = quote
+            action()
+            return quote(ticker)
+        self.desk._reader.quote = slow
+
+    def test_a_second_window_cannot_write_a_second_order(self):
+        self.during_quote(self.apply)
+        with self.assertRaisesRegex(ValueError, "already recorded"):
+            self.apply()
+        status = self.desk.dispatch("paperStatus", {})
+        self.assertEqual((len(status["waiting"]), status["skips"]), (1, []))
+
+    def late_prices(self, wait):
+        self.now += 3599  # 7:59:59 PM
+        day = self.desk.dispatch("paperStatus", {})["rule"]["event"]
+        self.during_quote(lambda: setattr(self, "now", self.now + wait))
+        done = self.apply()
+        self.assertEqual((done["waiting"], done["skips"][0]["event"]), ([], day))
+        self.assertIn("after 8 PM", done["skips"][0]["why"])
+
+    def test_prices_after_the_cutoff_skip_the_day(self):
+        self.late_prices(2)
+
+    def test_prices_after_midnight_skip_the_day_they_were_for(self):
+        self.late_prices(5 * 3600)
+
     def test_a_stopped_account_skips_and_locking_allows_a_counted_look(self):
         self.desk.dispatch("paperStop", {"stopped": True})
         self.assertIn("stopped", self.apply()["skips"][0]["why"])

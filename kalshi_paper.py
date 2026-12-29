@@ -407,7 +407,8 @@ class PaperOrders:
     def _paperStatus(self, _):
         return self._read().status(_now())
 
-    def _paperTicket(self, p):
+    def _paperTicket(self, p, instead=None):
+        """`instead` sees the ledger at the moment of writing and may return a skip to save in place of the order."""
         side, count, limit, chance = p["side"], p["count"], p["limit"], p["chance"]
         _need(side in ("yes", "no"), "Choose Yes or No.")
         _need(type(count) is int and 1 <= count <= MAX_COUNT, "Enter 1 to 10,000 whole contracts.")
@@ -426,13 +427,16 @@ class PaperOrders:
 
         link = None if picked is None else self._forecasts.find(picked["source"], picked["case"], market, _now())
 
-        def make(_book, now):
-            return {"forecast": link, "market": {k: market[k] for k in MARKET}, "side": side, "count": count, "limit": limit,
+        def make(book, now):
+            skip = instead(book, now) if instead else None
+            if skip:
+                return "skip", skip
+            return "ticket", {"forecast": link, "market": {k: market[k] for k in MARKET}, "side": side, "count": count, "limit": limit,
                     "reason": reason, "strategy": strategy, "chance": chance, "multiplier": q["multiplier"],
                     "maxCost": charge([[limit, count * 100]], count, q["multiplier"])["paid"] + ROUNDING,
                     "expires": min(now + POLICY["ticketSeconds"], _seconds(market["close"])),
                     "seen": self._seen(q)}
-        return self._write("ticket", make, market["ticker"])
+        return self._write(None, make, market["ticker"])
 
     @staticmethod
     def _seen(q):
@@ -493,9 +497,19 @@ class PaperOrders:
         _need(today["state"] != "done", "Today's look at the New York high is already recorded.")
         _need(today["state"] != "early", "The afternoon forecast locks between 2 and 6 PM New York time.")
 
+        def note(why):
+            return {"strategy": nyc_high.STRATEGY, "event": today["event"], "why": why}
+
         def skip(why):
-            return self._write("skip", lambda _book, _now: {
-                "strategy": nyc_high.STRATEGY, "event": today["event"], "why": why})
+            return self._write("skip", lambda _book, _now: note(why))
+
+        def recheck(book, now):
+            # Another window may have written today's look, or 8 PM may have passed, while Kalshi answered.
+            _need(not book.looked(nyc_high.STRATEGY, today["event"]),
+                  "Today's look at the New York high is already recorded.")
+            current = nyc_high.when(now)
+            if (current["event"], current["state"]) != (today["event"], "open"):
+                return note("Prices arrived after 8 PM New York time.")
         if today["state"] == "late":
             return skip("Not looked at before 8 PM New York time.")
         _need(self._forecasts is not None, "Forecasts are not available here.")
@@ -522,7 +536,7 @@ class PaperOrders:
                 "strategy": nyc_high.STRATEGY, "chance": None, "optIn": True,
                 "forecast": {"source": "weather", "case": today["case"]},
                 "reason": f"{nyc_high.VERSION}: lowest chance {order['chance']:.1%}, "
-                          f"edge {order['edge'] / 100:.1f} cents after fees, forecast high {case['high']}°F."})
+                          f"edge {order['edge'] / 100:.1f} cents after fees, forecast high {case['high']}°F."}, recheck)
         except Blocked as exc:
             return skip(str(exc))
 
