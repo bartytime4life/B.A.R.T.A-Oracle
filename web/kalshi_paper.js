@@ -117,7 +117,6 @@ function paperOrders() {
 
   function rule(s) {
     const r = s.rule;
-    if (!r) return "";
     const text = {
       early: "The afternoon forecast locks between 2 and 6 PM New York time. Come back then.",
       open: "Oracle can apply the rule now. It writes one order for you to approve, or records why it skipped the day.",
