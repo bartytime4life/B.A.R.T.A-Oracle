@@ -9,7 +9,7 @@
 - You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
 - You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits, write practice orders on invented prices, and compare the result with a plain mix and an index fund.
 
-**What does not work yet:** the managed account has no real prices, and the AI makes no forecasts. No strategy here has shown an edge.
+**What does not work yet:** the managed account has no real prices, the AI analyst has not been tried with a live model, and its forecasts do not yet change a plan. No strategy here has shown an edge.
 
 The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view.
 

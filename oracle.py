@@ -304,8 +304,8 @@ class OracleServer(ThreadingHTTPServer):
             self.orders = PaperOrders(
                 self.fleet_home, self.kalshi,
                 Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
-            self.managed = StockPaper(self.fleet_home)
             self.news = NewsDesk(self.fleet_home)
+            self.managed = StockPaper(self.fleet_home, news=self.news.announced)
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True

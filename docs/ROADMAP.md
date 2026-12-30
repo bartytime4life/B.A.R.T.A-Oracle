@@ -16,7 +16,7 @@ The studies below stay as a research archive. New studies come after this work u
 
 ## News and filings
 
-[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. Next: press headlines, if a publisher's terms clearly allow them.
+[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It feeds no study. The [AI analyst](MANAGED.md#ask-the-ai) may read Fed announcements you have loaded. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. Next: press headlines, if a publisher's terms clearly allow them.
 
 ## Expansion signals
 
@@ -131,6 +131,7 @@ The [Shake & Bake overview](https://github.com/bartytime4life/Shake-Bake-LLM) in
 | oracle.py | Static allowlist, random loopback port, per-launch session, JSON-only API | One operator on a trusted local computer. Unsuitable as a public service. |
 | core.py | SQLite raw versions, event receipts, accounting, atomic approvals, independent replay and offline recovery | The paper book is isolated from the historical simulation and all imports. |
 | adapters.py | Read-only snapshot protocol, explicit modes and second accounting check | Local paper is the sole enabled adapter. A failed reconciliation latches a stop. |
+| analyst.py | Optional chance per fund from dated public evidence, by a local model | It sees no account and cannot write an order, size or limit. Doubtful replies become "no view". |
 | council.py | Optional choice of a prewritten challenge using public evidence | A model cannot produce an operation, change a rule or set a balance. |
 
 The adapter defines historical, observation, paper, account-read, live and automated modes. The separate historical engine runs only on research bars. Local paper accepts a manual preview and an exact approval. A second calculation checks that cash plus fixed mark value equals equity, that equity plus costs equals original cash, and that realized plus unrealized P&L equals negative fees. A mismatched response can follow a committed fill. Inspect the receipts before any subsequent action. A locked adapter requests an emergency stop and requires independent verification before restart.

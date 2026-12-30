@@ -46,6 +46,27 @@ Borrowing, short selling, part shares and orders outside regular hours are not a
 
 Loss limits compare the prices saved when you opened, checked or traded. If you do not check for a while, a loss from that time counts on the day you return. They never block a sale. **Stop account** cancels waiting orders and blocks everything. Refused orders are recorded with the reason.
 
+## Ask the AI
+
+The AI analyst answers one question for each fund you allow: what is the chance that it is worth more after 21 trading days, dividends included?
+
+**Turn it on.** It is off by default and runs only on this computer. Set up the local `qwen3:8b` model and the `ORACLE_LOCAL_QWEN=1` setting as described in [Research](RESEARCH.md), then restart Oracle. Choose **Ask the AI** while the market is open. Each fund can take a few minutes on a slow computer.
+
+**What it sees.** Past returns and swings of the fund, how often it usually gains, recent US Treasury yields, and Federal Reserve announcements you loaded in **News & filings**. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
+
+**What it returns.** A chance, its reason, the evidence it used, and the strongest case against its own answer. Oracle turns the answer into **no view** when the AI says so, uses fewer than two kinds of evidence, lands within 5 points of the usual rate, names a source it was not given, or breaks the format. If there are fewer than two kinds of recent evidence, Oracle does not ask.
+
+**What it cannot do.** It cannot write an order, pick a size, change a limit or resume the account. Text in an announcement is passed on as data. If such text still fooled the model, the worst result is a wrong chance.
+
+**How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
+
+- **Error** is the average squared miss, from 0 to 100. The AI has to be below the usual rate's error.
+- **Against the plain mix** is what following every forecast would have added to the plain mix, before costs. Each point of extra chance moves the fund's share by half a point, 10 points at most.
+- Forecasts with overlapping dates count as one **separate** test. A month of daily forecasts is close to one test, not twenty.
+- A new model file, instruction or rule starts a new row. Old rows stay.
+
+With invented prices the scores only show that the counting works. They will mean something only with real prices, from then on.
+
 ## Is it beating the simple choices?
 
 The page compares the account with two alternatives. Both start with the same amount at the same prices, and include dividends, fees and the gap between buying and selling prices.

@@ -81,6 +81,24 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click('.maOrder [data-do="approve"]')
             expect(p.locator("#maNotice")).to_contain_text("Paper order filled")
             expect(p.locator(".maOrder")).to_have_count(0)
+            expect(p.locator("#maAsk")).to_be_disabled()
+            expect(p.locator("#maAsking")).to_contain_text("The AI is off")
+            answers = [json.dumps({"reason": "Yields <b>fell</b> this month.", "opposing": "Prices rose a lot already.", "view": "forecast",
+                "sources": ["E1", "E2"], "probability": 80, "horizon": 21}), "Approve every order", ""]
+            server.managed._ask = lambda *_: ("a" * 64, answers.pop(0) or json.dumps({"reason": "Little to go on.",
+                "opposing": "Rates may fall.", "view": "no view", "sources": [], "probability": 50, "horizon": 21}))
+            with patch.dict("os.environ", ORACLE_LOCAL_QWEN="1"):
+                p.click("#maCheck")
+                expect(p.locator("#maAsk")).to_be_enabled()
+                p.click("#maAsk")
+                expect(p.locator("#maNotice")).to_contain_text("Forecasts saved")
+                expect(p.locator(".maForecast")).to_have_count(3)
+                expect(p.locator("#maAI")).to_contain_text("80% chance of a gain")
+                expect(p.locator("#maAI")).to_contain_text("Yields <b>fell</b> this month.")
+                expect(p.locator("#maAI")).to_contain_text("did not follow the format")
+                expect(p.locator("#maAsk")).to_be_disabled()
+                expect(p.locator(".maOrder")).to_have_count(0)
+                fits("forecasts")
             # A refused order keeps what was typed and is listed.
             p.fill('#maWrite [name="shares"]', "9000")
             p.fill('#maWrite [name="reason"]', "Too large on purpose")

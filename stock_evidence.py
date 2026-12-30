@@ -1,0 +1,102 @@
+"""Dated evidence for the AI analyst, and what happened afterwards.
+
+Every item was public before the forecast, and carries its date and source. Kalshi data, the owner's
+account and the sealed studies are never read here.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
+import math
+from statistics import stdev
+
+import stock_prices as market
+
+SPANS = {5: "week", 21: "month", 63: "three months", 252: "year"}
+OLDEST = 45       # Days. Older rates and announcements are left out.
+NEWS = 6          # Most announcements shown to the model
+WINDOWS = 200     # Fewest past windows for a usual rate
+SPEC = [1, SPANS, OLDEST, NEWS, WINDOWS]  # Raise the first number when the wording below changes.
+
+
+def _step(units, paid, a):
+    """Carry one starting share through a dividend, split or closure."""
+    if a["kind"] == "split":
+        return units * a["new"] / a["old"], paid
+    paid += units * Fraction(a["micros"], 10_000)
+    return (Fraction(0) if a["kind"] == "closed" else units), paid
+
+
+def worth(close, actions) -> Fraction:
+    """One starting share in cents, with what it paid out along the way."""
+    units, paid = Fraction(1), Fraction(0)
+    for a in actions:
+        units, paid = _step(units, paid, a)
+    return units * close + paid
+
+
+def history(feed, fund, now) -> list:
+    """[day, value] for finished sessions, with dividends put back in and splits removed."""
+    closes = feed.closes(fund, now)
+    if not closes:
+        return []
+    first, last = (date.fromisoformat(closes[i][0]) for i in (0, -1))
+    actions, units, line = sorted(feed.actions(fund, first, last), key=lambda a: a["day"]), 1.0, []
+    for day, close in closes:
+        while actions and actions[0]["day"] <= day:
+            a = actions.pop(0)
+            units *= a["new"] / a["old"] if a["kind"] == "split" else 1 + a["micros"] / 10_000 / close
+        line.append([day, units * close])
+    return line
+
+
+def usual(line, horizon) -> int:
+    """How often the fund gained over this many sessions, in percent. Past windows overlap."""
+    gains = [b[1] > a[1] for a, b in zip(line, line[horizon:])]
+    if len(gains) < WINDOWS:
+        raise ValueError("There is not enough price history for a forecast yet.")
+    return min(95, max(5, round(100 * sum(gains) / len(gains))))
+
+
+def gather(feed, fund, now, rates, news, horizon) -> tuple:
+    """The evidence, oldest first, and the usual rate."""
+    line = history(feed, fund, now)
+    rate, today = usual(line, horizon), date.fromisoformat(str(market.latest(now)))
+    source = "Oracle's invented prices" if not feed.real else feed.id
+    moves = ", ".join(f"{100 * (line[-1][1] / line[-1 - n][1] - 1):+.1f}% over the past {name}"
+                      for n, name in SPANS.items() if len(line) > n)
+    daily = [math.log(b[1] / a[1]) for a, b in zip(line[-64:], line[-63:])]
+    found = [{"kind": "prices", "date": line[-1][0], "source": source,
+              "text": f"Total return: {moves}. Usual yearly swing at the recent pace: "
+                      f"{100 * stdev(daily) * math.sqrt(252):.0f}%."}]
+    oldest = str(today - timedelta(days=OLDEST))
+    known = [r for r in rates if r["date"] < str(today)]
+    if known and known[-1]["date"] >= oldest:
+        row, before = known[-1], known[-22] if len(known) > 21 else None
+        text = "US Treasury yields: " + ", ".join(
+            f"{name} {row['values'][i]:.2f}%" + (f" ({row['values'][i] - before['values'][i]:+.2f} in a month)"
+                                                 if before else "")
+            for name, i in (("3-month", 3), ("2-year", 7), ("10-year", 11))) + "."
+        found.append({"kind": "rates", "date": row["date"], "source": "US Treasury", "text": text})
+    clock = datetime.fromtimestamp(now, timezone.utc)
+    seen = [(datetime.fromisoformat(n["published"].replace("Z", "+00:00")), n["title"]) for n in news]
+    for when, title in sorted(s for s in seen if clock - timedelta(days=OLDEST) <= s[0] <= clock)[-NEWS:]:
+        text = " ".join("".join(c if c.isprintable() else " " for c in title).split())[:300]
+        found.append({"kind": "news", "date": str(when.date()), "source": "Federal Reserve", "text": text})
+    found.sort(key=lambda e: (e["date"], e["kind"]))
+    return [{"id": f"E{i}", **e} for i, e in enumerate(found, 1)], rate
+
+
+def outcome(feed, fund, start, due, now):
+    """The close on the due day and everything paid since the start, or None if it is not known yet."""
+    today = market.latest(now)
+    rows = [r for r in feed.closes(fund, now) if r[0] >= due]
+    actions = sorted((a for a in feed.actions(fund, date.fromisoformat(start), today)), key=lambda a: a["day"])
+    if rows:
+        day, close = rows[0]
+    else:
+        closed = [a for a in actions if a["kind"] == "closed"]
+        if not closed:
+            return None
+        day, close = closed[0]["day"], 0
+    return {"day": day, "close": close, "actions": [a for a in actions if a["day"] <= day]}
