@@ -16,8 +16,8 @@ A forecast here is a probability with a date, scored after the outcome. It is ne
 | Set a goal and limits | Goal, years, largest acceptable loss, cash reserve, allowed funds | [Works](MANAGED.md) |
 | Get a forecast | The AI reads dated evidence and gives a probability, its sources and the strongest opposing case, or "no view" | Missing. The AI only picks a prewritten question. |
 | See a proposed portfolio | Tested code turns forecasts into orders inside the limits, with costs and what could go wrong | Missing |
-| Approve | One order at a time | Works for Kalshi contracts only |
-| Follow results | Beside a plain mix and an S&P 500 index fund, losses included | Partly. Kalshi results have a scoreboard. |
+| Approve | One order at a time | [Works](MANAGED.md#place-an-order), one at a time |
+| Follow results | Beside a plain mix and an S&P 500 index fund, losses included | Partly. Results show, without a comparison yet. |
 | Stop | One button | Works for each paper desk separately |
 
 ## Who does what

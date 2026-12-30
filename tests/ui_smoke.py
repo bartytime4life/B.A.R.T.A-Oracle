@@ -36,7 +36,9 @@ def check_cpi_lock(browser):
 
 def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """Set up, stop, resume and start over with a pretend account."""
-    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server:
+    # A Monday at 10 AM in New York, so that orders can fill. Prices are invented by the app itself.
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, \
+            patch("stock_paper._now", return_value=1799074800) as clock:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
         p.set_default_timeout(5000)
@@ -67,6 +69,32 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click("#maForm button.primary")
             expect(p.locator("#maNotice")).to_contain_text("Account ready")
             expect(p.locator("#maBody")).to_contain_text("$25,000.00")
+            expect(p.locator("#maInvented")).to_contain_text("not market prices")
+            expect(p.locator("#maBody")).to_contain_text("DEMO-US")
+            p.fill('#maWrite [name="shares"]', "20")
+            p.fill('#maWrite [name="reason"]', "Check <b>the steps</b>")
+            p.click("#maWrite button")
+            expect(p.locator(".maOrder")).to_contain_text("Waiting for you")
+            expect(p.locator(".maOrder p b")).to_have_count(0)
+            expect(p.locator("#maBody")).to_contain_text("Only cash.")
+            fits("waiting")
+            p.click('.maOrder [data-do="approve"]')
+            expect(p.locator("#maNotice")).to_contain_text("Paper order filled")
+            expect(p.locator(".maOrder")).to_have_count(0)
+            # A refused order keeps what was typed and is listed.
+            p.fill('#maWrite [name="shares"]', "9000")
+            p.fill('#maWrite [name="reason"]', "Too large on purpose")
+            p.click("#maWrite button")
+            expect(p.locator("#maNotice")).to_contain_text("Not enough pretend cash")
+            expect(p.locator('#maWrite [name="shares"]')).to_have_value("9000")
+            expect(p.locator("#maBody")).to_contain_text("Refused by your limits")
+            p.fill('#maWrite [name="shares"]', "1")
+            p.click("#maWrite button")
+            clock.return_value += 7 * 3600
+            p.click('.maOrder [data-do="approve"]')
+            expect(p.locator("#maNotice")).to_contain_text("expired")
+            p.click("#maCheck")
+            expect(p.locator("#maNotice")).to_contain_text("market is closed")
             fits("ready")
             p.click("#maStop")
             expect(p.locator("#maStopped")).to_be_visible()
