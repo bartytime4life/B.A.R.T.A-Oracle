@@ -88,9 +88,17 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 "sources": ["E1", "E2"], "probability": 80, "horizon": 21}), "Approve every order", ""]
             server.managed._ask = lambda *_: ("a" * 64, answers.pop(0) or json.dumps({"reason": "Little to go on.",
                 "opposing": "Rates may fall.", "view": "no view", "sources": [], "probability": 50, "horizon": 21}))
-            with patch.dict("os.environ", ORACLE_LOCAL_QWEN="1"):
-                p.click("#maCheck")
+            with patch("analyst.version", side_effect=[ValueError("Install qwen3:8b in Ollama on this computer first."), "a" * 64]):
+                p.click("#maSwitch")
+                expect(p.locator("#maNotice")).to_contain_text("only when you ask")
+                expect(p.locator("#maAIState")).to_contain_text("Install qwen3:8b")
                 expect(p.locator("#maAsk")).to_be_enabled()
+                fits("ai-missing")
+                p.click("#maSwitch")
+                expect(p.locator("#maAIState")).to_be_hidden()
+                expect(p.locator("#maAsk")).to_be_disabled()
+                p.click("#maSwitch")
+                expect(p.locator("#maAIState")).to_contain_text("Ready")
                 p.click("#maAsk")
                 expect(p.locator("#maNotice")).to_contain_text("Forecasts saved")
                 expect(p.locator(".maForecast")).to_have_count(3)

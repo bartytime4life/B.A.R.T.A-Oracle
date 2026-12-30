@@ -3,7 +3,6 @@ from datetime import date
 from decimal import Decimal
 import io
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -325,9 +324,10 @@ class FeedTests(unittest.TestCase):
             return desk
         desk = account()
         setup = {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 40, "reservePct": 5, "funds": ["us", "bonds"]}
-        with patch("stock_paper._now", side_effect=lambda: clock[0]), patch.dict(os.environ, ORACLE_LOCAL_QWEN="1"), \
+        with patch("stock_paper._now", side_effect=lambda: clock[0]), \
                 patch("stock_feed.ask", helper):
             desk.dispatch("managedSetup", {"setup": setup, "restart": False})
+            desk.dispatch("managedAISwitch", {"on": True})
             made = desk.dispatch("managedForecast", {"fund": "us"})["forecasts"]["rows"][0]
             self.assertIn("EODHD", shown[0])
             for word in ("77.7", "777", "Alpaca"):

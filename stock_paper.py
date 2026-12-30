@@ -73,6 +73,7 @@ class _Book(Holdings):
         self.past, self.denied = [], []
         self.live = False  # True once the saved records are read, so new ones are being written.
         self.forecasts = Forecasts()  # Kept across Start over, so a bad record cannot be cleared.
+        self.ai = False  # Off until the owner turns it on. Kept across Start over too.
         self._clear(0)
 
     def _clear(self, cash):
@@ -203,6 +204,9 @@ class _Book(Holdings):
             _need(set(d) == {"stopped"} and type(d["stopped"]) is bool and self.setup is not None)
             self.stopped = d["stopped"]
             self._cancel("The account was stopped.")
+        elif kind == "ai":
+            _need(set(d) == {"on"} and type(d["on"]) is bool)
+            self.ai = d["on"]
         elif kind == "mark":
             _need(self.setup is not None)
             self._mark(now, d)
@@ -300,7 +304,7 @@ class StockPaper:
     """One operator, one ledger. Nothing here can reach a broker."""
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
-              "managedForecast": {"fund"},
+              "managedForecast": {"fund"}, "managedAI": set(), "managedAISwitch": {"on"},
               "managedPlan": set(), "managedPlanOrders": {"plan"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
@@ -397,7 +401,7 @@ class StockPaper:
     def _show(self, book, now):
         return {**book.status(now), "real": self.prices.real, "names": self.prices.names,
                 "source": self.prices.source,
-                "ai": {"on": analyst.on(), "source": self.study.source, "model": analyst.MODEL}}
+                "ai": {"on": book.ai, "source": self.study.source, "model": analyst.MODEL}}
 
     def _fetch(self, fresh=False) -> dict:
         """Ask the price service. Call this before the ledger is locked, because a reply can be slow."""
@@ -437,17 +441,25 @@ class StockPaper:
 
     def _fit(self, book, fund, now):
         """A forecast starts from a price the owner could have had, so the market must be open."""
+        _need(book.ai, "The AI is off. Turn it on first.")
         _need(book.setup is not None, "Set up the account first.")
         _need(not book.stopped, "The account is stopped. Resume it first.")
         _need(fund in book.setup["funds"] and fund not in book.gone, "Your setup does not allow this fund.")
         _need(market.is_open(now), "Ask between 9:30 AM and 4 PM New York time on a trading day.")
         _need(not book.forecasts.asked(fund, str(market.latest(now))), "The AI already looked at this fund today.")
 
+    def _managedAI(self, _):
+        """Whether the model on this computer could answer now. Nothing is saved, and the model is not asked."""
+        return {"problem": analyst.problem()}
+
+    def _managedAISwitch(self, p):
+        _need(type(p["on"]) is bool, "Choose on or off.")
+        return self._write(lambda _book, _now: [("ai", {"on": p["on"]})])
+
     def _managedForecast(self, p):
         """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
         fund = p["fund"]
         _need(isinstance(fund, str) and fund in FUNDS, "Choose a fund.")
-        _need(analyst.on(), "The AI analyst is off. The guide shows how to turn it on.")
         _need(self._asking.acquire(blocking=False), "The AI is still working on another forecast.")
         try:
             began = _now()
