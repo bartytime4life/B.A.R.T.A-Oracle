@@ -1,6 +1,6 @@
 # Managed account
 
-Set up a pretend account that Oracle will learn to manage. **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
+Set up a pretend account that Oracle will learn to manage. **All prices on this page are invented** until the owner picks a price service ([#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89)). The funds have made-up names such as DEMO-US. Results say nothing about real investing. **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
 
 ## Set it up
 
@@ -20,6 +20,35 @@ Only you can set these. They stay fixed while the account runs, because changing
 The largest acceptable loss is a planning limit, not a promise. Oracle assumes a very bad market could cut US stock funds by 55%, funds outside the US by 60% and US bond funds by 20%. These are its own round numbers. A real fall could be worse.
 
 **Stop account** blocks new activity. Only you can resume it.
+
+## Place an order
+
+1. Under **Write your own order**, pick a fund, buy or sell, whole shares and a limit price. Say why.
+2. Oracle checks your limits. Nothing is bought yet.
+3. Choose **Approve paper order** or **Reject**. You can approve from 9:30 AM to 4 PM New York time on a trading day. The order expires at the next close.
+
+Oracle looks at the price again when you approve. Buys pay the asking price and sales get the bid, so the gap between them is a cost. It fills nothing past your limit, nothing during a halt, and nothing on a price more than a minute old. It never fills more than was on offer. The rest is cancelled.
+
+Sales pay two small fees: [$20.60 per million dollars](https://www.sec.gov/rules-regulations/fee-rate-advisories/2026-2) to the SEC and [$0.000195 a share, up to $9.79](https://www.finra.org/rules-guidance/rule-filings/sr-finra-2024-019/fee-adjustment-schedule) to FINRA, each rounded up to a cent. A broker may charge more, such as audit trail fees. A real order could also do worse than the price shown.
+
+Borrowing, short selling, part shares and orders outside regular hours are not available. Holidays and early closes follow the [NYSE calendar](https://www.nyse.com/trade/hours-calendars). Oracle cannot know about a sudden closing, but old prices stop orders on such a day.
+
+## Limits
+
+| Limit | Amount |
+|---|---|
+| One buy order | 25% of the account |
+| Cash | Never below your reserve |
+| Very bad market | The assumed falls above may not cost more than your largest acceptable loss |
+| Loss in a day | 5% since the last trading day you checked, then no buying until the next one |
+| Loss in a week | 10%, then no buying until older losses pass seven days |
+| Loss since the start | Your largest acceptable loss, then no buying |
+
+Loss limits compare the prices saved when you opened, checked or traded. If you do not check for a while, a loss from that time counts on the day you return. They never block a sale. **Stop account** cancels waiting orders and blocks everything. Refused orders are recorded with the reason.
+
+## Dividends, splits and closed funds
+
+**Check prices** also records these. A dividend goes to the shares held before the day the price drops for it. Oracle credits it that day, while a real broker pays days or weeks later. In a split, part shares are paid in cash. If a fund closes, its payout is recorded, even when it is zero.
 
 ## Records and backups
 
