@@ -1,0 +1,286 @@
+"use strict";
+
+const managedStates = {
+  filled: ["Filled", "glow"], rejected: ["Rejected", ""], expired: ["Expired", ""],
+  missed: ["Not filled", "gold"], cancelled: ["Cancelled", ""],
+};
+
+// The managed account. The server keeps the limits, the prices and the records. This page only asks.
+function managed() {
+  main.innerHTML = title("Managed account", "Pretend money · You approve every order", '<span id="maTop" class="row"></span>');
+  if (!connected) {
+    main.innerHTML += `<section class="card stack"><h2>Offline preview</h2>
+      <p>Start the local Python app to set up a pretend account. No account is bundled here.</p></section>`;
+    return;
+  }
+  main.insertAdjacentHTML("beforeend", `<div id="managed" class="stack">
+    <p id="maNotice" class="note" role="status">Opening the account…</p>
+    <div id="maBody" class="stack"></div></div>`);
+  const view = $("#managed"), notice = $("#maNotice"), body = $("#maBody"), top = $("#maTop");
+  const clock = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const day = seconds => clock.format(new Date(seconds * 1000));
+  const cash = cents => usd(cents / 100);
+  const minute = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric",
+    minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
+  const when = seconds => minute.format(new Date(seconds * 1000));
+  const side = value => value === "buy" ? "Buy" : "Sell";
+  let working = false, again = false, draft = null, typed = null;
+
+  function say(text, bad = false) {
+    notice.textContent = text;
+    notice.classList.toggle("red", bad);
+    notice.hidden = !text;
+  }
+
+  async function send(action, payload = {}, done = () => "") {
+    if (working) return null;
+    working = true;
+    $("#maTop").querySelectorAll("button").forEach(el => { el.disabled = true; });
+    view.querySelectorAll("button, input, select, textarea").forEach(el => { el.disabled = true; });
+    try {
+      const data = await api(action, payload);
+      if (!view.isConnected) return null;
+      working = false;
+      if (action === "managedSetup") {
+        again = false;
+        draft = null;
+      }
+      if (action === "managedOrder") typed = null;
+      render(data);
+      say(done(data));
+      return data;
+    } catch (err) {
+      working = false;
+      if (!view.isConnected) return null;
+      const message = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+      if (action === "managedStatus") {
+        body.innerHTML = "";
+        top.innerHTML = "";
+      } else {
+        // The record may have been saved before the reply was lost, so show the ledger as it is.
+        await send("managedStatus");
+      }
+      if (view.isConnected) say(message, true);
+      return null;
+    }
+  }
+
+  function form(s) {
+    const v = draft || s.setup || { dollars: 10000, goal: "balance", years: 10, maxLossPct: 30, reservePct: 5,
+      funds: Object.keys(s.choices.funds) };
+    return `<section class="card stack"><h2>${s.setup ? "Start over" : "Set up a pretend account"}</h2>
+      <p>${s.setup ? "This closes the account below and starts a new one. The old result stays on this page."
+        : "Choose an amount, a goal and your limits. Only you can change them."}</p>
+      <form id="maForm" class="stack">
+        <div class="fields">
+          ${input("Pretend amount ($)", "dollars", v.dollars, 1000, 1000000)}
+          <label>Goal<select name="goal">${choose(Object.entries(s.choices.goals), v.goal)}</select></label>
+          ${input("Years until you need it", "years", v.years, 1, 40)}
+          ${input("Largest loss you could accept (%)", "maxLossPct", v.maxLossPct, 5, 60)}
+          ${input("Always keep in cash (%)", "reservePct", v.reservePct, 1, 90)}
+        </div>
+        <fieldset class="row"><legend>Allowed investments</legend>${Object.entries(s.choices.funds).map(([k, name]) =>
+          `<label class="row"><input type="checkbox" name="funds" value="${esc(k)}" ${v.funds.includes(k) ? "checked" : ""}>${esc(name)}</label>`).join("")}</fieldset>
+        <div class="row"><button class="primary">${s.setup ? "Close it and start over" : "Create account"}</button>
+          ${s.setup ? '<button type="button" id="maKeep">Keep this account</button>' : ""}</div>
+      </form>
+      <p>Use invented numbers, not your real balance. The loss limit guides the plan. It cannot promise that losses stop there.</p></section>`;
+  }
+
+  function limits(s) {
+    const v = s.setup;
+    return `<section class="card stack"><h2>Your goal and limits</h2><div>${lines([
+      ["Goal", esc(s.choices.goals[v.goal])], ["Years until you need it", v.years],
+      ["Largest loss you could accept", v.maxLossPct + "% · " + cash(v.dollars * v.maxLossPct)],
+      ["Always in cash", v.reservePct + "%"],
+      ["Allowed", v.funds.map(k => esc(s.choices.funds[k])).join("<br>")], ["Started", day(s.started)]])}</div>
+      <p>These stay fixed while the account runs, so results stay comparable.</p></section>`;
+  }
+
+  const fund = (s, key) => `${esc(s.choices.funds[key])} <small>${esc(s.names[key])}</small>`;
+
+  const listed = s => Object.keys(s.choices.funds).filter(k => s.quotes[k]);
+
+  // Shown wherever a price is, so an invented one is never taken for real.
+  const invented = s => s.real ? "" : `<div class="note" id="maInvented"><b>Invented prices.</b>
+    Oracle makes these up for practice. They are not market prices, and results here say nothing about real investing.</div>`;
+
+  function prices(s) {
+    return `<section class="card stack"><div class="split"><h2>${s.real ? "Prices" : "Invented prices"}</h2>
+        ${tag(s.open ? "Market open" : "Market closed", s.open ? "glow" : "")}</div>
+      ${table(["Fund", "Sell at", "Buy at"], listed(s).map(k => [fund(s, k), cash(s.quotes[k].bid), cash(s.quotes[k].ask)]))}
+      <div class="split"><p>${s.marked ? "Checked " + when(s.marked) : "Not checked yet"}</p>
+        <button type="button" id="maCheck">Check prices</button></div></section>`;
+  }
+
+  function holdings(s) {
+    return `<section class="card stack"><h2>What you hold</h2>${s.positions.length ? table(["Fund", "Shares", "Cost", "Worth now", "Gain or loss"],
+      s.positions.map(p => [fund(s, p.fund), num(p.shares, 0), cash(p.cost), cash(p.value),
+        `<b class="${tone(p.value - p.cost)}">${cash(p.value - p.cost)}</b>`])) : "<p>Only cash.</p>"}
+      <p>Dividends received ${cash(s.income)} · Fees paid ${cash(s.fees)} · Result from sales ${cash(s.realized)}</p></section>`;
+  }
+
+  const lineColors = { account: "accent", mix: "blue", index: "amber" };
+  const yardsticks = { account: "This account", mix: "Plain mix", index: "S&P 500 style index fund" };
+
+  function compare(s) {
+    const c = s.compare, start = s.setup.dollars * 100;
+    const has = Object.keys(yardsticks).filter(k => c.rows[k]);
+    return `<section class="card stack" id="maCompare"><h2>Is it beating the simple choices?</h2>
+      ${table(["", "Worth now", "Result", "Largest drop"], has.map(k => [esc(yardsticks[k]), cash(c.rows[k].end),
+        `<b class="${tone(c.rows[k].end - start)}">${cash(c.rows[k].end - start)}</b>`, num(c.rows[k].drop, 1) + "%"]))}
+      ${has.length < 3 ? "<p>One comparison is missing, because a share split was reported late.</p>" : ""}
+      ${c.days.length > 1 ? chart("maChart", "Account, plain mix and index fund") + legend(has.map(k => [esc(yardsticks[k]), lineColors[k]])) : ""}
+      <p>All start with ${cash(start)} at the same prices, and include dividends, fees and the gap between buying and selling prices.
+        ${c.span < 365 ? `This covers ${c.span} ${c.span === 1 ? "day" : "days"}. Under a year says very little.` : ""}</p>
+      <p>Your plain mix · ${Object.entries(s.choices.funds).filter(([k]) => c.weights[k]).map(([k, name]) => `${esc(name)} ${c.weights[k]}%`).join(" · ")}
+        · cash ${100 - Object.values(c.weights).reduce((a, b) => a + b, 0)}%. It rebalances when a fund is ${c.drift} points off.</p></section>`;
+  }
+
+  function draw(s) {
+    const c = s.compare;
+    if (c.days.length < 2) return;
+    plot("maChart", c.days.map(d => date(d)), Object.keys(yardsticks).filter(k => c.rows[k]).map(k => ({
+      label: k === "index" ? "Index fund" : yardsticks[k], data: c.rows[k].line.map(v => v / 100), c: lineColors[k] })), v => usd(v, 0));
+  }
+
+  function order(s, o) {
+    const total = o.shares * o.limit;
+    return `<section class="card stack maOrder" data-id="${o.id}"><div class="split"><div><div class="eyebrow">Order ${o.id}</div>
+        <h2>${side(o.side)} ${num(o.shares, 0)} ${esc(s.choices.funds[o.fund])}</h2></div>${tag("Waiting for you", "gold")}</div>
+      <div>${lines([[o.side === "buy" ? "Most you’d pay each" : "Least you’d accept each", cash(o.limit)],
+        [o.side === "buy" ? "Most it can cost" : "Least it brings in, before fees", cash(total)],
+        ["Expires", when(o.expires)]])}</div>
+      <p>Reason · ${esc(o.reason)}</p>
+      ${s.open ? "" : "<p>The market is closed. You can approve from 9:30 AM to 4 PM New York time on a trading day.</p>"}
+      <div class="row"><button type="button" class="primary" data-do="approve" ${s.open ? "" : "disabled data-off"}>Approve paper order</button>
+        <button type="button" data-do="reject">Reject</button></div></section>`;
+  }
+
+  function write(s) {
+    const off = s.stopped ? "disabled" : "";
+    return `<section class="card stack"><h2>Write your own order</h2>
+      <form id="maWrite" class="stack"><div class="fields">
+        <label>Fund<select name="fund" ${off}>${choose(listed(s).map(k => [k, s.choices.funds[k]]))}</select></label>
+        <label>Order<select name="side" ${off}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+        <label>Shares<input type="number" name="shares" min="1" max="100000" step="1" value="1" required ${off}></label>
+        <label>Limit price ($)<input type="number" name="limit" min="0.01" max="100000" step="0.01" required ${off}></label></div>
+        <label>Why this order?<textarea name="reason" maxlength="500" required ${off}></textarea></label>
+        <div><button ${off}>Write order</button></div></form>
+      <p>Nothing happens until you approve it. Oracle checks the price again then, and fills nothing past your limit.</p></section>`;
+  }
+
+  function rules(s) {
+    const l = s.limits;
+    return `<section class="card stack"><h2>Limits right now</h2>
+      ${l.blocked ? `<div class="note red" id="maBlocked">${esc(l.blocked)}</div>` : ""}<div>${lines([
+      ["One buy order", "up to " + cash(l.order)], ["Always in cash", cash(l.reserve)],
+      ["Possible loss in a very bad market", cash(l.stress) + " of " + cash(l.stressMost)],
+      ["Lost since the last trading day you checked", `${cash(l.day)} of ${cash(Math.floor(l.dayFrom * l.dayPct / 100))}`],
+      ["Lost in a week", `${cash(l.week)} of ${cash(Math.floor(l.weekFrom * l.weekPct / 100))}`]])}</div>
+      <p>A loss limit turns off buying. You can always sell unless you stopped the account.</p></section>`;
+  }
+
+  function history(s) {
+    return `<section class="card stack"><h2>Past orders</h2>${s.history.length ? table(["Order", "What", "Shares", "Price", "Outcome"],
+      s.history.map(o => [o.id, `${side(o.side)} ${fund(s, o.fund)}`, o.filled ? `${num(o.filled, 0)} of ${num(o.shares, 0)}` : num(o.shares, 0),
+        o.price ? cash(o.price) : "—", tag(...managedStates[o.state]) + (o.note ? `<br><small>${esc(o.note)}</small>` : "")]))
+      : "<p>Filled, rejected, expired and unfilled orders stay here.</p>"}
+      ${s.denied.length ? `<details><summary>Refused by your limits · ${s.denied.length}</summary>${lines(s.denied.map(d => [when(d.time), esc(d.reason)]))}</details>` : ""}</section>`;
+  }
+
+  function past(s) {
+    return s.past.length ? `<section class="card stack"><h2>Closed accounts</h2>${table(["Dates", "Started with", "Ended with", "Result"],
+      s.past.map(p => [day(p.started) + " to " + day(p.ended), cash(p.start), cash(p.end),
+        `<b class="${tone(p.end - p.start)}">${cash(p.end - p.start)}</b>`]))}</section>` : "";
+  }
+
+  function render(s) {
+    if (!s.setup || again) {
+      top.innerHTML = "";
+      body.innerHTML = invented(s) + form(s) + past(s);
+      connectForm(s);
+      return;
+    }
+    top.innerHTML = `<button type="button" id="maStop" class="${s.stopped ? "" : "danger"}">${s.stopped ? "Resume account" : "Stop account"}</button>`;
+    body.innerHTML = `
+      ${s.stopped ? '<div class="note red" id="maStopped">The account is stopped. Only you can resume it.</div>' : ""}
+      ${invented(s)}
+      <div class="metrics">${metric("Pretend account", cash(s.equity), "Started with " + cash(s.setup.dollars * 100))}
+        ${metric("Result", cash(s.equity - s.setup.dollars * 100), "After costs, with dividends", tone(s.equity - s.setup.dollars * 100))}
+        ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
+      ${s.waiting.map(o => order(s, o)).join("")}
+      ${compare(s)}
+      <div class="columns equal">${holdings(s)}${prices(s)}</div>
+      <div class="columns equal">${rules(s)}${limits(s)}</div>
+      ${write(s)}
+      ${history(s)}
+      ${past(s)}
+      <section class="card stack"><div class="row"><button type="button" id="maBackup">Back up this account</button>
+        <button type="button" id="maAgain">Start over</button></div>
+        <p>Saved only on this computer. Oracle cannot place a real order.</p></section>`;
+    connect(s);
+    draw(s);
+    redraw = () => { if (view.isConnected && $("#maChart")) draw(s); };
+  }
+
+  function connectForm(s) {
+    const f = $("#maForm");
+    f.onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const whole = name => Number(f.elements[name].value);
+      const setup = { dollars: whole("dollars"), years: whole("years"), maxLossPct: whole("maxLossPct"),
+        reservePct: whole("reservePct"), goal: f.elements.goal.value,
+        funds: [...f.querySelectorAll('[name="funds"]:checked')].map(el => el.value) };
+      draft = setup;  // Kept if the server refuses it.
+      send("managedSetup", { setup, restart: Boolean(s.setup) }, () => "Account ready. Nothing is invested yet.");
+    };
+    if (s.setup) $("#maKeep").onclick = () => { again = false; draft = null; render(s); };
+  }
+
+  function connect(s) {
+    $("#maStop").onclick = () => send("managedStop", { stopped: !s.stopped },
+      d => d.stopped ? "Account stopped." : "Account resumed.");
+    $("#maCheck").onclick = () => send("managedCheck", {}, d => d.open ? "Prices checked." : "Prices checked. The market is closed.");
+    view.querySelectorAll(".maOrder").forEach(el => {
+      const id = Number(el.dataset.id);
+      el.querySelector('[data-do="approve"]').onclick = () => {
+        say("Checking the current price…");
+        send("managedApprove", { id, approved: true }, d => {
+          const o = d.history.find(x => x.id === id);
+          return o.state !== "filled" ? "Not filled. " + o.note
+            : o.filled < o.shares ? `Filled ${o.filled} of ${o.shares}. No more were on offer.` : "Paper order filled.";
+        });
+      };
+      el.querySelector('[data-do="reject"]').onclick = () => send("managedReject", { id }, () => "Order rejected.");
+    });
+    const f = $("#maWrite"), { fund: pick, side: way, limit } = f.elements;
+    const price = () => { limit.value = (s.quotes[pick.value]?.[way.value === "buy" ? "ask" : "bid"] / 100 || 0).toFixed(2); };
+    pick.onchange = way.onchange = price;
+    price();
+    if (typed) for (const [key, value] of Object.entries(typed)) f.elements[key].value = value;
+    f.onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      typed = Object.fromEntries(new FormData(f));  // Kept if a limit refuses it.
+      send("managedOrder", { fund: typed.fund, side: typed.side, shares: Number(typed.shares),
+        limit: Math.round(Number(typed.limit) * 100), reason: typed.reason }, () => "Order written. It needs your approval.");
+    };
+    $("#maAgain").onclick = () => { again = true; render(s); say(""); };
+    $("#maBackup").onclick = async () => {
+      if (working) return;
+      working = true;
+      try {
+        const file = await api("managedBackup");
+        if (view.isConnected) say("Backup saved in Oracle’s backups folder as " + file.name + ".");
+      } catch (err) {
+        if (view.isConnected) say(err.message, true);
+      } finally {
+        working = false;
+      }
+    };
+  }
+
+  send("managedStatus");
+}

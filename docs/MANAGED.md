@@ -1,0 +1,80 @@
+# Managed account
+
+Set up a pretend account that Oracle will learn to manage. **All prices on this page are invented** until the owner picks a price service ([#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89)). The funds have made-up names such as DEMO-US. Results say nothing about real investing. **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
+
+## Set it up
+
+Open **Managed account** and choose:
+
+| Setting | What it does |
+|---|---|
+| Pretend amount | $1,000 to $1,000,000. Use an invented number, not your real balance. |
+| Goal | Growth, balanced, or safety first |
+| Years until you need it | A shorter time means less in stock funds |
+| Largest loss you could accept | Limits how much may go into funds that can fall a long way |
+| Always keep in cash | Orders may not use this part |
+| Allowed investments | US large companies, companies outside the US, US bonds |
+
+Only you can set these. They stay fixed while the account runs, because changing them midway would make the results impossible to compare. **Start over** closes the account and begins a new one. The closed account and its result stay on the page.
+
+The largest acceptable loss is a planning limit, not a promise. Oracle assumes a very bad market could cut US stock funds by 55%, funds outside the US by 60% and US bond funds by 20%. These are its own round numbers. A real fall could be worse.
+
+**Stop account** blocks new activity. Only you can resume it.
+
+## Place an order
+
+1. Under **Write your own order**, pick a fund, buy or sell, whole shares and a limit price. Say why.
+2. Oracle checks your limits. Nothing is bought yet.
+3. Choose **Approve paper order** or **Reject**. You can approve from 9:30 AM to 4 PM New York time on a trading day. The order expires at the next close.
+
+Oracle looks at the price again when you approve. Buys pay the asking price and sales get the bid, so the gap between them is a cost. It fills nothing past your limit, nothing during a halt, and nothing on a price more than a minute old. It never fills more than was on offer. The rest is cancelled.
+
+Sales pay two small fees: [$20.60 per million dollars](https://www.sec.gov/rules-regulations/fee-rate-advisories/2026-2) to the SEC and [$0.000195 a share, up to $9.79](https://www.finra.org/rules-guidance/rule-filings/sr-finra-2024-019/fee-adjustment-schedule) to FINRA, each rounded up to a cent. A broker may charge more, such as audit trail fees. A real order could also do worse than the price shown.
+
+Borrowing, short selling, part shares and orders outside regular hours are not available. Holidays and early closes follow the [NYSE calendar](https://www.nyse.com/trade/hours-calendars). Oracle cannot know about a sudden closing, but old prices stop orders on such a day.
+
+## Limits
+
+| Limit | Amount |
+|---|---|
+| One buy order | 25% of the account |
+| Cash | Never below your reserve |
+| Very bad market | The assumed falls above may not cost more than your largest acceptable loss |
+| Loss in a day | 5% since the last trading day you checked, then no buying until the next one |
+| Loss in a week | 10%, then no buying until older losses pass seven days |
+| Loss since the start | Your largest acceptable loss, then no buying |
+
+Loss limits compare the prices saved when you opened, checked or traded. If you do not check for a while, a loss from that time counts on the day you return. They never block a sale. **Stop account** cancels waiting orders and blocks everything. Refused orders are recorded with the reason.
+
+## Is it beating the simple choices?
+
+The page compares the account with two alternatives. Both start with the same amount at the same prices, and include dividends, fees and the gap between buying and selling prices.
+
+**Plain mix.** A fixed rule, and what the AI has to beat.
+
+1. Stock funds get up to 90% for growth, 60% for balanced or 30% for safety first. With few years left the cap is lower: 10% plus 10 points a year.
+2. If both stock funds are allowed, 70% of that part goes to US companies.
+3. Bonds get the rest, after your cash reserve and 1% for rounding.
+4. The stock part shrinks until the assumed very bad market costs no more than your largest acceptable loss.
+5. It rebalances only when a fund is 5 points away from its share.
+
+**S&P 500 style index fund.** Everything goes into the US fund and stays there. It ignores your loss limit, so it can fall further than you said you could accept.
+
+Both trade only at prices saved while the market was open, so check prices regularly. They are not held to the quantity on offer. The percentages are Oracle's own choices, not advice.
+
+## Dividends, splits and closed funds
+
+**Check prices** also records these. A dividend goes to the shares held before the day the price drops for it. Oracle credits it that day, while a real broker pays days or weeks later. In a split, part shares are paid in cash. If a fund closes, its payout is recorded, even when it is zero.
+
+## Records and backups
+
+Records are saved in `stock-practice.sqlite3`, in the same [folder as the main ledger](STORAGE.md#start-and-stop), and apart from the LAB desk and Kalshi paper orders. The file is created when you first open the page. It is not encrypted. Every record is linked to the one before it and checked each time. This finds accidental edits, but the computer's owner could still rewrite the file.
+
+**Back up this account** saves a checked copy in the `backups` folder. To restore, stop Oracle, move the current file aside, and copy the backup into its place as `stock-practice.sqlite3`.
+
+## Test it
+
+```sh
+python3 -W error -m unittest discover -s tests -p 'test_stock*.py'
+python3 tests/ui_smoke.py
+```

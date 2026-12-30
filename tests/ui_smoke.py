@@ -34,6 +34,92 @@ def check_cpi_lock(browser):
             server.shutdown()
 
 
+def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """Set up, stop, resume and start over with a pretend account."""
+    # A Monday at 10 AM in New York, so that orders can fill. Prices are invented by the app itself.
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server, \
+            patch("stock_paper._now", return_value=1799074800) as clock:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(5000)
+        errors = []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+
+        def fits(name):
+            for width in (390, 820, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+                if shots:
+                    p.evaluate("scrollTo(0, 0)")
+                    p.screenshot(path=f"{shots}/managed-{name}-{width}.png", full_page=True)
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:managed"]')
+            expect(p.locator("#maForm")).to_be_visible()
+            fits("setup")
+            # A refused setup keeps what was typed.
+            p.fill('#maForm [name="dollars"]', "25000")
+            for box in p.locator('#maForm [name="funds"]').all():
+                box.uncheck()
+            p.click("#maForm button.primary")
+            expect(p.locator("#maNotice")).to_contain_text("at least one kind of fund")
+            expect(p.locator('#maForm [name="dollars"]')).to_have_value("25000")
+            for box in p.locator('#maForm [name="funds"]').all():
+                box.check()
+            p.click("#maForm button.primary")
+            expect(p.locator("#maNotice")).to_contain_text("Account ready")
+            expect(p.locator("#maBody")).to_contain_text("$25,000.00")
+            expect(p.locator("#maInvented")).to_contain_text("not market prices")
+            expect(p.locator("#maBody")).to_contain_text("DEMO-US")
+            p.fill('#maWrite [name="shares"]', "20")
+            p.fill('#maWrite [name="reason"]', "Check <b>the steps</b>")
+            p.click("#maWrite button")
+            expect(p.locator(".maOrder")).to_contain_text("Waiting for you")
+            expect(p.locator(".maOrder p b")).to_have_count(0)
+            expect(p.locator("#maBody")).to_contain_text("Only cash.")
+            fits("waiting")
+            p.click('.maOrder [data-do="approve"]')
+            expect(p.locator("#maNotice")).to_contain_text("Paper order filled")
+            expect(p.locator(".maOrder")).to_have_count(0)
+            # A refused order keeps what was typed and is listed.
+            p.fill('#maWrite [name="shares"]', "9000")
+            p.fill('#maWrite [name="reason"]', "Too large on purpose")
+            p.click("#maWrite button")
+            expect(p.locator("#maNotice")).to_contain_text("Not enough pretend cash")
+            expect(p.locator('#maWrite [name="shares"]')).to_have_value("9000")
+            expect(p.locator("#maBody")).to_contain_text("Refused by your limits")
+            p.fill('#maWrite [name="shares"]', "1")
+            p.click("#maWrite button")
+            clock.return_value += 7 * 3600
+            p.click('.maOrder [data-do="approve"]')
+            expect(p.locator("#maNotice")).to_contain_text("expired")
+            p.click("#maCheck")
+            expect(p.locator("#maNotice")).to_contain_text("market is closed")
+            for _ in range(8):
+                clock.return_value += 7 * 86400
+                p.click("#maCheck")
+                expect(p.locator("#maNotice")).to_contain_text("Prices checked")
+            expect(p.locator("#maCompare tbody tr")).to_have_count(3)
+            expect(p.locator("#maCompare")).to_contain_text("Under a year says very little")
+            expect(p.locator("#maChart svg")).to_be_visible()
+            fits("ready")
+            p.click("#maStop")
+            expect(p.locator("#maStopped")).to_be_visible()
+            p.click("#maStop")
+            expect(p.locator("#maStopped")).to_have_count(0)
+            p.click("#maBackup")
+            expect(p.locator("#maNotice")).to_contain_text("Backup saved")
+            p.click("#maAgain")
+            p.fill('#maForm [name="dollars"]', "5000")
+            p.click("#maForm button.primary")
+            expect(p.locator("#maBody")).to_contain_text("Closed accounts")
+            assert not errors, errors
+            print("PASS managed account")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """Write, approve, settle and stop paper orders on a synthetic contract."""
     final = {}
@@ -1316,6 +1402,7 @@ if __name__=='__main__':
             check_private_view(b)
             check_connections(b)
             check_cpi_lock(b)
+            check_managed(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'
