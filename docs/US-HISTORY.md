@@ -2,13 +2,13 @@
 
 ## Run locally
 
-Use the source tree with Python 3.12+ and a new folder on private high-capacity storage. Confirm the mount first. Run only for your own non-commercial research, subject to current provider terms. This command makes 13 HTTPS requests to public provider examples. It uses no brokerage, paid trial, customer key or background process.
+Use the source tree with Python 3.12+ and a new private folder. Check free space first. Run only for your own non-commercial research, subject to current provider terms. This command makes 13 HTTPS requests to public provider examples. It uses no brokerage, paid trial, customer key or background process.
 
 ```sh
-python3 us_history.py /mnt/DATA14TB/Oracle/us/2026-12-26
+python3 us_history.py "${ORACLE_ARCHIVE:?set a private archive directory}/us/2026-12-26"
 ```
 
-On Windows use `py -3 us_history.py "X:\Oracle\us\2026-12-26"` with the mounted data drive letter. Open Equity history in the local app or standalone preview. Use **Validate and load** with the generated `oracle-us-YYYY-MM-DD.json` in that folder. Choose a company, entry and quantity. Use **Open in strategy lab** to test just that instrument. The full holding chart can reveal the final period, so treat all research as exploratory. Never publish the downloaded files, exports, screenshots or private results.
+On Windows use `py -3 us_history.py "X:\Oracle\us\2026-12-26"` with your chosen archive path. Open Equity history in the local app or standalone preview. Use **Validate and load** with the generated `oracle-us-YYYY-MM-DD.json` in that folder. Choose a company, entry and quantity. Use **Open in strategy lab** to test just that instrument. The full holding chart can reveal the final period, so treat all research as exploratory. Never publish the downloaded files, exports, screenshots or private results.
 
 A later refresh uses a **new** folder. Pass `--previous /path/to/previous/oracle-us-YYYY-MM-DD.json` to refuse changes to historical normalized records, identities or the delisting archive. Review raw hashes separately for changes below cent precision and revisions outside the modeled range. No process overwrites a previous pack. Restore by loading the previous file. To replay an earlier cutoff from an existing raw directory, use `--offline --through 2024-12-31`. Never pass an already used output filename. If a provider changes access, returns an incomplete payload or revises history, preserve the earlier archive and investigate the difference. No alternate feed is silently substituted.
 

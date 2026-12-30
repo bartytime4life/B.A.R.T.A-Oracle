@@ -28,11 +28,11 @@ The original October–December extract was compared with the Treasury monthly X
 
 Use the [Treasury XML interface](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed). The fixed 14-maturity schema supports complete months from March 2025 onward, following [the 1.5-month maturity change](https://home.treasury.gov/developer-notice-xml-changes). Earlier history requires a separate schema.
 
-Stop the local server before an install. Use a private archive on designated data storage outside the app or a Git repository. In these examples, replace the archive location with your mounted data drive. From the extracted directory, on Windows with a Python launcher, use `py -3` in place of `python3`.
+Stop the local server before an install. Use a private archive on designated data storage outside the app or a Git repository. In these examples, set `ORACLE_ARCHIVE` to your chosen private directory. From the extracted directory, on Windows with a Python launcher, use `py -3` in place of `python3`.
 
 ```sh
-python3 feeds.py 202612 --archive "/path/to/DATA14TB/Oracle/Treasury"
-python3 feeds.py 202612 --archive "/path/to/DATA14TB/Oracle/Treasury" --install
+python3 feeds.py 202612 --archive "${ORACLE_ARCHIVE:?set a private archive directory}/Treasury"
+python3 feeds.py 202612 --archive "${ORACLE_ARCHIVE:?set a private archive directory}/Treasury" --install
 ```
 
 The first command records an archive only. The second makes a **new** request, saves a separate receipt and appends validated later dates to `web/treasury.js`. The server reads the refreshed asset on reload. Prebuilt single-file previews stay frozen. A locally downloaded file can be checked offline with `--from-xml /path/to/file.xml`. Its origin is unverified, so only the archive option is available.

@@ -1,9 +1,7 @@
 """Check the local installation without opening a credential or starting Oracle."""
-import json
 import os
 from pathlib import Path
 import stat
-import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,17 +42,17 @@ def store_state():
     return status if status in ("locked","saved","absent") else "unknown"
 
 
-def mount_state():
-    # A similarly named directory is not proof of an attached volume.
-    result = subprocess.run(["/usr/bin/findmnt","--json","--list","--output","LABEL,TARGET,OPTIONS"],
-                            capture_output=True,check=True,timeout=5)
-    matches = [r for r in json.loads(result.stdout)["filesystems"] if r.get("label")=="DATA14TB"]
-    if len(matches)!=1:
-        return "mount unverified"
-    item = matches[0]
-    if "rw" not in item["options"].split(",") or not os.access(item["target"],os.W_OK):
-        return "mounted, check write access"
-    return "mounted, writable root"
+def ledger_state():
+    """Report the same local directory the application selects, without creating it."""
+    try:
+        folder = storage.ledger_home()
+    except ValueError:
+        return "check ledger selection"
+    if not folder.exists():
+        return "directory absent"
+    if not folder.is_dir() or not os.access(folder, os.R_OK | os.W_OK | os.X_OK):
+        return "check directory access"
+    return "directory accessible"
 
 
 def shortcut():
@@ -71,7 +69,7 @@ def shortcut():
 def main():
     if sys.platform!="linux" or os.geteuid()==0:
         raise SystemExit("Use your regular Linux desktop session.")
-    for label, check in (("Launcher",shortcut),("DATA14TB",mount_state),
+    for label, check in (("Launcher",shortcut),("Ledger folder",ledger_state),
                          ("Credential files",lambda:folder_state(Path.home()/key_store.FOLDER)),
                          ("Desktop store",store_state)):
         try:

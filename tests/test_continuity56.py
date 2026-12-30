@@ -174,13 +174,16 @@ class Metadata(unittest.TestCase):
                 patch.object(key_store.PasswordStore,"read",side_effect=AssertionError):
             self.assertEqual(check.store_state(),"locked")
 
-    def test_mount_requires_one_exact_label(self):
+    def test_health_uses_selected_home_without_creating_it(self):
         from scripts import desktop_check as check
-        import json
-        sample={"target":"example", "label":"DATA14TB", "options":"rw,relatime"}
-        with patch.object(check.subprocess,"run") as run,patch.object(check.os,"access",return_value=True):
-            for rows,expected in (([],"mount unverified"),([sample,sample],"mount unverified"),
-                                ([dict(sample,options="ro")],"mounted, check write access"),
-                                ([sample],"mounted, writable root")):
-                run.return_value=Mock(stdout=json.dumps({"filesystems":rows}))
-                self.assertEqual(check.mount_state(),expected)
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)/"private workspace"
+            with patch.dict(check.os.environ, {"ORACLE_HOME": str(home)}):
+                self.assertEqual(check.ledger_state(), "directory absent")
+                self.assertFalse(home.exists())
+                home.mkdir()
+                self.assertEqual(check.ledger_state(), "directory accessible")
+                with patch.object(check.os, "access", return_value=False):
+                    self.assertEqual(check.ledger_state(), "check directory access")
+        with patch.object(check.storage, "ledger_home", side_effect=ValueError):
+            self.assertEqual(check.ledger_state(), "check ledger selection")

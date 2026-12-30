@@ -6,7 +6,7 @@ Open **Data discovery → Security history**. This panel has its own end-of-day 
 python vintages.py --issue 0001418091-common --as-of 2022-10-28 --shares 3
 python vintages.py --issue 0000886158-common --as-of 2023-09-28
 python vintages.py --issue 0000886158-common --as-of 2023-09-29
-python vintages.py --issue 0000320193-common --as-of 2023-11-03 --archive /mnt/DATA14TB/Oracle/us/2026-12-26 --through 2026-12-24
+python vintages.py --issue 0000320193-common --as-of 2023-11-03 --archive "${ORACLE_ARCHIVE:?set a private archive directory}/us/2026-12-26" --through 2026-12-24
 ```
 
 The last command uses the private raw directory from [US history](US-HISTORY.md). In the browser load the corresponding generated JSON in Equity history first. Archive output is operator-supplied and untrusted. Source hashes are receipts, not signatures. The raw-folder CLI rebuilds and checks the calendar and actions. The browser additionally checks the issue against the expected symbol. Both use exact session matches. No weekend carry or adjusted close.
@@ -89,8 +89,8 @@ For optional offline reproduction, save the three unmodified SEC PDFs as well.pd
 
 From the repository run the following once, replacing the example path with a new private directory on the data drive. Keep the original bytes in private backups. Allow about two minutes. Requests are sequential with a 31 second pause. A provider error stops the batch. Completed files remain in place. Use a new directory for any retry after the provider's cooldown.
 
-    python terminal.py --download /mnt/DATA14TB/oracle/exits-2025
-    python terminal.py --verify /mnt/DATA14TB/oracle/exits-2025
+    python terminal.py --download "${ORACLE_ARCHIVE:?set a private archive directory}/exits-2025"
+    python terminal.py --verify "${ORACLE_ARCHIVE:?set a private archive directory}/exits-2025"
 
 Open Data discovery → Final listed sessions. Select one original JSONL. SHA-256 must match a reviewed file exactly. Changed or truncated releases need a fresh review. Clearing the chart discards its in-memory series. Set ORACLE_TERMINAL to one verified path to include the chart in browser smoke tests.
 
@@ -125,10 +125,10 @@ The OTC window begins at the documented transition after exchange suspension. Fo
 
 Use private storage outside the repository. Fetching is optional and sends the supplied contact in the SEC user agent. The first command requests missing files sequentially, stops on errors or revisions, and reuses matching files. Without --download all verification runs offline.
 
-    python settlements.py /mnt/DATA14TB/oracle/sec-fails --download "Your Name your-email@example.org"
-    python settlements.py /mnt/DATA14TB/oracle/sec-fails --compare /mnt/DATA14TB/oracle/exits-2025
-    python terminal.py --earlier --download /mnt/DATA14TB/oracle/bridge
-    python terminal.py --earlier --verify /mnt/DATA14TB/oracle/bridge
+    python settlements.py "${ORACLE_ARCHIVE:?set a private archive directory}/sec-fails" --download "Your Name your-email@example.org"
+    python settlements.py "${ORACLE_ARCHIVE:?set a private archive directory}/sec-fails" --compare "${ORACLE_ARCHIVE:?set a private archive directory}/exits-2025"
+    python terminal.py --earlier --download "${ORACLE_ARCHIVE:?set a private archive directory}/bridge"
+    python terminal.py --earlier --verify "${ORACLE_ARCHIVE:?set a private archive directory}/bridge"
 
 The final two commands use a separate Market History directory. The free window rolls forward and may no longer cover Dec 26, 2024. Preserve originals. Six sessions per issue include four additional December dates and two January overlap dates. The eight overlapping records matched the prior downloads byte for byte after splitting lines. Count 543 unique listed bars across the four cases. The preview accepts either archive file individually.
 

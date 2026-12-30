@@ -12,13 +12,13 @@ The bundled extract preserves published date and quote strings in chronological 
 
 ## Reproduction and refresh
 
-Run from the repository root with Python 3.12+ and Node 24. The first three operations work offline. The last downloads two public files to a **new** directory on designated storage. Change the mount point and vintage as needed.
+Run from the repository root with Python 3.12+ and Node 24. The first three operations work offline. The last downloads two public files to a **new** directory on designated storage. Set `ORACLE_ARCHIVE` to the chosen private directory and adjust the vintage as needed.
 
 ```sh
 python3 fx_history.py
 node web/regimes.js > runs.json
 python3 validate_regimes.py
-python3 fx_history.py --refresh /mnt/DATA14TB/Oracle/ECB/2026-12-26
+python3 fx_history.py --refresh "${ORACLE_ARCHIVE:?set a private archive directory}/ECB/2026-12-26"
 ```
 
 Refresh checks field names, positive rates, publication dates, duplicates, malformed rows, coverage and both formats. The calendar uses weekdays except New Year and Christmas, plus Good Friday, Easter Monday, May 1 and December 26 starting in 2000. December 31 in 1999 and 2001 are explicit exceptions. Calendar changes require review. The check covers the first through last supplied observation, so inspect the end date for staleness. Revisions or vintage mismatches block staging. No scheduled downloads or silent installs. Review the staged ecb.js against web/ecb.js, back up the prior version, and promote only the reviewed file. Rerun checks and rebuild the preview. Restore the previous file for rollback. Keep source archives outside Git. Retain reports with the snapshot and code revision.

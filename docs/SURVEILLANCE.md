@@ -18,13 +18,13 @@ On the same ten complete cash and cash-flow observations the 365-day cash-declin
 
 ## Collector
 
-Use a directory on DATA14TB outside the repository. Run one process per archive. Test offline with four raw SEC submissions files named SYMBOLsub.
+Set `ORACLE_ARCHIVE` to a private directory outside the repository. Run one process per archive. Test offline with four raw SEC submissions files named SYMBOLsub.
 
-    python monitor.py /path/on/DATA14TB/oracle.db --local /path/to/indexes
+    python monitor.py "${ORACLE_ARCHIVE:?set a private archive directory}/oracle.db" --local /path/to/indexes
 
 To opt in, set ORACLE_SEC_USER_AGENT locally to your organization and real contact email. Invoke the following command from a local OS timer, e.g. hourly with a 24-hour success interval. No task is installed by default.
 
-    python monitor.py /path/on/DATA14TB/oracle.db --online --hours 24
+    python monitor.py "${ORACLE_ARCHIVE:?set a private archive directory}/oracle.db" --online --hours 24
 
 Only submissions metadata is downloaded. The first scan includes all covered recent history, not just the 148. Subsequent scans de-duplicate issuer, accession and normalized metadata hash. SQLite retains separate scan records and original content-addressed snapshots. This is local storage, not tamper-proof media. Back it up while stopped. Inspect queue.payload as JSON, and join queue.sha to snapshots.sha. A repeated accession with different metadata creates a revision. Failures do not advance freshness. Delays are 1, 5, 30 seconds. A missed run catches up within the SEC recent window only. Old gaps need historical shards. Review ERROR and nonzero exit status. No polling between invocations or external notifications.
 

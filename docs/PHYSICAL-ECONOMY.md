@@ -26,12 +26,12 @@ Reviewed 2026-12-26. The release contains selected factual observations, source 
 
 ## Reproduction and review
 
-Use Python 3.12+ and a confirmed DATA14TB mount. Keep bulk files off the SSD and out of Git. The UI and tests work without the archive. The raw-byte replay requires the original 24 files. Use a new directory for a fresh pull. Supply the SEC contact locally only if authorized to disclose it to SEC. This shell example assumes a verified mount and user-supplied environment variables.
+Use Python 3.12+ and set `ORACLE_ARCHIVE` to a private directory outside Git with sufficient space. The UI and tests work without the archive. The raw-byte replay requires the original 24 files. Use a new directory for a fresh pull. Supply the SEC contact locally only if authorized to disclose it to SEC. This shell example assumes a verified mount and user-supplied environment variables.
 
 ```sh
-python physical.py "$DATA14TB/oracle/freight/review-01" --contact "$SEC_CONTACT"
-python physical.py "$DATA14TB/oracle/freight/review-01"
-python physical.py "$DATA14TB/oracle/fleet" --census "$AUTHORIZED_CSV" --observed "$OBSERVED_DATE"
+python physical.py "${ORACLE_ARCHIVE:?set a private archive directory}/freight/review-01" --contact "$SEC_CONTACT"
+python physical.py "${ORACLE_ARCHIVE:?set a private archive directory}/freight/review-01"
+python physical.py "${ORACLE_ARCHIVE:?set a private archive directory}/fleet" --census "$AUTHORIZED_CSV" --observed "$OBSERVED_DATE"
 ```
 
 Refresh uses fixed public endpoints, throttling, redirect refusal and byte limits. After successful extraction, candidate.json is saved before the revision check. A changed input stops promotion even when numbers agree. Compare source digests, schema, values and dates. Review manually curated snapshots and relationships separately. Require a reviewed PR to update evidence/physical.json and its PIN. The original automated panel replay digest is `1eeb702370043151bb07a7ca386b981d940580f7f377e959c73e0f446bab8e60`. It excludes manual fields and the retrieval clock.

@@ -50,10 +50,10 @@ The **News & filings** page can also run one check when you press **Check truck 
 
 ### Offline delivery
 
-When the API is unavailable, use a separate home or stop its watcher first. Place authorized CSVs on the verified DATA14TB mount in a private inbox, outside Git. Publish completed files atomically in increasing order as YYYY-MM-DD.csv with the actual observation date. See [column requirements](PHYSICAL-ECONOMY.md). Only new days are scanned every 15 minutes. Older files and same-day replacements are ignored. Use a fresh review directory to reconcile revisions. Invalid new files stop the import before that day is committed. Correct or quarantine the input and restart. The monitor leaves the originals untouched.
+When the API is unavailable, use a separate home or stop its watcher first. Place authorized CSVs in a private inbox under the selected archive directory, outside Git. Publish completed files atomically in increasing order as YYYY-MM-DD.csv with the actual observation date. See [column requirements](PHYSICAL-ECONOMY.md). Only new days are scanned every 15 minutes. Older files and same-day replacements are ignored. Use a fresh review directory to reconcile revisions. Invalid new files stop the import before that day is committed. Correct or quarantine the input and restart. The monitor leaves the originals untouched.
 
 ```sh
-python3 fleet_watch.py "$HOME/.barta-oracle" --inbox "${DATA14TB:?verify mount}/oracle/incoming" --watch
+python3 fleet_watch.py "$HOME/.barta-oracle" --inbox "${ORACLE_ARCHIVE:?set a private archive directory}/incoming" --watch
 ```
 
 ## Financing evidence
@@ -68,8 +68,8 @@ python3 fleet_watch.py "$HOME/.barta-oracle" --inbox "${DATA14TB:?verify mount}/
 Run the first command only with an authorized local SEC contact and a fresh archive directory on verified large storage. The contact goes only to SEC hosts. The second command replays the six original local files (fmeta, cmeta, f50, c50, sub, sec) without network access.
 
 ```sh
-python3 financing.py "${DATA14TB:?verify mount}/oracle/new-sample" --contact "${SEC_CONTACT:?set locally}"
-python3 financing.py "${DATA14TB:?verify mount}/oracle/original-sample"
+python3 financing.py "${ORACLE_ARCHIVE:?set a private archive directory}/new-sample" --contact "${SEC_CONTACT:?set locally}"
+python3 financing.py "${ORACLE_ARCHIVE:?set a private archive directory}/original-sample"
 ```
 
 A new valid pull writes candidate.json before comparison. Changed bytes, dates or aggregates require review and a new pinned release. Unordered slices may change with every pull. Retain originals for exact replay. The SEC adapter targets one accession. Extending the years requires a reviewed new accession and parsing tests.
