@@ -38,6 +38,10 @@ class CompareTests(Case):
         super().setUp()
         self.start(maxLossPct=60)
 
+    def test_a_trade_counts_its_cost_at_once(self):
+        s = self.trade()
+        self.assertEqual((s["compare"]["rows"]["account"]["end"], s["equity"]), (999_900, 999_900))
+
     def rows(self):
         return self.status()["compare"]["rows"]
 

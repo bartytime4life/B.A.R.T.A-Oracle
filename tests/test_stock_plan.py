@@ -109,6 +109,12 @@ class PlanTests(ForecastCase):
         with self.assertRaises(ValueError):
             self.desk.dispatch("managedApprove", {"id": [o["id"] for o in s["waiting"]], "approved": True})
 
+    def test_the_cost_shown_is_what_the_account_loses(self):
+        plan = self.plan()
+        for o in self.write(plan):
+            self.approve(o)
+        self.assertEqual(1_000_000 - self.status()["equity"], plan["cost"])
+
     def test_repeated_plans_reach_the_target_and_then_stop(self):
         for _ in range(6):
             plan = self.plan()

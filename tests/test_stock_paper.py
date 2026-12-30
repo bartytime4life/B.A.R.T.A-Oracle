@@ -248,13 +248,43 @@ class OrderTests(Case):
         self.feed.rows.append(("bonds", {"kind": "dividend", "day": "2027-01-06", "micros": 1_000_000}))
         self.assertEqual(self.later(1)["income"], 1_235)
 
+    def test_a_recovery_does_not_lift_the_daily_limit(self):
+        self.start(restart=True, maxLossPct=60, funds=["us", "bonds"])
+        for _ in range(3):
+            self.trade(shares=24)
+        self.feed.price["us"] = (9_000, 9_010)
+        self.assertIn("Daily loss limit", self.later(1)["limits"]["blocked"])
+        self.feed.price["us"] = (9_990, 10_000)
+        self.assertIn("Daily loss limit", self.later(0)["limits"]["blocked"])
+        with self.assertRaisesRegex(sp.Blocked, "Daily loss limit"):
+            self.order("bonds", shares=1)
+        self.assertEqual(self.later(1)["limits"]["blocked"], "")
+
+    def test_a_purchase_under_an_older_loss_rule_stays_readable(self):
+        self.start(restart=True, maxLossPct=60, funds=["us", "bonds"])
+        for _ in range(3):
+            self.trade(shares=24)
+        self.feed.price["us"] = (9_000, 9_010)
+        self.later(1)
+        self.feed.price["us"] = (9_990, 10_000)
+        losses = sp._Book.losses
+        with patch.object(sp._Book, "losses", lambda book: {**losses(book), "dayHit": False}):
+            self.trade("bonds", shares=1)  # As the first version allowed.
+        self.desk.close()
+        self.desk = self.open()
+        self.assertEqual(len(self.status()["positions"]), 2)
+        self.assertTrue(self.desk.dispatch("managedBackup", {})["name"])
+        with self.assertRaisesRegex(sp.Blocked, "Daily loss limit"):
+            self.order("bonds", shares=1)
+
     def test_a_split_keeps_the_value_and_pays_part_shares(self):
         self.trade(shares=11)
         self.order(shares=1)
         self.feed.rows = [("us", {"kind": "split", "day": "2027-01-05", "new": 3, "old": 2})]
         self.feed.price["us"] = (6_660, 6_670)
         s = self.later(1)
-        self.assertEqual((s["positions"][0]["shares"], s["positions"][0]["cost"], s["income"]), (16, 110_000, 3_330))
+        self.assertEqual((s["positions"][0]["shares"], s["positions"][0]["cost"], s["income"], s["realized"]),
+                         (16, 106_667, 0, 3_330 - 3_333))
         self.assertIn("split its shares", s["history"][0]["note"])
         self.assertEqual(s["equity"], 1_000_000 - 110_000 + 3_330 + 16 * 6_660)
 
@@ -264,6 +294,7 @@ class OrderTests(Case):
         self.feed.price["us"] = (99_900, 100_000)
         s = self.later(1)
         self.assertEqual((s["positions"], s["cash"]), ([], 1_000_000 - 30_000 + 29_970))
+        self.assertEqual((s["income"], s["realized"]), (0, -30))
 
     def test_a_closed_fund_pays_out_and_cannot_be_bought(self):
         self.trade("world")

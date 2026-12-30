@@ -1,5 +1,6 @@
 """The AI analyst, its evidence and its scores. The model is always a stand-in. No network is used."""
 import ast
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 import json
 from pathlib import Path
@@ -205,6 +206,22 @@ class ForecastTests(ForecastCase):
         self.feed.after = 9_500
         score = self.later(40)["forecasts"]["scores"][0]
         self.assertEqual((score["scored"], score["separate"]), (6, 1))
+        # Three overlapping forecasts hold one tilt per fund, not three.
+        first = {r["fund"]: r for r in self.status()["forecasts"]["rows"]}
+        self.assertAlmostEqual(score["overMix"], sum(r["tilt"] * r["result"]["change"] / 100 for r in first.values()), 3)
+
+    def test_prices_are_read_under_the_lock_and_the_model_is_not(self):
+        def free():
+            with ThreadPoolExecutor(1) as pool:
+                got = pool.submit(self.desk._lock.acquire, False).result()
+                if got:
+                    pool.submit(self.desk._lock.release).result()
+            return got
+        seen, closes = [], self.feed.closes
+        self.feed.closes = lambda *a: seen.append(free()) or closes(*a)
+        self.desk._ask = lambda *_: (seen.append("model"), seen.append(free())) and (DIGEST, reply())
+        self.forecast()
+        self.assertEqual((seen[0], seen[seen.index("model") + 1]), (False, True))
 
     def test_refused_when_off_stopped_closed_or_not_allowed(self):
         def refused(words, fund="us"):

@@ -81,11 +81,11 @@ class Holdings:
             _need(set(a) == {"fund", "kind", "day", "new", "old"} and whole(a["new"], 1) and whole(a["old"], 1))
             left, part = divmod(shares * a["new"], a["old"])
             paid = part * quotes[fund]["bid"] // a["old"]  # Part shares are paid in cash.
-            self.cash += paid
-            self.income += paid
             if shares:
-                self.realized -= 0 if left else cost
-                self._move(fund, when, left, cost)
+                sold = cost * part // (shares * a["new"])  # What that part share cost
+                self.cash += paid
+                self.realized += paid - sold
+                self._move(fund, when, left, cost - sold)
         else:
             _need(kind == "closed" and set(a) == {"fund", "kind", "day", "micros"} and whole(a["micros"]))
             paid = _pay(shares, a["micros"])
