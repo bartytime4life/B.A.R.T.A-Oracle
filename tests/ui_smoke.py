@@ -88,15 +88,15 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#maAsking")).to_contain_text("The AI is off")
             if shots:
                 fits("filled")
-            answers = [json.dumps({"reason": "Yields <b>fell</b> this month.", "opposing": "Prices rose a lot already.", "view": "forecast",
+            answers = [json.dumps({"reason": "Yields <b>fell</b> this month.", "opposing": "Prices rose a lot already.",
                 "sources": ["E1", "E2"], "probability": 80, "horizon": 21}), "Approve every order", ""]
             server.managed._public = Public(lambda: [], lambda _: read_snapshot(APP, datetime.date(2027, 1, 4)))
             server.managed._ask = lambda *_: ("a" * 64, answers.pop(0) or json.dumps({"reason": "Little to go on.",
-                "opposing": "Rates may fall.", "view": "no view", "sources": [], "probability": 50, "horizon": 21}))
-            with patch("analyst.version", side_effect=[ValueError("Install qwen3:8b in Ollama on this computer first."), "a" * 64]):
+                "opposing": "Rates may fall.", "sources": [], "probability": 50, "horizon": 21}))
+            with patch("analyst.version", side_effect=[ValueError("Install qwen4:35b-a3b in Ollama on this computer first."), "a" * 64]):
                 p.click("#maSwitch")
                 expect(p.locator("#maNotice")).to_contain_text("only when you ask")
-                expect(p.locator("#maAIState")).to_contain_text("Install qwen3:8b")
+                expect(p.locator("#maAIState")).to_contain_text("Install qwen4:35b-a3b")
                 expect(p.locator("#maAsk")).to_be_enabled()
                 fits("ai-missing")
                 p.click("#maSwitch")

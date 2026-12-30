@@ -11,7 +11,8 @@ import baseline
 import planner
 import stock_evidence as evidence
 
-REASONS = {"no view": "The AI had no view.", "few sources": "The AI used fewer than two kinds of evidence.",
+REASONS = {"no view": "The AI had no view.",  # Only in records from before the AI always gave its chance
+           "few sources": "The AI used fewer than two kinds of evidence.",
            "near usual": "The AI's answer was too close to the usual rate to matter.",
            "no opposing case": "The AI gave no reason or no opposing case.",
            "unknown source": "The AI named a source it was not given.",

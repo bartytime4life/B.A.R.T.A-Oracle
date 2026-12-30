@@ -28,7 +28,7 @@ FED = [{"title": "Fed holds rates steady", "link": "https://www.federalreserve.g
 
 def reply(**changes):
     return json.dumps({"reason": "Rates are steady.", "opposing": "Prices are high.", "sources": ["E1", "E2"],
-                       "view": "forecast", "probability": 70, "horizon": 21, **changes})
+                       "probability": 70, "horizon": 21, **changes})
 
 
 class Priced(Fixed):
@@ -83,7 +83,7 @@ class AnalystTests(TestCase):
         self.assertEqual((found["probability"], found["why"], found["reply"]["sources"]), (70, "", ["E1", "E2"]))
 
     def test_doubtful_replies_become_no_view(self):
-        for why, changes in (("no view", {"view": "no view"}), ("few sources", {"sources": ["E1", "E3"]}),
+        for why, changes in (("bad reply", {"view": "forecast"}), ("few sources", {"sources": ["E1", "E3"]}),
                              ("few sources", {"sources": []}), ("near usual", {"probability": 59}),
                              ("no opposing case", {"opposing": " "}), ("unknown source", {"sources": ["E9", "E1"]}),
                              ("bad reply", {"probability": 100}), ("bad reply", {"probability": True}),
@@ -351,7 +351,7 @@ class ForecastTests(ForecastCase):
             self.assertIn("Ollama is running", self.desk.dispatch("managedAI", {})["problem"])
             self.assertEqual(connection.call_args.kwargs, {"timeout": 5})
         with patch("analyst._call", return_value={"models": []}):
-            self.assertIn("Install qwen3:8b", self.desk.dispatch("managedAI", {})["problem"])
+            self.assertIn("Install qwen4:35b-a3b", self.desk.dispatch("managedAI", {})["problem"])
         with patch("analyst.version", return_value=DIGEST):
             self.assertEqual(self.desk.dispatch("managedAI", {}), {"problem": "", "changed": False})
         self.assertEqual(self.asks, [])
@@ -390,4 +390,4 @@ class ForecastTests(ForecastCase):
 
     def test_every_refusal_has_words(self):
         source = Path(analyst.__file__).read_text(encoding="utf-8")
-        self.assertTrue(all(f'none("{why}"' in source for why in sf.REASONS))
+        self.assertTrue(all(f'none("{why}"' in source for why in sf.REASONS if why != "no view"))  # Old records only

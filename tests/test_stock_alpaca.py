@@ -315,7 +315,7 @@ class FeedTests(unittest.TestCase):
 
         def model(name, seen, usual):
             shown.append(json.dumps([name, seen, usual]))
-            return "a" * 64, json.dumps({"reason": "x", "opposing": "y", "view": "forecast", "probability": 95,
+            return "a" * 64, json.dumps({"reason": "x", "opposing": "y", "probability": 95,
                                          "sources": [e["id"] for e in seen], "horizon": 21})
 
         def account():
