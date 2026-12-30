@@ -85,13 +85,16 @@ class _Book(Holdings):
         """Loss since the last prices saved before today, and since a week ago or the start."""
         start = self.setup["dollars"] * 100
         if not self.marks:
-            return {"day": 0, "dayFrom": start, "week": 0, "weekFrom": start}
+            return {"day": 0, "dayFrom": start, "week": 0, "weekFrom": start, "dayHit": False}
         today = date.fromisoformat(self.marks[-1]["day"])
         found = {}
         for name, days in (("day", 1), ("week", 7)):
             before = [m["equity"] for m in self.marks if (today - date.fromisoformat(m["day"])).days >= days]
             found[name + "From"] = before[-1] if before else start
             found[name] = max(0, found[name + "From"] - self.equity())
+        # Once reached, the daily limit holds for the session, even if prices recover.
+        found["dayHit"] = any((found["dayFrom"] - m["equity"]) * 100 >= found["dayFrom"] * POLICY["dayLossPct"]
+                              for m in self.marks if m["day"] == self.marks[-1]["day"])
         return found
 
     def ready(self, buying):
@@ -99,10 +102,10 @@ class _Book(Holdings):
         if not buying:
             return  # Selling lowers risk, so loss limits never block it.
         lost, start = self.losses(), self.setup["dollars"] * 100
-        _allow(lost["day"] * 100 < lost["dayFrom"] * POLICY["dayLossPct"] or not lost["day"],
+        _allow(not lost["dayHit"],
                "Daily loss limit reached. Buying is off until the next trading day.")
         _allow(lost["week"] * 100 < lost["weekFrom"] * POLICY["weekLossPct"] or not lost["week"],
-               "Weekly loss limit reached. Buying is off until older losses pass seven days.")
+               "Weekly loss limit reached. Buying is off while the loss over seven days stays this large.")
         _allow((start - self.equity()) * 100 < start * self.setup["maxLossPct"],
                "The account has lost as much as you said you could accept. Buying is off.")
 
@@ -171,6 +174,7 @@ class _Book(Holdings):
         amount = shares * price
         _need(d["fees"] == (0 if buying else sale_fees(shares, amount)))
         self.trade(fund, side, shares, price, self.marks[-1]["day"])
+        self.marks[-1]["equity"] = self.equity()  # So comparisons and loss limits include the cost of this trade.
         order.update(state="filled", filled=shares, price=price, fees=d["fees"], approved=now)
 
     def apply(self, seq, now, kind, d):
@@ -416,10 +420,11 @@ class StockPaper:
         _need(analyst.on(), "The AI analyst is off. The guide shows how to turn it on.")
         _need(self._asking.acquire(blocking=False), "The AI is still working on another forecast.")
         try:
-            began = _now()
-            self._fit(self._read(), fund, began)
-            rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
-            seen, usual = stock_evidence.gather(self.prices, fund, began, rates, self._news(), analyst.HORIZON)
+            with self._lock:  # The price feed is only ever read under this lock. The model is asked outside it.
+                began = _now()
+                self._fit(self._read(), fund, began)
+                rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
+                seen, usual = stock_evidence.gather(self.prices, fund, began, rates, self._news(), analyst.HORIZON)
             _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence. "
                   "Load the Federal Reserve announcements in News & filings, then ask again.")
             digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)

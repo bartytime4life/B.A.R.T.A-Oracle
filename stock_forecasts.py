@@ -78,13 +78,18 @@ class Forecasts:
             def error(key):
                 return round(sum((r[key] / 100 - r["result"]["up"]) ** 2 for r in done) / len(done) * 100, 2) if done else None
             # Forecasts whose dates overlap are not separate evidence.
-            separate, free = 0, ""
-            for r in sorted(done, key=lambda r: r["day"]):
-                if r["day"] >= free:
-                    separate, free = separate + 1, r["result"]["day"]
+            def apart(rows):
+                free, kept = "", []
+                for r in sorted(rows, key=lambda r: r["day"]):
+                    if r["day"] >= free:
+                        free = r["result"]["day"]
+                        kept.append(r)
+                return kept
+            # One tilt per fund at a time, as a real account would hold.
+            held = [r for fund in {r["fund"] for r in done} for r in apart([r for r in done if r["fund"] == fund])]
             found.append({"by": rows[-1]["by"], "asked": len(rows), "views": len(views), "scored": len(done),
-                          "separate": separate, "error": error("probability"), "usualError": error("usual"),
-                          "overMix": round(sum(r["tilt"] * r["result"]["change"] / 100 for r in done), 3) if done else None})
+                          "separate": len(apart(done)), "error": error("probability"), "usualError": error("usual"),
+                          "overMix": round(sum(r["tilt"] * r["result"]["change"] / 100 for r in held), 3) if done else None})
         return found
 
     def status(self) -> dict:

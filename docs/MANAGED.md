@@ -41,7 +41,7 @@ Borrowing, short selling, part shares and orders outside regular hours are not a
 | Cash | Never below your reserve |
 | Very bad market | The assumed falls above may not cost more than your largest acceptable loss |
 | Loss in a day | 5% since the last trading day you checked, then no buying until the next one |
-| Loss in a week | 10%, then no buying until older losses pass seven days |
+| Loss in a week | 10%, then no buying while the loss over seven days stays that large |
 | Loss since the start | Your largest acceptable loss, then no buying |
 
 Loss limits compare the prices saved when you opened, checked or traded. If you do not check for a while, a loss from that time counts on the day you return. They never block a sale. **Stop account** cancels waiting orders and blocks everything. Refused orders are recorded with the reason.
@@ -61,7 +61,7 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 **How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
 
 - **Error** is the average squared miss, from 0 to 100. The AI has to be below the usual rate's error.
-- **Against the plain mix** is what following every forecast would have added to the plain mix, before costs. Each point of extra chance moves the fund's share by half a point, 10 points at most.
+- **Against the plain mix** is what following the AI would have added to the plain mix, before costs. It holds one forecast per fund at a time and skips those that overlap. Each point of extra chance moves the fund's share by half a point, 10 points at most.
 - Forecasts with overlapping dates count as one **separate** test. A month of daily forecasts is close to one test, not twenty.
 - A new model file, instruction or rule starts a new row. Old rows stay.
 
@@ -99,7 +99,7 @@ Both trade only at prices saved while the market was open, so check prices regul
 
 ## Dividends, splits and closed funds
 
-**Check prices** also records these. A dividend goes to the shares held before the day the price drops for it. Oracle credits it that day, while a real broker pays days or weeks later. In a split, part shares are paid in cash. If a fund closes, its payout is recorded, even when it is zero.
+**Check prices** also records these. A dividend goes to the shares held before the day the price drops for it. Oracle credits it that day, while a real broker pays days or weeks later. In a split, part shares are paid in cash and count as a sale. If a fund closes, its payout is recorded, even when it is zero.
 
 ## Records and backups
 

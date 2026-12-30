@@ -82,7 +82,8 @@ def propose(setup, policy, quotes, held, cash, rows, today, blocked="") -> dict:
         fees = 0 if buying else sale_fees(shares, shares * q["bid"])
         orders.append({"fund": fund, "side": "buy" if buying else "sell", "shares": shares, "limit": limit,
                        "amount": shares * q["ask" if buying else "bid"],
-                       "cost": -(-shares * (q["ask"] - q["bid"]) // 2) + fees,
+                       # Shares count at the selling price, so a purchase loses the whole gap at once.
+                       "cost": shares * (q["ask"] - q["bid"]) if buying else fees,
                        "forecast": seen[fund]["id"] if tilts.get(fund) else None})
     if trimmed:
         notes.append("One order may use a quarter of the account at most, and only cash you have now. "
