@@ -564,10 +564,11 @@ def check_news(browser, screenshots=None):
                 p.click("#nwTruckLoad")
                 expect(p.locator("#nwTrucks")).to_contain_text("Reason: Release details: <b>test</b>.")
             carriers = {k: dict(dot=c[2], form="2026-01-05", units=900, drivers=800) for k, c in physical.CARRIERS.items() if k != "KNX"}
-            physical.save_fleet(Path(tmp), dt.date(2026, 1, 6), "0" * 64, carriers, ["KNX"])
+            physical.save_fleet(Path(tmp), dt.date(2026, 1, 6), "0" * 64, carriers, {"KNX": "truck count is missing"})
             with patch("fleet_watch.tick", return_value=dict(status="OK", due="2026-01-07T00:00:00+00:00", skipped=False)):
                 p.click("#nwTruckLoad")
                 expect(p.locator("#nwTrucks")).to_contain_text("Held for review")
+                expect(p.locator("#nwTrucks")).to_contain_text("truck count is missing")
             expect(p.locator("#nwTrucks")).to_contain_text("900")
             p.click("#nwFedLoad")
             expect(p.locator("#nwFed a")).to_contain_text("<b>Statement</b>")

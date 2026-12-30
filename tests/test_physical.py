@@ -59,11 +59,17 @@ class PhysicalEvidence(unittest.TestCase):
             receipt = load(new, 2)
             self.assertEqual(receipt["changes"]["JBHT"]["powerUnits"], 3)
             self.assertTrue(receipt["changes"]["JBHT"]["sameForm"])
-            for bad in [rows.replace("HUNT", "OTHER"), rows.replace("12,", "-1,"),
-                        rows.replace("20250101", "20250201"), rows.replace("90849", "0"),
-                        rows.replace(",A,", ",I,"), rows+rows.splitlines(True)[1]]:
+            for bad in [rows.replace("20250101", "20250201"), rows.replace(",A,", ",I,")]:
                 with self.assertRaises(ValueError):
                     load(bad, 3)
+            for i, (bad, symbol) in enumerate([(rows.replace("HUNT", "OTHER"), "JBHT"), (rows.replace("12,", "-1,"), "JBHT"),
+                                (rows.replace("90849", "0"), "ODFL"), (rows+rows.splitlines(True)[1], "JBHT")]):
+                other = folder/str(i)
+                other.mkdir()
+                file.write_text(bad, encoding="utf-8")
+                saved = p.archive_fleet(other, file, date(2025, 1, 3))
+                self.assertIn(symbol, saved["held"])
+                self.assertEqual(len(saved["carriers"]), 1)
             with closing(sqlite3.connect(folder/"fleet.sqlite3")) as db, db:
                 saved = list(db.execute("select body from census"))
             db.close()

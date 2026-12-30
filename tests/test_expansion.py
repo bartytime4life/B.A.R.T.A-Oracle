@@ -206,8 +206,38 @@ class TruckTests(unittest.TestCase):
         self.assertEqual((event["delta"], event["prior"], event["direction"]), (10, "2025-01-02", "Expansion"))
         double = self.rows(three) + self.rows({"SAIA"})
         self.assertIn("SAIA", physical.snapshot(double, date(2025, 1, 4))[1])
-        with self.assertRaises(ValueError):
-            physical.snapshot(self.rows({"ODFL", "SAIA"}), date(2025, 1, 4))
+        self.assertEqual(physical.snapshot(self.rows({"ODFL", "SAIA"}), date(2025, 1, 4))[1]["JBHT"], "not in the reply")
+
+    def test_any_carrier_can_be_held_with_its_reason(self):
+        day, everyone = date(2025, 1, 4), set(physical.CARRIERS)
+        cases = [("power_units", None, "truck count is missing"), ("total_drivers", "", "driver count is missing"),
+                 ("power_units", 100, "truck count is not text"), ("power_units", "-1", "truck count is not a number"),
+                 ("mcs150_date", "secret", "form date is unreadable"), ("mcs150_date", "20250201 0000", "form date is in the future"),
+                 ("legal_name", "secret", "legal name differs"), ("status_code", "I", "status is not active")]
+        for symbol in physical.COMPANIES:
+            for field, value, reason in cases:
+                with self.subTest(symbol=symbol, reason=reason):
+                    rows = self.rows(everyone)
+                    row = next(r for r in rows if r["dot_number"] == physical.CARRIERS[symbol][2])
+                    row.pop(field)
+                    if value is not None:
+                        row[field] = value
+                    data, held = physical.snapshot(rows, day)
+                    self.assertEqual((len(data), held), (9, {symbol: reason}))
+        rows = self.rows(everyone)
+        for row in rows:
+            row["power_units"] = 100
+        with self.assertRaisesRegex(physical.Rejected, "^No valid carrier: truck count is not text$"):
+            physical.snapshot(rows, day)
+
+    def test_report_opens_when_an_original_carrier_is_held(self):
+        saved = self.save(date(2025, 1, 2), self.rows({"ODFL", "SAIA"}))
+        self.assertIn("JBHT", saved["held"])
+        latest = fleet_watch.report(self.folder)["latest"]
+        self.assertEqual((set(latest["carriers"]), latest["reasons"]["JBHT"]), ({"ODFL", "SAIA"}, "not in the reply"))
+        self.save(date(2025, 1, 3), self.rows({"ODFL", "JBHT", "SAIA"}))
+        report = fleet_watch.report(self.folder)
+        self.assertEqual((report["events"], report["first"]["JBHT"]["day"]), ([], "2025-01-03"))
 
     def test_history_problem_holds_only_that_carrier(self):
         three, saia = {"ODFL", "JBHT", "SAIA"}, physical.CARRIERS["SAIA"][2]
@@ -226,8 +256,9 @@ class TruckTests(unittest.TestCase):
         for symbol in physical.COMPANIES:
             bad = self.rows(three, "105", "20250102 0000")
             next(r for r in bad if r["dot_number"] == physical.CARRIERS[symbol][2])["mcs150_date"] = "20241201 0000"
-            with self.assertRaisesRegex(ValueError, "regressed"):
-                self.save(date(2025, 1, 5), bad, published="2025-01-05T00:00:00+00:00")
+            day = date(2025, 1, 5 + list(physical.COMPANIES).index(symbol))
+            saved = self.save(day, bad, published=day.isoformat() + "T00:00:00+00:00")
+            self.assertEqual(saved["reasons"][symbol], "form date is older than before")
 
     def test_first_check_survives_a_long_journal(self):
         rows = self.rows({"ODFL", "JBHT"})

@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 from urllib.parse import urlencode
 
-from physical import CARRIERS, COMPANIES, FMCSA, RefuseRedirect, Rejected, archive_fleet, canonical, check, digest, require, save_fleet, snapshot
+from physical import CARRIERS, FMCSA, RefuseRedirect, Rejected, archive_fleet, canonical, check, digest, require, save_fleet, snapshot
 
 class Unavailable(Exception):
     """A fixed, operator-safe message."""
@@ -140,7 +140,7 @@ def report(folder, today=None):
         for day,body in db.execute("SELECT day,body FROM (SELECT day,body FROM census ORDER BY day DESC LIMIT 366) ORDER BY day"):
             row = json.loads(body)
             require(row["observed"] == day and row["source"] == FMCSA, "Review census receipt")
-            require(COMPANIES.keys() <= row["carriers"].keys() <= CARRIERS.keys(), "Review census carriers")
+            require(row["carriers"] and row["carriers"].keys() <= CARRIERS.keys(), "Review census carriers")
             for k, carrier in row["carriers"].items():
                 config = CARRIERS[k]
                 require(carrier["dot"]==config[2] and all(type(carrier[x]) is int and 0<=carrier[x]<10000000
