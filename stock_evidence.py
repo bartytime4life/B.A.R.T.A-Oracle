@@ -62,7 +62,7 @@ def gather(feed, fund, now, rates, news, horizon) -> tuple:
     """The evidence, oldest first, and the usual rate."""
     line = history(feed, fund, now)
     rate, today = usual(line, horizon), date.fromisoformat(str(market.latest(now)))
-    source = "Oracle's invented prices" if not feed.real else feed.id
+    source = feed.source
     moves = ", ".join(f"{100 * (line[-1][1] / line[-1 - n][1] - 1):+.1f}% over the past {name}"
                       for n, name in SPANS.items() if len(line) > n)
     daily = [math.log(b[1] / a[1]) for a, b in zip(line[-64:], line[-63:])]

@@ -5,6 +5,8 @@ const managedStates = {
   missed: ["Not filled", "gold"], cancelled: ["Cancelled", ""],
 };
 
+let managedReal = false;  // Which of the two accounts is shown
+
 // The managed account. The server keeps the limits, the prices and the records. This page only asks.
 function managed() {
   main.innerHTML = title("Managed account", "Pretend money · You approve every order", '<span id="maTop" class="row"></span>');
@@ -13,9 +15,15 @@ function managed() {
       <p>Start the local Python app to set up a pretend account. No account is bundled here.</p></section>`;
     return;
   }
-  main.insertAdjacentHTML("beforeend", `<div id="managed" class="stack">
+  const desktop = document.body.dataset.kalshiBalance === "yes", real = desktop && managedReal;
+  // Each kind of price has its own account, so results never mix.
+  const ask = (action, payload = {}) => api(action, real ? { ...payload, prices: "real" } : payload);
+  main.insertAdjacentHTML("beforeend", `<div class="stack">${desktop ? `<div class="row" id="maWhich" role="group" aria-label="Which account">
+      <button type="button" data-prices="invented" aria-pressed="${!real}" class="${real ? "" : "primary"}">Invented prices</button>
+      <button type="button" data-prices="real" aria-pressed="${real}" class="${real ? "primary" : ""}">Real prices</button></div>` : ""}
+    <div id="managed" class="stack">
     <p id="maNotice" class="note" role="status">Opening the account…</p>
-    <div id="maBody" class="stack"></div></div>`);
+    <div id="maBody" class="stack"></div></div></div>`);
   const view = $("#managed"), notice = $("#maNotice"), body = $("#maBody"), top = $("#maTop");
   const clock = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
   const day = seconds => clock.format(new Date(seconds * 1000));
@@ -38,7 +46,7 @@ function managed() {
     $("#maTop").querySelectorAll("button").forEach(el => { el.disabled = true; });
     view.querySelectorAll("button, input, select, textarea").forEach(el => { el.disabled = true; });
     try {
-      const data = await api(action, payload);
+      const data = await ask(action, payload);
       if (!view.isConnected) return null;
       working = false;
       proposal = data.plan || null;  // Any other change makes the shown plan out of date.
@@ -103,7 +111,9 @@ function managed() {
   const listed = s => Object.keys(s.choices.funds).filter(k => s.quotes[k]);
 
   // Shown wherever a price is, so an invented one is never taken for real.
-  const invented = s => s.real ? "" : `<div class="note" id="maInvented"><b>Invented prices.</b>
+  const invented = s => s.real ? `<div class="note" id="maReal"><b>Real prices, pretend money.</b>
+    From Alpaca. While the market is open they come from one exchange, IEX, so other exchanges may have better prices.
+    Otherwise this shows the last closing price.</div>` : `<div class="note" id="maInvented"><b>Invented prices.</b>
     Oracle makes these up for practice. They are not market prices, and results here say nothing about real investing.</div>`;
 
   function prices(s) {
@@ -159,7 +169,7 @@ function managed() {
 
   function forecasts(s) {
     const { rows, scores } = s.forecasts, latest = Object.keys(s.choices.funds).map(k => rows.find(f => f.fund === k)).filter(Boolean);
-    const why = !s.ai.on ? "The AI is off. The guide in docs/MANAGED.md shows how to turn it on." : s.stopped ? "The account is stopped."
+    const why = !s.ai.allowed ? "Off for this account. The AI may not read Alpaca’s prices until Alpaca confirms its terms allow it." : !s.ai.on ? "The AI is off. The guide in docs/MANAGED.md shows how to turn it on." : s.stopped ? "The account is stopped."
       : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
     const points = v => v === null ? "—" : num(v, 1);
     return `<section class="card stack" id="maAI"><div class="split"><h2>What the AI expects</h2>
@@ -185,7 +195,7 @@ function managed() {
       if ($("#maAsking")) $("#maAsking").textContent = asking;
       if ($("#maAsk")) $("#maAsk").disabled = true;
       try {
-        await api("managedForecast", { fund: key });
+        await ask("managedForecast", { fund: key });
       } catch (err) {
         failed = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
         break;
@@ -359,7 +369,7 @@ function managed() {
       if (working) return;
       working = true;
       try {
-        const file = await api("managedBackup");
+        const file = await ask("managedBackup");
         if (view.isConnected) say("Backup saved in Oracle’s backups folder as " + file.name + ".");
       } catch (err) {
         if (view.isConnected) say(err.message, true);
@@ -369,5 +379,8 @@ function managed() {
     };
   }
 
+  main.querySelectorAll("[data-prices]").forEach(el => {
+    el.onclick = () => { managedReal = el.dataset.prices === "real"; managed(); };
+  });
   send("managedStatus");
 }

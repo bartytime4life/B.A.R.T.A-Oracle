@@ -1,14 +1,15 @@
 """US market hours, and the price interface behind the managed account.
 
-Only invented prices exist so far. A real service must offer the same four members as Invented,
-set `real` to True and use its own ledger file, so that the two never mix. It must also be asked
-before the ledger is locked, so that a slow reply cannot hold up the stop button.
+Every feed has `id`, `real`, `names`, `ai`, `source` and `look`. `look` is called before the ledger is
+locked, so that a slow reply cannot hold up the stop button. A feed the AI may read also offers
+`actions` and `closes`. Real prices use their own ledger file, so that the two never mix.
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 from statistics import NormalDist
+import threading
 
 from nyc_high import _new_york
 
@@ -67,6 +68,10 @@ def stamp(day: date, at: tuple) -> int:
     raise ValueError("Unknown New York time.")
 
 
+def new_york_day(now: int) -> date:
+    return _new_york(now).date()
+
+
 def is_open(now: int) -> bool:
     day = _new_york(now).date()
     return session(day) and stamp(day, OPEN) <= now < stamp(day, closing(day))
@@ -97,7 +102,7 @@ def after(day: date, sessions: int) -> date:
 
 class Invented:
     """Made-up prices for made-up funds. The same date always gives the same price."""
-    id, real = "invented-1", False
+    id, real, ai, source = "invented-1", False, True, "Oracle's invented prices"
     names = {"us": "DEMO-US", "world": "DEMO-WORLD", "bonds": "DEMO-BONDS"}
     START = date(2025, 1, 2)
     #         first price, daily drift, daily spread, quarterly payout
@@ -105,7 +110,12 @@ class Invented:
              "bonds": (8_000, .0001, .003, .010)}
 
     def __init__(self):
-        self._paths = {role: [] for role in self.SHAPE}
+        self._paths, self._busy = {role: [] for role in self.SHAPE}, threading.Lock()
+
+    def look(self, first, now) -> dict:
+        """Quotes, plus every dividend, split or closure after the account's first day."""
+        return {"quotes": self.quotes(now), "actions": [] if first is None else [
+            {"fund": fund, **a} for fund in self.names for a in self.actions(fund, first, latest(now))]}
 
     @staticmethod
     def _draw(*parts) -> float:
@@ -114,6 +124,10 @@ class Invented:
 
     def _path(self, role, through) -> list:
         """[day, close in cents, payout in microdollars] for every session through that day."""
+        with self._busy:
+            return self._extend(role, through)
+
+    def _extend(self, role, through) -> list:
         first, drift, spread, payout = self.SHAPE[role]
         path = self._paths[role]
         day = path[-1][0] + timedelta(days=1) if path else self.START

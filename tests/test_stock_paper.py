@@ -2,6 +2,7 @@
 from pathlib import Path
 import sqlite3
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -15,7 +16,8 @@ SETUP = {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 40, "r
 
 class Fixed:
     """Prices a test can set. Every fund has 500 shares on each side."""
-    id, real, names = "invented-1", False, sm.Invented.names
+    id, real, names, ai, source = "invented-1", False, sm.Invented.names, True, "Test prices"
+    look = sm.Invented.look
 
     def __init__(self):
         self.price = {"us": (9_990, 10_000), "world": (4_995, 5_000), "bonds": (7_995, 8_000)}
@@ -321,9 +323,29 @@ class OrderTests(Case):
         self.assertEqual(self.status(), before)
 
     def test_real_prices_cannot_enter_this_ledger(self):
-        self.feed.real = True
+        self.feed.id = "other"
         with self.assertRaisesRegex(ValueError, "their own ledger"):
             self.open()
+        self.feed.real = True
+        real = self.open()
+        self.assertNotEqual(real.path, self.desk.path)
+        # Even a file moved by hand is refused.
+        self.desk.close()
+        self.desk.path.rename(real.path)
+        with self.assertRaisesRegex(ValueError, "did not pass its checks"):
+            real.dispatch("managedStatus", {})
+
+    def test_a_slow_price_reply_does_not_hold_up_the_stop_button(self):
+        def slow(first, now):
+            worker = threading.Thread(target=self.desk.dispatch, args=("managedStop", {"stopped": True}))
+            worker.start()
+            worker.join(5)
+            self.assertFalse(worker.is_alive())
+            return sm.Invented.look(self.feed, first, now)
+        order = self.order()
+        with patch.object(self.feed, "look", slow), self.assertRaisesRegex(ValueError, "no longer waiting"):
+            self.approve(order)
+        self.assertTrue(self.status()["stopped"])
 
 
 class PriceTests(unittest.TestCase):

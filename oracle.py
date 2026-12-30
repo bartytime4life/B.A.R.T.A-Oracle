@@ -8,7 +8,9 @@ import math
 import os
 import re
 import secrets
+import socket
 import sys
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,11 +21,12 @@ from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
 from storage import exclusive_ledger, ledger_home
-from connections import Connections, Refused
+from connections import Connections, Refused, helper_env
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
+from stock_feed import Alpaca
 from stock_paper import StockPaper
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -111,6 +114,7 @@ class Handler(BaseHTTPRequestHandler):
     """Static files contain no private data. All state access requires a session."""
     server_version = "Oracle"
     sys_version = ""
+    unread = True  # The request body has not been read yet
 
     def log_message(self, *args: Any) -> None:
         # Do not print request paths, text, tokens, or financial records.
@@ -145,6 +149,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _error(self, status: int, message: str) -> None:
         self._json(status, {"error": message})
+        if self.command == "POST" and self.unread:
+            self._drain()
+
+    def _drain(self) -> None:
+        """Take in a refused request's body, unused. Closing on unread data can make Windows drop the reply."""
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            until = time.monotonic() + 1
+            for _ in range(16):
+                self.connection.settimeout(max(.01, until - time.monotonic()))
+                if not self.connection.recv(65536):
+                    return
+        except OSError:
+            pass
 
     def _local(self) -> bool:
         if self.headers.get_all("Host") != [self.server.authority]:
@@ -204,6 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(413, "Request exceeds the 8 MiB limit.")
             return
         try:
+            self.unread = False
             data = self.rfile.read(length)
             if len(data) != length:
                 raise ValueError("Incomplete request.")
@@ -213,7 +232,12 @@ class Handler(BaseHTTPRequestHandler):
             elif action in PaperOrders.ACTIONS:
                 result = self.server.orders.dispatch(action, payload)
             elif action in StockPaper.ACTIONS:
-                result = self.server.managed.dispatch(action, payload)
+                desk = self.server.managed
+                if payload.pop("prices", "invented") == "real":  # Its own account and ledger
+                    desk = self.server.market
+                    if desk is None:
+                        return self._error(403, "Real prices are only available in the Linux desktop app.")
+                result = desk.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
                 result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
@@ -223,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(403, "Private balance is off. Open Connections to check the key.")
                 result = self.server.balance.read(payload, verify_only=action == "kalshiVerify")
             elif action in ("connections", "connectionAdd", "connectionRemove", "connectionMove",
-                            "connectionChoose"):
+                            "connectionChoose", "connectionCheck"):
                 if self.server.connections is None:
                     return self._error(403, "Key setup is only available in the Linux desktop app.")
                 result = self.server.connections.dispatch(action, payload)
@@ -306,6 +330,7 @@ class OracleServer(ThreadingHTTPServer):
                 Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
             self.news = NewsDesk(self.fleet_home)
             self.managed = StockPaper(self.fleet_home, news=self.news.announced)
+            self.market = StockPaper(self.fleet_home, Alpaca(helper_env)) if kalshi_balance is True else None
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True
@@ -325,6 +350,8 @@ class OracleServer(ThreadingHTTPServer):
             self.orders.close()
         if hasattr(self, "managed"):
             self.managed.close()
+        if getattr(self, "market", None) is not None:
+            self.market.close()
         try:
             if hasattr(self, "core"):
                 self.core.close()

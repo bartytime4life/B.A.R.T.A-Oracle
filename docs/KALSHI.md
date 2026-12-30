@@ -62,7 +62,7 @@ The normal launcher and offline HTML leave this feature off. On a trusted deskto
 
 You can still create the two files by hand. Put the original unencrypted private PEM in `kalshi.key` (Ed25519 or RSA-2048) and only the matching UUID in `kalshi.key-id.txt`. If the ID file is absent, the earlier filename `key-id.txt` is also accepted. For Ed25519, the reader also accepts the complete single-line Base64 body of a PKCS#8 file without the PEM labels. It leaves the file unchanged. Avoid linked files, cloud sync and editor backup copies. Protect the directory with mode 700 and each file with mode 600 or 400. The reader checks ownership and permissions.
 
-The Connections page also holds the [SEC contact](NEWS.md#sec-contact), which is separate from this key.
+The Connections page also holds the [SEC contact](NEWS.md#sec-contact) and the [Alpaca paper key](MANAGED.md#real-prices), which are separate from this key.
 
 ### Diagnostics
 

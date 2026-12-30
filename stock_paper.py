@@ -24,11 +24,18 @@ import stock_evidence
 from stock_forecasts import Forecasts, rules
 import stock_prices as market
 
-FILE = "stock-practice.sqlite3"
+FILES = {False: "stock-practice.sqlite3", True: "stock-real-prices.sqlite3"}  # Real prices or not
 # Saved with the first record. "falls" is how far Oracle assumes each fund could drop in a very bad
 # market, in percent. It is Oracle's own round number, not a forecast.
 POLICY = {"version": 1, "prices": "invented-1", "orderPct": 25, "dayLossPct": 5, "weekLossPct": 10,
           "falls": {"us": 55, "world": 60, "bonds": 20}}
+
+
+def policy(feed) -> dict:
+    """The first record of a ledger. It ties the file to one price service and its funds."""
+    return {**POLICY, "prices": feed.id, "names": feed.names} if feed.real else POLICY
+
+
 FUNDS = {"us": "US large companies", "world": "Companies outside the US", "bonds": "US bonds"}
 GOALS = {"grow": "Growth", "balance": "Balanced", "protect": "Safety first"}
 RANGES = {"dollars": (1_000, 1_000_000, "an amount from $1,000 to $1,000,000, in whole dollars"),
@@ -38,6 +45,7 @@ RANGES = {"dollars": (1_000, 1_000_000, "an amount from $1,000 to $1,000,000, in
 MISSES = {"price": "The price moved past your limit.", "size": "Nothing was on offer at that moment."}
 QUOTE = {"bid", "ask", "bidSize", "askSize", "time", "halted"}
 MAX_SHARES = 100_000
+NO_AI = "The AI may not read Alpaca’s prices until Alpaca confirms its terms allow it."
 PLAN_AGE = 600  # Seconds a plan can be turned into orders
 
 
@@ -60,7 +68,8 @@ def check_setup(d) -> dict:
 class _Book(Holdings):
     """Everything is rebuilt from the records, and every record is checked again on the way."""
 
-    def __init__(self):
+    def __init__(self, rules):
+        self.rules = rules
         self.time, self.setup, self.started, self.stopped = 0, None, None, False
         self.past, self.denied = [], []
         self.live = False  # True once the saved records are read, so new ones are being written.
@@ -183,7 +192,7 @@ class _Book(Holdings):
     def apply(self, seq, now, kind, d):
         _need(now >= self.time, "The computer clock moved backwards. Check the system clock.")
         if kind == "init":
-            _need(seq == 1 and d == POLICY)
+            _need(seq == 1 and d == self.rules)
         elif kind == "setup":
             _need(check_setup(d) == d)
             if self.setup is not None:
@@ -260,19 +269,19 @@ class _Book(Holdings):
                 "forecasts": self.forecasts.status(),
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
                           and not self.forecasts.asked(f, str(market.latest(now)))] if self.setup else [],
-                "prices": POLICY["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
+                "prices": self.rules["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
                 "cash": self.cash, "equity": self.equity(), "past": self.past[::-1],
                 "denied": self.denied[:-21:-1]}
 
 
-def _replay(db) -> tuple[_Book, int, str]:
+def _replay(db, rules) -> tuple[_Book, int, str]:
     try:
         installed = {row[0] for row in db.execute(
             "SELECT sql FROM sqlite_master WHERE type IN ('table','trigger','view') "
             "AND substr(name,1,7) <> 'sqlite_'")}
         _need(installed == set(SCHEMA))
-        book, seq, head = _Book(), 0, ZERO
+        book, seq, head = _Book(rules), 0, ZERO
         for number, stamp, kind, body, prev, receipt in db.execute(
                 "SELECT seq,time,kind,body,prev,hash FROM events ORDER BY seq"):
             data = json.loads(body)
@@ -298,8 +307,9 @@ class StockPaper:
 
     def __init__(self, home, prices=None, news=list, ask=analyst.ask):
         self.prices = prices or market.Invented()
-        _need(self.prices.id == POLICY["prices"] and not self.prices.real, "Real prices need their own ledger.")
-        self.path = Path(home) / FILE
+        self.rules = policy(self.prices)
+        _need(self.prices.id == self.rules["prices"], "These prices need their own ledger.")
+        self.path = Path(home) / FILES[self.prices.real]
         self._news, self._ask, self._plan = news, ask, None
         self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
@@ -329,9 +339,9 @@ class StockPaper:
                 db.execute("BEGIN IMMEDIATE")
                 for sql in SCHEMA:
                     db.execute(sql)
-                self._append(db, _Book(), 0, ZERO, "init", POLICY, _now())
+                self._append(db, _Book(self.rules), 0, ZERO, "init", self.rules, _now())
                 db.execute("COMMIT")
-            _replay(db)
+            _replay(db, self.rules)
         except BaseException:
             db.close()
             if fresh:
@@ -355,14 +365,14 @@ class StockPaper:
             now = _now()
             db.execute("BEGIN IMMEDIATE")
             try:
-                book, seq, head = _replay(db)
+                book, seq, head = _replay(db, self.rules)
                 try:
                     for kind, data in make(book, now):
                         seq, head = self._append(db, book, seq, head, kind, data, now)
                 except Blocked as exc:
                     db.execute("ROLLBACK")
                     db.execute("BEGIN IMMEDIATE")
-                    book, seq, head = _replay(db)
+                    book, seq, head = _replay(db, self.rules)
                     self._append(db, book, seq, head, "deny", {"reason": str(exc)}, now)
                     db.execute("COMMIT")
                     raise
@@ -374,7 +384,7 @@ class StockPaper:
 
     def _read(self):
         with self._lock:
-            return _replay(self._open())[0]
+            return _replay(self._open(), self.rules)[0]
 
     def dispatch(self, action, payload):
         _need(set(payload) == self.FIELDS[action], "Invalid managed account request.")
@@ -385,27 +395,37 @@ class StockPaper:
 
     def _show(self, book, now):
         return {**book.status(now), "real": self.prices.real, "names": self.prices.names,
-                "ai": {"on": analyst.on(), "model": analyst.MODEL}}
+                "source": self.prices.source,
+                "ai": {"on": analyst.on(), "allowed": self.prices.ai, "model": analyst.MODEL}}
 
-    def _look(self, book, now) -> dict:
-        """Current prices, plus every dividend, split or closure not yet in the ledger."""
-        day, first = market.latest(now), book.marks[0]["day"] if book.marks else None
-        actions = [] if first is None else [
-            {"fund": fund, **a} for fund in FUNDS if fund not in book.gone
-            for a in self.prices.actions(fund, date.fromisoformat(first), day)
-            if (fund, a["kind"], a["day"]) not in book.used]
+    def _fetch(self, fresh=False) -> dict:
+        """Ask the price service. Call this before the ledger is locked, because a reply can be slow."""
+        book, now = self._read(), _now()
+        _need(fresh or book.setup is not None, "Set up the account first.")
+        first = None if fresh or not book.marks else date.fromisoformat(book.marks[0]["day"])
+        return {"day": market.latest(now), **self.prices.look(first, now)}
+
+    @staticmethod
+    def _look(book, now, found) -> dict:
+        """The prices just read, plus every dividend, split or closure not yet in the ledger."""
+        _need(market.latest(now) == found["day"], "The trading day changed while prices were read. Try again.")
+        first = book.marks[0]["day"] if book.marks else None
+        actions = [a for a in found["actions"] if first is not None and a["day"] > first
+                   and a["fund"] not in book.gone and (a["fund"], a["kind"], a["day"]) not in book.used]
         actions.sort(key=lambda a: (a["day"], a["fund"], a["kind"]))
         closed = book.gone | {a["fund"] for a in actions if a["kind"] == "closed"}
-        quotes = self.prices.quotes(now)
-        return {"day": str(day), "actions": actions, "quotes": {f: quotes[f] for f in FUNDS if f not in closed}}
+        return {"day": str(found["day"]), "actions": actions,
+                "quotes": {f: found["quotes"][f] for f in FUNDS if f not in closed}}
 
     def _managedStatus(self, _):
         return self._show(self._read(), _now())
 
     def _managedCheck(self, _):
+        found = self._fetch()
+
         def make(book, now):
             _need(book.setup is not None, "Set up the account first.")
-            yield "mark", self._look(book, now)
+            yield "mark", self._look(book, now, found)
             yield from book.forecasts.due(self.prices, now)
         return self._write(make)
 
@@ -421,10 +441,11 @@ class StockPaper:
         """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
         fund = p["fund"]
         _need(isinstance(fund, str) and fund in FUNDS, "Choose a fund.")
+        _need(self.prices.ai, NO_AI)
         _need(analyst.on(), "The AI analyst is off. The guide shows how to turn it on.")
         _need(self._asking.acquire(blocking=False), "The AI is still working on another forecast.")
         try:
-            with self._lock:  # The price feed is only ever read under this lock. The model is asked outside it.
+            with self._lock:  # The model is asked outside this lock.
                 began = _now()
                 self._fit(self._read(), fund, began)
                 rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
@@ -432,21 +453,22 @@ class StockPaper:
             _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence. "
                   "Load the Federal Reserve announcements in News & filings, then ask again.")
             digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)
-            found = analyst.judge(raw, seen, usual)
+            answer = analyst.judge(raw, seen, usual)
+            found = self._fetch()
 
             def make(book, now):
                 self._fit(book, fund, now)
                 _need(market.latest(now) == market.latest(began), "The day changed while the AI was working. Ask again.")
-                yield "mark", self._look(book, now)
+                yield "mark", self._look(book, now, found)
                 quote = book.quotes.get(fund)
                 _need(quote and not quote["halted"] and now - quote["time"] <= market.FRESH,
                       "There is no current price for this fund. Nothing was saved.")
                 yield from book.forecasts.due(self.prices, now)
-                chance = found["probability"]
+                chance = answer["probability"]
                 yield "forecast", {
                     "fund": fund, "due": str(market.after(market.latest(now), analyst.HORIZON)),
                     "by": {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.prices.id},
-                    "usual": usual, "evidence": seen, **found,
+                    "usual": usual, "evidence": seen, **answer,
                     "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
             return self._write(make)
         finally:
@@ -459,13 +481,13 @@ class StockPaper:
 
     def _managedPlan(self, _):
         """Work out a plan from fresh prices. It is shown, not saved, and orders nothing."""
-        made = {}
+        made, found = {}, self._fetch()
 
         def make(book, now):
             self._plannable(book)
             _need(not any(o["state"] == "waiting" and now < o["expires"] for o in book.orders.values()),
                   "Approve or reject the waiting orders first.")
-            yield "mark", self._look(book, now)
+            yield "mark", self._look(book, now, found)
             blocked = ""
             try:
                 book.ready(True)
@@ -481,13 +503,15 @@ class StockPaper:
 
     def _managedPlanOrders(self, p):
         """Write the shown plan as separate orders. Each one still waits for its own approval."""
+        found = self._fetch()
+
         def make(book, now):
             self._plannable(book)
             plan = self._plan
             _need(plan is not None and p["plan"] == plan["id"] and plan["orders"]
                   and 0 <= now - plan["time"] <= PLAN_AGE and plan["orders_before"] == len(book.orders)
                   and plan["started"] == book.started, "This plan is out of date. Make a new one.")
-            yield "mark", self._look(book, now)
+            yield "mark", self._look(book, now, found)
             lines = {row["fund"]: row for row in plan["lines"]}
             for o in plan["orders"]:
                 row = lines[o["fund"]]
@@ -504,10 +528,11 @@ class StockPaper:
         _need(_whole(shares, 1) and shares <= MAX_SHARES, "Enter 1 to 100,000 whole shares.")
         _need(_whole(limit, 1) and limit <= 10_000_000, "Enter a limit price in dollars and cents.")
         reason = _words(p["reason"], "a reason", 500)
+        found = self._fetch()
 
         def make(book, now):
             _need(book.setup is not None, "Set up the account first.")
-            yield "mark", self._look(book, now)
+            yield "mark", self._look(book, now, found)
             yield "order", {"fund": fund, "side": side, "shares": shares, "limit": limit, "reason": reason,
                             "expires": market.next_close(now)}
         return self._write(make)
@@ -518,10 +543,15 @@ class StockPaper:
     def _managedApprove(self, p):
         _need(p["approved"] is True, "Approve this order explicitly.")
 
-        def make(book, now):
+        def fits(book, now):
             book.waiting(p["id"], now)
             _need(market.is_open(now), "The market is closed. Approve this order between 9:30 AM and 4 PM New York time.")
-            yield "mark", self._look(book, now)
+        fits(self._read(), _now())
+        found = self._fetch()
+
+        def make(book, now):
+            fits(book, now)
+            yield "mark", self._look(book, now, found)
             order = book.orders[p["id"]]
             if order["state"] != "waiting":
                 return  # A split or closure cancelled it.
@@ -543,12 +573,13 @@ class StockPaper:
     def _managedSetup(self, p):
         setup = check_setup(p["setup"])
         _need(type(p["restart"]) is bool)
+        found = self._fetch(fresh=True)
 
         def make(book, _now):
             _need(p["restart"] == (book.setup is not None),
                   "This account is already set up. Choose Start over to replace it.")
             yield "setup", setup
-            yield "mark", self._look(book, _now)
+            yield "mark", self._look(book, _now, found)
         return self._write(make)
 
     def _managedStop(self, p):
@@ -562,17 +593,17 @@ class StockPaper:
     def _managedBackup(self, _):
         with self._lock:
             db = self._open()
-            _, count, head = _replay(db)
+            _, count, head = _replay(db, self.rules)
             folder = self.path.parent / "backups"
             folder.mkdir(mode=0o700, exist_ok=True)
             stamp = datetime.fromtimestamp(_now(), timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            path = folder / f"Managed-paper-{stamp}-{secrets.token_hex(4)}.sqlite3"
+            path = folder / f"Managed-{"real" if self.prices.real else "paper"}-{stamp}-{secrets.token_hex(4)}.sqlite3"
             os.close(os.open(path, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600))
             try:
                 copy = sqlite3.connect(path)
                 try:
                     db.backup(copy)
-                    _need(_replay(copy)[1:] == (count, head))
+                    _need(_replay(copy, self.rules)[1:] == (count, head))
                 finally:
                     copy.close()
             except BaseException:

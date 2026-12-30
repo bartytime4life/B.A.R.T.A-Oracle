@@ -7,9 +7,11 @@ import io
 import json
 import os
 import re
+import socket
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -86,6 +88,17 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(status, 403)
             self.assertNotIn(self.service.token.encode(), data)
         self.assertFalse((self.service.core.path.parent / "backups").exists())
+
+    def test_a_refused_request_is_answered_even_when_its_body_comes_late(self):
+        with socket.create_connection(("127.0.0.1", self.service.server_port), timeout=5) as client:
+            client.sendall(f"POST /api HTTP/1.1\r\nHost: {self.service.authority}\r\nContent-Length: 200000\r\n\r\n".encode())
+            for _ in range(2):
+                time.sleep(.1)  # The server has refused by now. A closed connection makes the second part fail.
+                client.sendall(b"x" * 100_000)
+            reply = b""
+            while part := client.recv(65536):  # A reset here would raise.
+                reply += part
+        self.assertIn(b" 403 ", reply.split(b"\r\n")[0])
 
     def test_reject_unknown_or_ambiguous_input(self):
         for body in (b"bad", b"[]", b"{}", b'{"action":"status","payload":null}',

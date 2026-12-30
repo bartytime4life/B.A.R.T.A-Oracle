@@ -457,9 +457,10 @@ class ContactTests(unittest.TestCase):
         self.assertEqual(sec_contact.read(), CONTACT)
         self.assertNotIn("Marker", contact_window.submit("Marker", "broken"))
         desk = connections.Connections()
-        with patch.object(desk, "_run", return_value={"code": "none", "where": None, "copies": [], "movable": False}):
+        with patch.object(desk, "_run", return_value={"code": "none", "where": None, "copies": [], "movable": False}), \
+                patch.object(desk, "_alpaca", side_effect=connections.Refused(connections.alpaca.ERRORS["none"])):
             shown = desk.dispatch("connections", {})
-            self.assertEqual([s["state"] for s in shown["services"]], ["none", "saved"])
+            self.assertEqual([s["state"] for s in shown["services"]], ["none", "none", "saved"])
             self.assertNotIn("Marker", json.dumps(shown))
             for action, extra in (("connectionMove", {"confirm": "move"}), ("connectionChoose", {"use": "store"}),
                                   ("connectionAdd", {"contact": CONTACT})):
