@@ -2,6 +2,7 @@
 from base64 import b64encode
 from pathlib import Path
 import argparse
+import json
 import re
 from datetime import datetime, timezone
 from feeds import read_snapshot, APP
@@ -9,6 +10,28 @@ from discovery import bundle
 from fx_history import read as read_ecb
 
 WEB = APP.parent
+
+
+def offline_studies(script: bytes) -> str:
+    """Validate the full bundle first. Materialize each top-level value once, on first read."""
+    prefix = "globalThis.EquitAI="
+    text = script.decode("ascii")
+    if not text.startswith(prefix) or not text.endswith(";"):
+        raise ValueError("Unexpected study bundle")
+    data = json.loads(text[len(prefix):-1])
+
+    def literal(value):
+        return json.dumps(value, separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+
+    fields = []
+    for name, value in data.items():
+        key = literal(name)
+        fields.append(
+            f"get [{key}](){{const value={literal(value)};"
+            f"Object.defineProperty(this,{key},"
+            "{value,enumerable:true,writable:true,configurable:true});return value}"
+        )
+    return prefix + "{" + ",".join(fields) + "};"
 
 
 def build(*, forecast_center=False) -> str:
@@ -22,7 +45,7 @@ def build(*, forecast_center=False) -> str:
     policy = "default-src 'none'; font-src data:; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
     page = page.replace('<head>', f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     page = page.replace('<link rel="stylesheet" href="styles.css">','<style>'+style+'</style>')
-    page = page.replace('<script src="equitai.js"></script>', '<script>'+bundle().decode('ascii')+'</script>')
+    page = page.replace('<script src="equitai.js"></script>', '<script>'+offline_studies(bundle())+'</script>')
     for name in re.findall(r'<script src="([a-z0-9_]+)\.js"></script>', page):
         src = (WEB / (name+'.js')).read_text('utf-8')
         if '</script' in src.lower():
