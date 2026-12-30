@@ -58,7 +58,7 @@ This section puts signs of growth and retreat side by side for the selected comp
 
 Item 5.02 also covers departures and routine pay changes. An S-3 can cover shares or debt and is often routine. One filing can appear in two groups.
 
-**Truck counts.** **Check truck registry** asks the federal registry about ten public carriers, at most once a day. This needs no SEC contact. See [Fleet monitoring](FLEET.md) for the list and its limits.
+**Truck counts.** **Check truck registry** asks the federal registry about ten public carriers, at most once a day. This needs no SEC contact. A failed carrier check can leave that row on hold while other valid rows are saved. Missing counts are unknown. See [Fleet monitoring](FLEET.md) for the list and whole-response checks.
 
 **Growth is not a buy signal.** [One study](https://www.nber.org/papers/w9951.pdf) found that companies that raised investment the most later trailed their benchmarks. [Another](https://www.journals.uchicago.edu/doi/10.1086/674549) linked faster hiring to lower expected returns.
 

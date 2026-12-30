@@ -1,15 +1,17 @@
 # Oracle architecture and living roadmap
 
+**30 December 2026 · HOLD / ABSTAIN.** [Verification](VERIFICATION.md) tracks the tested revision. [Milestones](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestones) and [open issues](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues) track remaining work. Dated entries below retain their original observations and proposed next steps. Use the [study register](guide/Studies.md) for later findings.
+
 ## The goal comes first
 
 Oracle is heading for an [AI-managed investment account](DIRECTION.md), on pretend money until a strategy proves itself and the owner separately says yes. Work in this order:
 
 | Stage | Issue | State |
 |---|---|---|
-| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Built on invented prices. A live model is not tried yet. |
-| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Alpaca's free plan for orders. EODHD's free plan for the AI. The owner chose both. |
+| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Paper workflows implemented. Live model and forward test remain [open](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/134). |
+| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Alpaca quotes for local simulation, EODHD closes for analyst evidence. Neither integration routes orders. |
 | Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | [Built](MANAGED.md#real-prices), not yet tried with a real key |
-| Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Needs current prices and the owner's numbers |
+| Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Requires verified inputs and predeclared owner criteria |
 | Real orders | [#96](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/96) | Not approved |
 
 The studies below stay as a research archive. New studies come after this work unless they feed it.
@@ -20,7 +22,7 @@ The studies below stay as a research archive. New studies come after this work u
 
 ## Expansion signals
 
-[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. SEC figures and events [matched the filings](NEWS.md#live-checks) for three companies. Truck counts have not loaded yet. The study below found no forecasting value in capital spending.
+[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. SEC figures and events [matched the filings](NEWS.md#live-checks) for three companies. The last documented attempts did not save counts. Per-carrier holds are implemented. A fresh operator check remains open. The study below found no forecasting value in capital spending.
 
 ## Investment and revenue study · failed
 
@@ -64,15 +66,21 @@ Next verify sustained afternoon intake and overnight coverage on an explicitly a
 
 [First-print validation](CPI53.md) covers 95 monthly outcomes and a separate optional practice lock. The original 12-month estimate did not improve over expanding history. ABSTAIN.
 
-## Linux storage and prediction research · in review
+<a name="linux-storage-and-prediction-research--in-review"></a>
+
+## Linux storage and prediction research
+
+Included in main. Desktop activation still requires a device check.
 
 Desktop installation and terminal startup share [ledger selection and conflict handling](STORAGE.md). Temporary-ledger checks cover alternate launch order, duplicate access, backup verification and recovery to an unused destination.
 
 [Contract lab and forecast journal](PREDICTION-LAB.md) separate manual book analysis from prospective paper records. The local health view replays receipts without contacting providers. Tests use synthetic markets, including late responses and fractional depth. No production sign-in or predictive advantage is claimed. Next review independent, predeclared holdout outcomes and evidence quality. Research remains **ABSTAIN**.
 
-## Phase 30C-2B-16 · Local review
+<a name="phase-30c-2b-16--local-review"></a>
 
-[Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. Hosted checks pending publication.
+## Phase 30C-2B-16 · Statement lab
+
+[Statement lab](STATEMENT16.md) adds 28 reconciled labels. ABSTAIN. Next review three period matches and trace predecessor accounting before resolving the remaining 405. The implementation is in main. Its research verdict remains unchanged.
 
 [Bankruptcy evidence](BANKRUPTCY.md) records petitions for 20 of the 405, 12 of them new. Retrospective only. All 405 stay unknown.
 
@@ -92,7 +100,7 @@ Push each meaningful milestone to its review branch as work proceeds. For experi
 
 ### Kalshi market viewer · 27 December 2026
 
-The [read-only viewer](KALSHI.md) from [#44](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/44) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. No exchange data enters research experiments, paper accounting or backups. The [Linux balance reader](KALSHI.md#private-balance-on-linux) from [#45](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/45) requires an explicit session flag and a manual request. Trading and transfers remain disabled. Tests use synthetic account data.
+The [read-only viewer](KALSHI.md) from [#44](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/44) adds two operator-initiated public data requests to the local app. The standalone preview stays offline. The viewer does not save quotes to the main ledger. The later paper desk stores its own execution evidence and requires its own backup. The [Linux balance reader](KALSHI.md#private-balance-on-linux) from [#45](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/45) requires an explicit session flag and a manual request. Trading and transfers remain disabled. Tests use synthetic account data.
 
 The [Linux launcher](KALSHI.md#private-balance-on-linux) builds on the [key reader update](https://github.com/bartytime4life/B.A.R.T.A-Oracle/pull/46). It adds an explicit read-only permission confirmation, a status-only connection check, a single private server per user and session-protected shutdown. Test fixtures use temporary credentials and simulated responses. Production access requires operator confirmation.
 
@@ -124,13 +132,16 @@ The [Shake & Bake overview](https://github.com/bartytime4life/Shake-Bake-LLM) in
 
 | Component | Responsibility | Boundary |
 |---|---|---|
-| web/app.js and styles.css | Ten responsive views, SVG charts, display, accessible controls, JSON and print exports | No external script, chart library or CDN. HTML preview uses memory. |
+| web/app.js and styles.css | Responsive workspaces, SVG charts, display, accessible controls, JSON and print exports | No external script, chart library or CDN. HTML preview uses memory. |
 | web/quant.js | Daily-bar simulation, costs, execution limits, chronological strategy evaluation, online logistic learning, trial-family and sensitivity tests | Pure JavaScript. Integer-cent accounting with exact intermediate products. No access to accounts or language models. |
 | web/science.js | Scenario engine, disclosure timing, replay scores, Treasury transition model | Floating-point research estimates with fixed seeds. No authoritative ledger writes. |
 | feeds.py and filings.py | Optional bounded ingestion, validation, source archives and dated metadata | Operator invoked only. No account data or background services. |
 | oracle.py | Static allowlist, random loopback port, per-launch session, JSON-only API | One operator on a trusted local computer. Unsuitable as a public service. |
 | core.py | SQLite raw versions, event receipts, accounting, atomic approvals, independent replay and offline recovery | The paper book is isolated from the historical simulation and all imports. |
 | adapters.py | Read-only snapshot protocol, explicit modes and second accounting check | Local paper is the sole enabled adapter. A failed reconciliation latches a stop. |
+| stock_paper.py and stock_evidence.py | Distinct managed accounts, price history and due-date scoring | Quotes for practice fills stay out of analyst evidence. |
+| kalshi_paper.py and kalshi_score.py | Paper tickets and strategy results | Separate ledger, no exchange order submission. |
+| field55.py | Public weather journal and backup | Separate receipts and an optional scheduler. |
 | analyst.py | Optional chance per fund from dated public evidence, by a local model | It sees no account and cannot write an order, size or limit. Doubtful replies become "no view". |
 | planner.py | Order sizes from the plain mix, saved forecasts and limits | Cannot write or approve an order. The ledger checks every limit again. |
 | council.py | Optional choice of a prewritten challenge using public evidence | A model cannot produce an operation, change a rule or set a balance. |
@@ -159,8 +170,8 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured scans on DATA14TB outgr
 | 1 · Foundation | Verified subset | 246 historical curves, manual validated CSV import, versioned evidence, exact-cent LAB ledger, dashboard, backup and restore. Next validate licensed equity coverage and future revisions. |
 | 2 · Research | Verified mechanics, experimental results | Six rules, three forward folds, reserved final window, paired uncertainty, five-rule Holm correction, costs, replay, forecasting and scenarios. Add a point-in-time universe, exchange calendar, distributions, delistings, taxes and suitable total-return benchmarks. |
 | 3 · Intelligence | In progress | Ten rule-based reviews, evidence lookup, a three-link hypothesis graph, SEC metadata and optional Qwen selector. Need actual local model testing, issuer fact reconciliation, source retrieval review and independent replication. |
-| 4 · Prospective paper | Started for Kalshi | [Kalshi paper orders](KALSHI-PAPER.md) have current prices, visible size, fees, daily and weekly loss limits. Stocks still have fixed LAB accounting only. They require authorized current data, a clock and session model, liquidity and quote checks, delayed fills, daily and weekly loss limits, portfolio correlations and prospective scorekeeping. |
-| 5 · Broker readiness | Awaiting approval and validation | Provider documents reviewed. No credential, integration, entitlement, subscription or live synchronization. Require a separate process, store, endpoint restrictions, OS credential vault, encrypted storage, broker reconciliation, recovery test and independent assessment. |
+| 4 · Prospective paper | Implemented locally | [Kalshi](KALSHI-PAPER.md), [managed accounts](MANAGED.md) and LAB are distinct. Verify provider inputs, then predeclare a stock evaluation before interpreting results. |
+| 5 · Broker readiness | Awaiting approval and validation | Optional quote and balance readers exist. No order routing or verified broker reconciliation. Require a separate process, store, endpoint restrictions, OS credential vault, encrypted storage, broker reconciliation, recovery test and independent assessment. |
 | 6 · Real money | Disabled | No live route. Ask about financial circumstances, goals, cash needs, taxes, constraints and tolerance first. Only the owner can define allocation and limits. Account access, each transaction and any automation require distinct decisions. |
 | 7 · Scientific improvement | Experimental | Track attempts now. Add pre-registered future trials, genuine monitoring, drift checks, champion versus challenger reviews and human-approved promotion later. |
 | Rejected | Design decision | Mirroring a filing at an unknown original fill, treating the simulated book as an investable record, interpreting votes as independent confirmation, and promoting a backtest winner automatically. |

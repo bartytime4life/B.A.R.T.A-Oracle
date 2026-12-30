@@ -1,6 +1,33 @@
 # Verification record
 
-## Current checks · December 28, 2026
+## Linux follow-up on 30 December 2026
+
+With the guide and fixture changes on [65f10be](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/65f10be18a91f2ec5f42beb687a05af4e68cb64a), all 643 Python 3.12 tests passed, including the five desktop cases below. The browser suite passed with a temporary home, synthetic accounts, Chromium and Playwright 1.66.1. This includes loopback and offline sessions. The 57 JavaScript tests passed on 54a3a4d. No live provider, real account, scheduled task or investment outcome was tested.
+
+The first environment could not import two optional modules. A separate package path then failed the synthetic folder check because the helper starts with Python isolation. A clean virtual environment with cryptography 51.0.1 resolved both problems. Keep the isolation flag. Check [Mac jobs](https://github.com/bartytime4life/B.A.R.T.A-Oracle/actions/workflows/macos.yml) separately. Physical device checks and human approval of screenshots remain open.
+
+Two historical NSCC links in [Security history](SECURITY-HISTORY.md) returned HTTP 404 from the review environment. Retain the original citations and independently retrieve notices A9338 and A9538 before relying on those settlement dates.
+
+## Earlier review on 30 December 2026
+
+Source [6ace752](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/6ace752ddb4cd695003d1bffe4527bac4bfde569). The results below describe this source before documentation changes. **HOLD / ABSTAIN.**
+
+| Check | Observation | What remains |
+| --- | --- | --- |
+| Local Linux, Python 3.12.16 | 627 of 632 passed. Three failures and two errors. | Desktop activation could not create Unix sockets here. Repeat the five cases on Linux. |
+| Node 24.24.0 | 57 of 57 passed | Simulated studies and calculations only |
+| Offline build | Standard single-file reader built | Browser launch unavailable here. No fresh screenshots or hardware sign-off. |
+| GitHub Actions | [Offline build](https://github.com/bartytime4life/B.A.R.T.A-Oracle/actions/runs/52778954418) and [privacy](https://github.com/bartytime4life/B.A.R.T.A-Oracle/actions/runs/52778954384) succeeded | [macOS](https://github.com/bartytime4life/B.A.R.T.A-Oracle/actions/runs/52778954456) reported failure with both jobs cancelled. No Mac verdict. |
+
+See [reproduction commands](guide/Reference.md#rebuild-and-test) and [release checks](guide/Engineering.md). The affected cases are `test_desktop_opens_without_a_key` in test_kalshi_keys and `test_controls_cannot_start_or_read`, `test_full_local_cycle_uses_one_server_and_one_ledger`, `test_other_ledger_does_not_reopen_previous_session` and `test_reopen_then_restart` in test_linux_desktop. Permission errors were observed in activation. Assertion failures still need a normal desktop rerun. Do not suppress the failures.
+
+### Documentation branch
+
+The follow-up run added two offline documentation tests. **629 of 634 Python cases passed**, with the same five unresolved desktop cases. The focused server, stock, core and documentation runs passed 12, 93, 19 and 2 tests respectively. These are subsets. Both offline builds completed. A disposable HTTP exercise verified the 20-share refusal, single LAB fill, stop, backup and persistent stop after restart. The foreground launcher exited cleanly on interrupt. UI screenshot capture and physical devices remain unverified.
+
+<a name="current-checks--december-28-2026"></a>
+
+## Earlier checks · December 28, 2026
 
 Run on Linux at `main` commit `62e6866`.
 
