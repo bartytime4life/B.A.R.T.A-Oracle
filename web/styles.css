@@ -1348,6 +1348,20 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 #managed fieldset label {flex-direction:row}
 #managed .card > div, #managed .columns > * {width:100%}
 @media print {#managed {display:none}}
+/* Decisions */
+#decisions :is(.card, label, details, td, li) {min-width:0;overflow-wrap:anywhere}
+#decisions, #deBody, #decisions .stack {grid-template-columns:minmax(0,1fr)}
+#decisions a {color:var(--accent)}
+#decisions .card > .split:first-child {margin-bottom:0}
+#deBar {position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+#deBar:empty {display:none}
+.deCard {border-color:var(--amber)}
+.deSteps {margin:0;padding:0;list-style:none;display:grid;gap:22px}
+#dePast article + article {border-top:1px solid var(--line);padding-top:12px}
+.deHow[open] > summary {margin-bottom:14px}
+.deLive {margin:0;padding-left:20px;list-style:decimal}
+.deLive [aria-current] {font-weight:700}
+@media print {#decisions {display:none}}
 
 .review-strip,
 .review-strip > div:last-child {

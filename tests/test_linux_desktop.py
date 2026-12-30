@@ -51,6 +51,21 @@ class DesktopTests(unittest.TestCase):
                 installer.install(folder, home)
             self.assertEqual(target.read_text(), "unrelated")
 
+    def test_start_at_login_is_quiet_and_can_be_undone(self):
+        with tempfile.TemporaryDirectory() as t, patch.dict(os.environ, {"XDG_CONFIG_HOME": t}), \
+                patch("install_desktop.subprocess.run"):
+            installer.at_login(Path(t))
+            made = Path(t) / "autostart" / installer.FILENAME
+            self.assertRegex(made.read_text(), r"(?m)^Exec=.* --no-browser$")
+            installer.at_login(Path(t))  # Twice is harmless.
+            installer.at_login(Path(t), False)
+            self.assertFalse(made.exists())
+            made.write_text("[Desktop Entry]\n")
+            for on in (True, False):
+                with self.assertRaises(ValueError):
+                    installer.at_login(Path(t), on)
+            self.assertTrue(made.exists())
+
     def test_unsupported_path_and_escaped_arguments(self):
         with self.assertRaises(ValueError):
             installer.quote("line\nbreak")

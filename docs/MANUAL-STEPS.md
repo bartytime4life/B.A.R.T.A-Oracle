@@ -1,0 +1,38 @@
+# What still needs you
+
+In a normal week the managed account asks for one thing: **Approve** or **Reject** on each order. This list covers every page that still asks for a file, typing or a manual load, and why. It was made on December 30, 2026.
+
+## Once
+
+| Step | Why it stays |
+|---|---|
+| Add the Alpaca and EODHD keys | Only you may handle keys. A separate window takes them. |
+| Choose an amount and limits | These are your decisions. Starting values are filled in. |
+| Lock the AI's test | It cannot be undone, so it has its own confirmation. |
+| Turn on the weekly work | Oracle may not start this by itself. |
+| [Start Oracle at login](MANAGED.md#keep-it-running) | Optional. It changes what your computer starts. |
+
+## File pickers
+
+| Page | File | What was decided |
+|---|---|---|
+| Strategy lab | Your own price CSV | Moved here from Data & integrity, because only the practice tools use it |
+| Equity history | Stock history file | Kept in the research archive. The data may not be shipped with a public project. |
+| Data discovery | Private price file | Kept in the archive, for the same reason |
+| Data discovery | Discovery report | Kept in the archive. It belongs to a finished study. |
+
+Restoring a backup is done by copying a file while Oracle is stopped. [How to restore](MANAGED.md#records-and-backups).
+
+## Pages you load yourself
+
+None of these feeds a decision in the managed account.
+
+| Page | What you do | Why it stays |
+|---|---|---|
+| Managed account | Check prices, ask the AI, make a plan, write an order | Now automatic with weekly work. The buttons stay for doing it yourself and for the invented account. |
+| Kalshi markets | Load markets, show balance | A balance may appear only when you ask for it. |
+| Kalshi paper orders | Write orders, check results | It is a separate test with its own locked rules. |
+| News & filings | Refresh companies and reports | It contacts the SEC with your contact details, so it waits for you. The announcements the AI reads load by themselves. |
+| Forecast center | Check sources once | The weather study has its own timer. The button is only an extra check. |
+| Forecast journal, CPI lab, Event intelligence | Type a forecast or choose dates | They record your own forecasts or replay finished studies. |
+| Practice tools and research archive | Change settings | They are for experiments. No study or failed result was removed. |

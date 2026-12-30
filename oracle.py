@@ -46,6 +46,7 @@ STATIC = {
     "/kalshi.js": "kalshi.js",
     "/kalshi_paper.js": "kalshi_paper.js",
     "/managed.js": "managed.js",
+    "/decisions.js": "decisions.js",
     "/connections.js": "connections.js",
     "/news.js": "news.js",
     "/physical.js": "physical.js",

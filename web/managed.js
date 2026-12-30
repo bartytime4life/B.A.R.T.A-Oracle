@@ -5,6 +5,8 @@ const managedStates = {
   missed: ["Not filled", "gold"], cancelled: ["Cancelled", ""],
 };
 
+const yardsticks = { account: "This account", mix: "Plain mix", index: "S&P 500 style index fund" };
+
 let managedReal = false;  // Which of the two accounts is shown
 
 // The managed account. The server keeps the limits, the prices and the records. This page only asks.
@@ -133,7 +135,6 @@ function managed() {
   }
 
   const lineColors = { account: "accent", mix: "blue", index: "amber" };
-  const yardsticks = { account: "This account", mix: "Plain mix", index: "S&P 500 style index fund" };
 
   function compare(s) {
     const c = s.compare, start = s.setup.dollars * 100;

@@ -155,9 +155,9 @@ class _Book(Holdings):
         _need(now < order["expires"], "This order expired. Write a new one.")
         return order
 
-    def _cancel(self, note, fund=None):
+    def _cancel(self, note, fund=None, now=0):
         for order in self.orders.values():
-            if order["state"] == "waiting" and fund in (None, order["fund"]):
+            if order["state"] == "waiting" and now < order["expires"] and fund in (None, order["fund"]):
                 order.update(state="cancelled", note=note)
 
     def _mark(self, now, d):
@@ -211,7 +211,7 @@ class _Book(Holdings):
         elif kind == "stop":
             _need(set(d) == {"stopped"} and type(d["stopped"]) is bool and self.setup is not None)
             self.stopped = d["stopped"]
-            self._cancel("The account was stopped.")
+            self._cancel("The account was stopped.", now=now)
         elif kind == "ai":
             _need(set(d) == {"on"} and type(d["on"]) is bool)
             self.ai = d["on"]
@@ -326,6 +326,7 @@ class _Book(Holdings):
     def status(self, now):
         self.pass_weeks(now)
         used = {o["plan"]["saved"] for o in list(self.orders.values())[-60:] if "saved" in o.get("plan", {})}
+        used |= {r["plan"] for r in list(self.job.rows.values())[-100:]}
         today, following = market.latest(now), market.next_weekly(now)
         due = not self.weekly or self.tests and today == market.weekly(today)
         rows = [{**o, "state": "expired" if o["state"] == "waiting" and now >= o["expires"] else o["state"]}
@@ -339,7 +340,7 @@ class _Book(Holdings):
                 "realized": self.realized, "income": self.income, "fees": self.fees,
                 "waiting": [r for r in rows if r["state"] == "waiting"],
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
-                "forecasts": self.forecasts.status(),
+                "forecasts": self.forecasts.status({row["forecast"] for n in used & set(self.plans) for row in self.plans[n]["lines"]}),
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
                           and not self.forecasts.asked(f, str(today))] if self.setup and due else [],
                 "weekly": {"next": str(following), "missed": self.missed[::-1],

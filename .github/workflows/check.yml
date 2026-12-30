@@ -35,6 +35,7 @@ jobs:
       - run: node --check web/kalshi.js
       - run: node --check web/kalshi_paper.js
       - run: node --check web/managed.js
+      - run: node --check web/decisions.js
       - run: node --check web/connections.js
       - run: node --check web/news.js
       - run: node --check web/research.js

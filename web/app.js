@@ -63,9 +63,11 @@ paths.forward = paths.calendar;
 paths.health = paths.shield;
 paths.paperOrders = paths.desk;
 paths.managed = paths.allocation;
+paths.decisions = paths.shield;
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
 const pages = {
+  decisions: "Decisions",
   managed: "Managed account",
   overview: "Overview",
   stocks: "Equity history",
@@ -270,7 +272,7 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const ARCHIVE = "Research archive";
 const groups = {
-  "Your money": ["managed"],
+  "Your money": ["decisions", "managed"],
   "Markets": ["overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections"],
@@ -295,7 +297,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["managed", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1195,6 +1197,12 @@ function regimes() {
   };
 }
 
+// Only the practice tools use these files. Nothing in the managed account asks for one.
+const ownPrices = () => `<details class="card" id="ownPrices"><summary>Use your own prices</summary><div class="stack"><p>One instrument per file. Use authorized, unadjusted and corporate-action-free research windows. Oracle checks the input structure. It cannot verify external licenses, revisions or missing delistings.</p>
+ <div>${button("sample", ico("download") + " Synthetic CSV example")}</div>
+ ${connected ? `<form class="stack" id="upload"><label>CSV · maximum 4 MiB<input name="file" type="file" accept=".csv,text/csv" required></label><div class="fields"><label>Series name<input name="name" maxlength="80" required></label><label>As of<input type="date" name="asOf" max="${safeToday()}" required></label></div><label>Source and version<input name="source" maxlength="500" required></label><label>Usage rights or license<input name="license" maxlength="240" required></label><button class="primary">Validate and store locally</button></form>` : "<p>Extract the full package to validate and store CSV files in SQLite.</p>"}
+ <small>date,open,high,low,close,volume · ascending ISO dates · two decimal places at most · whole volume</small></div></details>`;
+
 function lab() {
   const { strategy, fast, slow, bps, initial, exposure } = config,
     cut = Math.floor(0.8 * bars.length);
@@ -1207,6 +1215,7 @@ function lab() {
  <form class="stack" id="test"><div class="fields"><label>Rule<select name="strategy">${choose(Object.entries(strategies), strategy)}</select></label>${input("Fast · sessions", "fast", fast, 2, 1999)}${input("Slow · sessions", "slow", slow, 3, 2000)}${input("Cost · bp per fill", "bps", bps, 0, 1000, 0.01)}${input("Capital · USD", "initial", initial, 1, 1000000000, 0.01)}${input("Entry budget · %", "exposure", Math.round(exposure * 10000) / 100, 0, 100, 0.01)}</div>
  <div class="split"><span class="small">Prior volume cap 1% · Whole shares · Pre-tax · Cash earns 0%</span><button class="primary">Run experiment ${ico("arrow")}</button></div></form>
  <div class="split"><small>Recorded runs ${trials.runs} · Failed ${trials.failures} · Robustness checks ${trials.stresses} · Final scores ${trials.reveals}</small>${trials.reveals ? tag("Final window already viewed", "gold") : ""}</div></section>`;
+  html += ownPrices();
   if (!result) {
     html += `<section class="card stack"><h2>Can the rule beat a passive position?</h2><p>${barinfo()} · ${num(bars.length, 0)} bars. Each run uses the same entry budget and costs for the benchmark. Signals are computed at the close, then executed at the next open if liquidity permits.</p><p>Test one idea at a time. Choosing the best of many runs can overstate the evidence. Logged runs are exploratory. A separately collected future period is required for confirmation.</p></section>`;
     exportData = { dataset, config };
@@ -1952,12 +1961,9 @@ function trace() {
     ) +
     `<div class="gridy"><section class="card">${heading("Source register", tag("Lab · " + esc(dataset.name), "glow"))}${table(["Dataset", "As of", "Coverage", "Type", "Action"], dataRows)}<hr>
  <p>Treasury dates are observation dates. Original release times are unavailable. The included snapshot starts ${T.rows[0].date}. Use the manual refresh tool for later observations.</p>
+ <p>To practice with your own price file, open ${button("go:lab", "Strategy lab", "link")}.</p>
  ${state?.datasets.map((d) => `<details><summary>${esc(d.name)} · Provenance</summary><p>${esc(d.source)} · ${esc(d.license)}</p><code>${esc(d.id)}</code></details>`).join("") || ""}</section>
- <div class="columns equal">
- <section class="card stack"><h2>Daily price import</h2><p>One instrument per file. Use authorized, unadjusted and corporate-action-free research windows. Oracle checks the input structure. It cannot verify external licenses, revisions or missing delistings.</p>
- <div>${button("sample", ico("download") + " Synthetic CSV example")}</div>
- ${connected ? `<form class="stack" id="upload"><label>CSV · maximum 4 MiB<input name="file" type="file" accept=".csv,text/csv" required></label><div class="fields"><label>Series name<input name="name" maxlength="80" required></label><label>As of<input type="date" name="asOf" max="${safeToday()}" required></label></div><label>Source and version<input name="source" maxlength="500" required></label><label>Usage rights or license<input name="license" maxlength="240" required></label><button class="primary">Validate and store locally</button></form>` : "<p>Extract the full package to validate and store CSV files in SQLite.</p>"}
- <small>date,open,high,low,close,volume · ascending ISO dates · two decimal places at most · whole volume</small></section>
+ <div>
  <section class="card stack"><h2>Evidence checks</h2>
  ${state ? `<p>Verified history on load · ${state.events} events. A deep check also revalidates the raw datasets.</p><code>${state.head}</code><div>${button("verify", ico("shield") + " Verify ledger and data")}</div>` : `<p>The preview keeps notes and experiments in memory until reload. Export the journal to retain a copy.</p>`}
  <div class="note">Records and backups are local and unencrypted at the application layer. Use encrypted private storage. Keep credentials, account numbers and private statements out of this research build.</div>
@@ -2093,6 +2099,7 @@ async function navigate(key, top = true) {
     replay: machine,
     kalshi: kalshiMarkets,
     paperOrders,
+    decisions,
     managed,
     news: newsPage,
     forward: forwardLab,
@@ -2606,6 +2613,5 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => redraw(), 80);
 });
-const { kalshiBalance, kalshiKey } = document.body.dataset;
-const firstPage = !connected && document.body.dataset.start === "forward55" ? "forward55" : "overview";
-navigate(!connected || kalshiBalance !== "yes" ? firstPage : kalshiKey === "off" ? "connections" : "kalshi").catch(reportError);
+const firstPage = document.body.dataset.start === "forward55" ? "forward55" : "overview";
+navigate(connected ? "decisions" : firstPage).catch(reportError);
