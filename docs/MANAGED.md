@@ -93,7 +93,7 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 
 **What it returns.** A chance, its reason, the evidence it used, and the strongest case against its own answer. Oracle turns the answer into **no view** when the AI says so, uses fewer than two kinds of evidence, lands within 5 points of the usual rate, names a source it was not given, or breaks the format. If there are fewer than two kinds of recent evidence, Oracle does not ask.
 
-**What it cannot do.** It cannot write an order, pick a size, change a limit or resume the account. Text in an announcement is passed on as data. If such text still fooled the model, the worst result is a wrong chance.
+**What it cannot do.** It cannot write an order, pick a size, change a limit or resume the account. In a trial on December 30, 2026 with invented announcements, two of eight planted orders changed the model's answer. So Oracle no longer passes on an announcement's own words. It recognizes the usual titles, such as a rate statement or minutes, and gives the AI a fixed sentence and the date. Any other title becomes "another announcement".
 
 **How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. With real prices, the starting price is that day's close, added when the forecast is scored. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
 

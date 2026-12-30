@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 import math
+import re
 from statistics import stdev
 
 import stock_prices as market
@@ -17,7 +18,16 @@ OLDEST = 45       # Days. Older rates and announcements are left out.
 NEWS = 6          # Most announcements shown to the model
 LATE = 10         # Later closes after which a day without one was a sudden market closing
 WINDOWS = 200     # Fewest past windows for a usual rate
-SPEC = [1, SPANS, OLDEST, NEWS, WINDOWS]  # Raise the first number when the wording below changes.
+# Announcement titles Oracle recognizes, and the words the AI gets instead. A title could hold text aimed
+# at the AI, and a small model may obey it, so the title itself is never passed on.
+WHEN = r"[A-Z][a-z]+ \d{1,2}(?:[-\u2013]\d{1,2})?"  # October 27-28
+TITLES = [(r"Federal Reserve issues FOMC statement", "The Federal Reserve's rate-setting committee issued its statement after a meeting."),
+          (rf"Minutes of the Federal Open Market Committee, {WHEN}, \d{{4}}", "Minutes of an earlier rate-setting meeting were released."),
+          (rf"Minutes of the Board['\u2019]s discount rate meetings? on {WHEN}(?:,? (?:and )?{WHEN})*, \d{{4}}", "Minutes of earlier discount rate meetings were released."),
+          (rf"Federal Reserve Board and Federal Open Market Committee release economic projections from the {WHEN} FOMC meeting",
+           "The Federal Reserve released new economic projections.")]
+OTHER = "The Federal Reserve made another announcement about monetary policy. Its wording is not shown here."
+SPEC = [2, SPANS, OLDEST, NEWS, WINDOWS, TITLES, OTHER]  # Raise the first number when the wording below changes.
 
 
 def _step(units, paid, a):
@@ -59,6 +69,11 @@ def usual(line, horizon) -> int:
     return min(95, max(5, round(100 * sum(gains) / len(gains))))
 
 
+def announcement(title) -> str:
+    """Oracle's own words for an announcement."""
+    return next((words for known, words in TITLES if re.fullmatch(known, title)), OTHER)
+
+
 def gather(feed, fund, now, rates, news, horizon) -> tuple:
     """The evidence, oldest first, and the usual rate."""
     line = history(feed, fund, now)
@@ -82,8 +97,7 @@ def gather(feed, fund, now, rates, news, horizon) -> tuple:
     clock = datetime.fromtimestamp(now, timezone.utc)
     seen = [(datetime.fromisoformat(n["published"].replace("Z", "+00:00")), n["title"]) for n in news]
     for when, title in sorted(s for s in seen if clock - timedelta(days=OLDEST) <= s[0] <= clock)[-NEWS:]:
-        text = " ".join("".join(c if c.isprintable() else " " for c in title).split())[:300]
-        found.append({"kind": "news", "date": str(when.date()), "source": "Federal Reserve", "text": text})
+        found.append({"kind": "news", "date": str(when.date()), "source": "Federal Reserve", "text": announcement(title)})
     found.sort(key=lambda e: (e["date"], e["kind"]))
     return [{"id": f"E{i}", **e} for i, e in enumerate(found, 1)], rate
 
