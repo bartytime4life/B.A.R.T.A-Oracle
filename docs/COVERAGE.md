@@ -59,10 +59,10 @@ The archive contains 70,769 submission records, 5,361 distinct primary CIKs, 15,
 
 Use Python 3.12+ and a verified data drive. No new runtime packages or GPU. The public repo carries the small pinned result, not the complete database. SQLite v6 preserves v5 tables and adds submission, issuer_aliases, dictionary, reported_usd, security_event, archive_package and coverage_signal. Each reported fact links through the accession to period, source package and acceptance. The 19-concept mapping records units as USD and quarter count as duration or instant. Annual numeric rows include withheld conflicts. No assumption of available credit from cash. Full data build streams the ZIPs rather than unzipping to disk.
 
-For opt-in acquisition set SEC_CONTACT locally to an accurate contact email or organization and email. Follow [SEC fair access](https://www.sec.gov/about/developer-resources). Use explicit mounted paths. Example on Linux, after confirming the mount and creating destination folders:
+For opt-in acquisition set SEC_CONTACT locally to an accurate contact email or organization and email. Follow [SEC fair access](https://www.sec.gov/about/developer-resources). Set `ORACLE_ARCHIVE` to a private directory with enough space and create the destination folders before running this Linux example.
 
 ```sh
-sh build-coverage.sh /mnt/DATA14TB/Oracle/sec /mnt/DATA14TB/Oracle/research-v6.sqlite --fetch
+sh build-coverage.sh "${ORACLE_ARCHIVE:?set a private archive directory}/sec" "${ORACLE_ARCHIVE:?set a private archive directory}/research-v6.sqlite" --fetch
 ```
 
 On Windows substitute the actual data drive for X:

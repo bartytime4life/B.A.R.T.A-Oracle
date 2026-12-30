@@ -10,13 +10,13 @@ From the Oracle directory, run `python oracle.py` on Windows or `python3 oracle.
 
 The terminal and desktop installer share one selection rule. An explicit `--home` wins, followed by `ORACLE_HOME`. Without either override, Linux also checks for an existing private `.oracle-local/oracle.sqlite3` beside the checkout. A single existing workspace ledger is reused. If both it and the normal `~/.barta-oracle/oracle.sqlite3` exist, startup requires an explicit choice. No automatic merging, copying or deletion occurs. New installations default to `~/.barta-oracle`. A generated desktop shortcut keeps the directory chosen at installation. Linux servers hold an exclusive directory lock until the session closes. Stop the first server before switching directories or launch modes.
 
-For example, if DATA14TB is already mounted and writable on this computer, point Oracle to its verified local directory.
+Oracle requires no specific drive, disk label or capacity. Use the default home or choose a private local directory with enough space. The Linux desktop health check inspects the selected ledger folder without creating it. Archive examples use `ORACLE_ARCHIVE` as a shell variable for an absolute private path outside Git. Set it before running those examples. It does not change the ledger home.
 
 ```sh
-python3 oracle.py --home /mount/actual-DATA14TB/oracle --no-browser
+python3 oracle.py --home "$HOME/.barta-oracle" --no-browser
 ```
 
-Replace the example mount path first. Confirm the mount is present before launch. Otherwise a new directory on a different volume could be created. Run one process per ledger. Use a separate local database on each workstation and transfer verified, closed backups when changing machines. Do not share the live SQLite file over a network or a sync service. Missing paths start a new ledger. Existing empty, inconsistent or differently priced ledgers fail verification.
+For an existing ledger, supply its actual path. If you choose removable storage, confirm it is connected before launch to avoid creating a different ledger. Run one process per ledger. Use a separate local database on each workstation and transfer verified, closed backups when changing machines. Do not share the live SQLite file over a network or a sync service. Missing paths start a new ledger. Existing empty, inconsistent or differently priced ledgers fail verification.
 
 The SQLite file, raw inputs, journal, backup copies and exports are **unencrypted**. Use a private, access-controlled, encrypted volume and a separate encrypted backup volume. On POSIX, Oracle requests mode 0700 for new storage directories and 0600 for new database files. Existing ACLs and Windows permissions remain the operator’s responsibility. Keep personal account records, credentials and sensitive financial information out of this release. The access token protects a local app session only. It does not isolate mutually untrusted users of one machine.
 

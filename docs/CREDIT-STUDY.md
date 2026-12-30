@@ -51,8 +51,8 @@ Run from the repo with Python 3.12+. The bundled evidence allows offline re-esti
 
 ```sh
 python3 -W error -m unittest discover -s tests -p test_credit.py
-python3 credit_study.py "${DATA14TB:?verify mount}/oracle/credit-original"
-python3 credit_study.py "${DATA14TB:?verify mount}/oracle/credit-new" --contact "${SEC_CONTACT:?set locally}"
+python3 credit_study.py "${ORACLE_ARCHIVE:?set a private archive directory}/credit-original"
+python3 credit_study.py "${ORACLE_ARCHIVE:?set a private archive directory}/credit-new" --contact "${SEC_CONTACT:?set locally}"
 ```
 
-The second command requires the 51 original files keyed by evidence/credit.json sources. The third requests a new private sample using a fresh directory and sends the declared contact only to SEC. Verify the large storage mount and protect raw archives before downloading. State records may include personal information. Never commit the raw files. A changed release remains on hold for human review, even when the aggregates agree. No automatic promotion, model training service or broker route.
+The second command requires the 51 original files keyed by evidence/credit.json sources. The third requests a new private sample using a fresh directory and sends the declared contact only to SEC. Check available space in the selected directory and protect raw archives before downloading. State records may include personal information. Never commit the raw files. A changed release remains on hold for human review, even when the aggregates agree. No automatic promotion, model training service or broker route.

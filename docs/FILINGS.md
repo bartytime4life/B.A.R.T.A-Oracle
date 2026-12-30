@@ -9,13 +9,13 @@ Run from the project folder. Replace the example storage location with your priv
 **Offline.** Point the command at an existing SEC submissions file, including the `filings.recent` arrays. The exact input bytes are archived with an unverified-origin label. Nothing is sent externally.
 
 ```sh
-python3 filings.py --cik 320193 --as-of 2026-12-24T23:59:59Z --from-json CIK0000320193.json --archive "/path/to/DATA14TB/Oracle/SEC"
+python3 filings.py --cik 320193 --as-of 2026-12-24T23:59:59Z --from-json CIK0000320193.json --archive "${ORACLE_ARCHIVE:?set a private archive directory}/SEC"
 ```
 
 **Optional direct retrieval.** Only use this mode if you approve disclosing the requested CIK and your declared contact to the SEC. Read [EDGAR fair access and identity requirements](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data). Set `ORACLE_SEC_USER_AGENT` locally in the current process environment to your real organization or name, one space, then your monitored contact email. Never put credentials in this value. Remove it from the environment after the request. The application omits the header from logs and receipts.
 
 ```sh
-python3 filings.py --cik 320193 --as-of capture --fetch --archive "/path/to/DATA14TB/Oracle/SEC"
+python3 filings.py --cik 320193 --as-of capture --fetch --archive "${ORACLE_ARCHIVE:?set a private archive directory}/SEC"
 ```
 
 This mode makes one HTTPS GET to `https://data.sec.gov/submissions/CIK0000320193.json` for the example CIK. The program refuses redirects, follows no metadata links, uses no API key and performs no retries. Never automate this command at scale. Coordinate with other requests on your network to stay below the SEC limit of 10 requests per second in aggregate. Stop on a rejection and review SEC policy. The command does not throttle other processes.

@@ -10,7 +10,7 @@ The first command replays reviewed evidence only. Omit the symbol for all four i
 
 For an on-demand metadata check, set ORACLE_SEC_USER_AGENT locally with your real name or organization and contact email, then run with the desired UTC day and an external archive directory.
 
-    python quarterly.py --as-of 2026-12-26 --refresh /path/on/DATA14TB/oracle
+    python quarterly.py --as-of 2026-12-26 --refresh "${ORACLE_ARCHIVE:?set a private archive directory}"
 
 This contacts [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) only on request. Keep raw archives and contact details outside Git. Follow [SEC access and reuse guidance](https://www.sec.gov/files/about/webmaster-faq.htm). The release contains selected factual observations, links, accessions and SHA-256 receipts. It does not distribute filing text.
 

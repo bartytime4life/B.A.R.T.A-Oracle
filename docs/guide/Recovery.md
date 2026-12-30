@@ -1,6 +1,6 @@
 # Back up the right history
 
-Use encrypted private storage. Keep one writer per home. Check the intended DATA14TB mount, label, free space, ownership and backup destination before writing research archives. If the volume is missing, stop. Never assume an existing directory proves a mount. Keep live SQLite files off network shares and synchronized folders.
+Use encrypted private storage. Keep one writer per home. Choose a private local folder with enough free space for the archive. Check ownership and verify the independent backup destination. If using removable storage, confirm it is connected first. Keep live SQLite files off network shares and synchronized folders.
 
 ![Choose the correct store, verify its backup, restore into a new folder and compare the history.](art/recovery.svg)
 

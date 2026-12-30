@@ -17,7 +17,7 @@ sh Start-Oracle.command
 
 Use the update command on `main` after review and merge. The last command runs the research app with private access off. Press Ctrl+C in its terminal to stop. Use **Forecasts → Forecast center**. On a machine with an existing public journal, run `/usr/bin/python3 -E -s -B field55.py verify` to check both integrity and replay. An empty installation has no journal to replay until its first collection.
 
-The desktop check compares the shortcut command and ledger selection, checks the mounted volume label through findmnt, checks private file metadata, and asks the desktop password service for item status. It never opens a credential file, loads a secret, asks to unlock the keyring or contacts the exchange. “Unavailable” means unknown. “Absent” applies only to the indicated location. The check makes no changes. A writable mount root does not establish a backup location or a successful restore. Verify the intended private directory, available space, ownership and restore destination before any archive transfer.
+The desktop check compares the shortcut command and ledger selection, checks whether the selected ledger directory exists and is accessible, checks private file metadata, and asks the desktop password service for item status. It never opens a credential file, loads a secret, asks to unlock the keyring or contacts the exchange. “Unavailable” means unknown. “Absent” applies only to the indicated location. The check makes no changes. A writable mount root does not establish a backup location or a successful restore. Verify the intended private directory, available space, ownership and restore destination before any archive transfer.
 
 ## One public check
 

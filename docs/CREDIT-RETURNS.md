@@ -57,8 +57,8 @@ Python 3.12+ with standard library. Use the bundled inputs for offline arithmeti
 ```sh
 python3 return_study.py
 python3 -W error -m unittest discover -s tests -p test_returns.py
-python3 return_study.py "${DATA14TB:?verify volume}/oracle/return-new" --contact "${SEC_CONTACT:?set locally}"
-python3 return_study.py "${DATA14TB:?verify volume}/oracle/return-original"
+python3 return_study.py "${ORACLE_ARCHIVE:?set a private archive directory}/return-new" --contact "${SEC_CONTACT:?set locally}"
+python3 return_study.py "${ORACLE_ARCHIVE:?set a private archive directory}/return-original"
 ```
 
 The source manifest records the exact URLs and SHA-256 digests. Only reviewed EDGAR hosts are allowed. Changed files including evolving submissions and Companyfacts stop replay for review. Store raw materials privately, outside Git. Retain limited factual observations from free [SEC public filings](https://www.sec.gov/submit-filings/about-edgar). No full exhibits, licensed market feed, addresses or personal borrower records are redistributed.
