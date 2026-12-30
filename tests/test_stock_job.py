@@ -225,6 +225,13 @@ class WeekTests(JobCase):
         self.assertFalse(self.job.tick())
 
 
+    def test_an_expired_order_is_not_shown_as_cancelled(self):
+        self.job.tick()
+        self.at(NEXT)
+        self.desk.dispatch("managedStop", {"stopped": True})
+        self.assertEqual({o["state"] for o in self.status()["history"]}, {"expired"})
+
+
 class PowerTests(JobCase):
     def test_it_can_only_write_its_own_kinds_of_record(self):
         self.assertFalse(sj.KINDS & {"fill", "reject", "miss", "setup", "stop", "ai", "job", "lock"})

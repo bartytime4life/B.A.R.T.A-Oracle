@@ -290,8 +290,9 @@ def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
 
 def check_private_view(browser):
     # Substitute the reader before the server starts. Never use operator files.
-    with tempfile.TemporaryDirectory() as tmp, patch("oracle.BalanceReader") as reader, \
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.BalanceReader") as reader, patch("oracle.Connections") as keys, \
             OracleServer(Path(tmp), kalshi_balance=True) as server:
+        keys.return_value.dispatch.return_value = {"window": False, "notice": "", "services": []}
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             read = reader.return_value.read
@@ -301,6 +302,9 @@ def check_private_view(browser):
             p.set_default_timeout(4000)
             p.clock.install()
             p.goto(server.launch_url)
+            expect(p.locator("#deSetup")).to_be_visible()
+            p.click('#top [data-action="menu"]')
+            p.click('nav [data-action="go:kalshi"]')
             expect(p.locator("#ksReadBalance")).to_be_visible()
             expect(p.locator('#top [data-action="export"]')).to_have_count(0)
             expect(p.locator("#ksStatus")).to_contain_text("No balance requested")
@@ -535,6 +539,173 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             server.shutdown()
 
 
+def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """A pretend month on the first page. Prices, sources, keys and the AI are stand-ins."""
+    from stock_job import Job
+    from stock_paper import StockPaper
+    from stock_prices import stamp
+    from test_stock_weekly import Real
+    from test_stock_forecasts import FED, Priced, RATES, reply as said
+    at = lambda month, day, *clock: stamp(datetime.date(2027, month, day), clock or (10, 0))
+    keys = {"alpaca": "none", "eodhd": "none"}
+    listed = lambda *_: {"window": False, "notice": "", "services": [
+        {"service": k, "name": STOCKS[k], "state": v, "message": "", "where": None, "copies": [], "movable": False} for k, v in keys.items()]}
+    def add(action, payload):
+        if action == "connectionAdd":
+            keys[payload["service"]] = "saved"
+        return listed()
+    answers = {"now": said(probability=86, reason="Yields <b>fell</b> this month.", opposing="Prices rose a lot already.")}
+    sources = {"down": False}
+    class Sources:
+        def load(self, now):
+            if sources["down"]:
+                raise ValueError("US Treasury yields could not be loaded, so no forecast was saved.")
+            return RATES, FED
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, patch("oracle.BalanceReader"), patch("oracle.Job"), \
+            OracleServer(Path(tmp), kalshi_balance=True) as server, patch("analyst.version", return_value="a" * 64), \
+            patch("stock_paper._now", return_value=at(1, 4, 9, 45)) as clock:
+        fake.return_value.dispatch.side_effect = add
+        def desk():
+            return StockPaper(Path(tmp), prices=prices, study=study, public=Sources(), ask=lambda *_: ("a" * 64, answers["now"]))
+        prices, study, told = Real(), Priced(), []
+        server.market.close()
+        server.market = desk()
+        run = lambda: Job(server.market, told.append).tick()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(5000)
+        errors, presses = [], []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+
+        def fits(name):
+            for width in (390, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+                if shots:
+                    p.evaluate("scrollTo(0, 0)")
+                    p.screenshot(path=f"{shots}/decisions-{name}-{width}.png", full_page=True)
+
+        def look():
+            p.click('nav [data-action="go:decisions"]')
+            p.wait_for_function("() => !document.querySelector('#deNotice')?.textContent.startsWith('Opening')")
+
+        def decide(what):
+            """Press one button on each card, until none is left."""
+            while (cards := p.locator(".deCard")).count():
+                before = cards.first.get_attribute("data-id")
+                cards.first.locator(f'[data-do="{what}"]').click()
+                presses.append(what)
+                expect(p.locator(f'.deCard[data-id="{before}"]')).to_have_count(0)
+        try:
+            p.goto(server.launch_url)
+            step = lambda name: p.locator(f'[data-step="{name}"]')
+            for name in ("alpaca", "eodhd", "amount", "test", "job"):
+                expect(step(name)).to_be_visible()
+            expect(step("test").locator("button")).to_be_disabled()
+            fits("setup")
+            for name in keys:
+                step(name).locator("[data-add]").click()
+                expect(step(name)).to_have_count(0)
+            p.fill('#deForm [name="maxLossPct"]', "60")
+            p.click("#deForm button")
+            expect(p.locator("#deNotice")).to_contain_text("Account ready")
+            expect(step("amount")).to_have_count(0)
+            p.click("#deLock button")  # Refused by the browser until the box is ticked
+            expect(step("test")).to_be_visible()
+            p.check("#deLock input")
+            p.click("#deLock button")
+            expect(p.locator("#deNotice")).to_contain_text("cannot be changed")
+            p.click('[data-job="on"]')
+            expect(p.locator("#deNotice")).to_contain_text("You decide")
+            expect(p.locator("#deSetup")).to_have_count(0)
+            expect(p.locator("#deNothing")).to_contain_text("The first week has not run yet. Oracle looks again on Jan 4, 2027")
+
+            # A normal week. While the job works, the page shows the step.
+            server.market.live = {"step": "ai", "detail": "us"}
+            look()
+            expect(p.locator("#deLive [aria-current]")).to_contain_text("Ask the AI about each fund · US large companies")
+            fits("working")
+            server.market.live = None
+            clock.return_value = at(1, 4)
+            assert run()
+            look()
+            first = p.locator(".deCard").first
+            expect(first.locator("h2")).to_contain_text(re.compile(r"Buy \d+ shares of DEMO-US for about \$"))
+            for text in ("Why", "The AI’s case against its own answer", "Prices rose a lot already.", "Share of the account", "Expires"):
+                expect(first).to_contain_text(text)
+            assert told == [p.locator(".deCard").count()]
+            fits("week")
+            first.locator("summary").click()
+            for text in ("Prices used", "Treasury yields", "86% chance", "Yields <b>fell</b> this month.", "Points from the AI",
+                         "cut this order", "Not shown to beat the plain mix.", "0 of 52 periods"):
+                expect(first.locator(".deHow")).to_contain_text(text)
+            fits("opened")
+            decide("approve")
+            assert len(presses) == told[0], (presses, told)  # One press for each decision
+            expect(p.locator("#dePast")).to_contain_text("Filled")
+            expect(p.locator("#deActivity")).to_contain_text("Weekly work · Done")
+
+            # A week without a view. The price moves before one approval, and one order expires.
+            clock.return_value = at(1, 5)
+            run()
+            answers["now"] = said(probability=63)
+            clock.return_value = at(1, 11)
+            assert run()
+            look()
+            expect(p.locator(".deCard").first).to_contain_text("Plain mix")
+            count = p.locator(".deCard").count()
+            prices.price = {f: (b * 103 // 100, a * 103 // 100) for f, (b, a) in prices.price.items()}
+            p.locator('.deCard [data-do="approve"]').first.click()
+            expect(p.locator("#deNotice")).to_contain_text("A fresh card shows the new price")
+            expect(p.locator(".deCard")).to_have_count(count)
+            expect(p.locator("#deBody")).to_contain_text("so this card replaces it")
+            fits("fresh")
+            clock.return_value = at(1, 11, 16, 0)
+            look()
+            expect(p.locator(".deCard")).to_have_count(0)
+            expect(p.locator("#dePast")).to_contain_text("Expired")
+
+            # After a Monday holiday: a source fails, Oracle restarts halfway, and the week still finishes once.
+            clock.return_value, sources["down"] = at(1, 19), True
+            assert run()
+            look()
+            expect(p.locator("#deNothing")).to_contain_text("tries again in half an hour")
+            p.locator("#deActivity summary").first.click()
+            expect(p.locator("#deActivity")).to_contain_text("Failed · US Treasury yields could not be loaded")
+            fits("failed")
+            clock.return_value, sources["down"] = at(1, 19, 10, 30), False
+            server.market.job_begin("2027-01-19")
+            server.market.close()
+            server.market = desk()
+            assert run() and not run()
+            look()
+            expect(p.locator("#deActivity")).to_contain_text("Interrupted")
+            expect(p.locator(".deCard").first).to_be_visible()
+            decide("reject")
+
+            # A missed week, then a stopped account that never resumes by itself.
+            clock.return_value = at(1, 27)
+            run()
+            look()
+            expect(p.locator("#deActivity")).to_contain_text("Jan 25, 2027 · Missed week")
+            p.click("#deStop")
+            expect(p.locator("#deNotice")).to_contain_text("Account stopped")
+            clock.return_value = at(2, 1)
+            assert not run()
+            look()
+            expect(p.locator("#deNothing")).to_contain_text("Only you can resume it")
+            fits("stopped")
+            p.click('[data-key="self"] summary')
+            p.click("#deManual")
+            expect(p.locator("#maReal")).to_be_visible()
+            assert not errors, errors
+            print("PASS decisions, a pretend month")
+        finally:
+            p.close()
+            server.shutdown()
+            server.market.close()
+
+
 def check_connections(browser):
     # Substitute the helpers. No window, password store or operator file is opened.
     def reply(state="none", window=False, notice="", paper="none", **changes):
@@ -554,6 +725,8 @@ def check_connections(browser):
         accept = lambda d: d.accept()
         try:
             p.goto(server.launch_url)
+            expect(p.locator('[data-step="alpaca"] button')).to_be_enabled()
+            p.click('nav [data-action="go:connections"]')
             card = p.locator("#cn-kalshi")
             expect(card).to_contain_text("Not set up")
             expect(p.locator("#cn-sec")).to_contain_text("only to the SEC")
@@ -807,7 +980,7 @@ def delayed_clicks(p, url):
     """Clicks made while the ledger is answering must not vanish."""
     p.set_default_timeout(4000)
     p.goto(url)
-    expect(p.locator('#rates svg')).to_be_visible()
+    expect(p.locator('#decisions')).to_be_visible()
     p.locator('nav [data-action="go:desk"]').click()
     expect(p.locator('#order')).to_be_visible()
     p.evaluate("""() => {
@@ -962,6 +1135,9 @@ def exercise(p, url, online, screenshots=None):
         assert p.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),p.locator('h1').inner_text()
     t=perf_counter()
     p.goto(url)
+    if online:
+        expect(p.locator('#decisions')).to_contain_text('No account yet')
+        go('overview')
     expect(p.locator('#rates svg')).to_be_visible()
     strip = p.locator('.review-strip')
     expect(strip).to_contain_text('HOLD · ABSTAIN')
@@ -1185,7 +1361,8 @@ def exercise(p, url, online, screenshots=None):
         go('desk')
         expect(p.locator('#order button')).to_be_disabled()
         click('stop')
-        go('data')
+        go('lab')
+        p.locator('#ownPrices > summary').click()
         with p.expect_download() as example:
             click('sample')
         p.locator('[type=file]').set_input_files({'name':'LAB.csv','mimeType':'text/csv','buffer':example.value.path().read_bytes()})
@@ -1647,6 +1824,7 @@ if __name__=='__main__':
             check_real_prices(b)
             check_cpi_lock(b)
             check_managed(b)
+            check_decisions(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'

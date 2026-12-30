@@ -20,8 +20,8 @@ def quote(path):
     return '"' + value.replace("\\", "\\\\").replace("%", "%%") + '"'
 
 
-def entry(home, *, portal=False):
-    command = f'/bin/sh {quote(ROOT / "Start-Kalshi.sh")} --home {quote(home)}'
+def entry(home, *, portal=False, login=False):
+    command = f'/bin/sh {quote(ROOT / "Start-Kalshi.sh")} --home {quote(home)}' + " --no-browser" * login
     lines = ["[Desktop Entry]", "Type=Application", "Version=1.0", MARKER]
     if not portal:
         lines.extend([f"Name={NAME}", f"Icon={ROOT / 'web' / 'oracle.svg'}"])
@@ -41,11 +41,26 @@ def desktop():
     return Path.home() / "Desktop"
 
 
-def install(folder, home):
+def at_login(home, on=True):
+    """Start Oracle quietly when this user logs in, so the weekly work also runs with no window open.
+
+    A standard autostart file, with no administrator rights and no system service. It is removed the same way.
+    """
+    folder = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart"
+    target = folder / FILENAME
+    if on:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return install(folder, home, login=True)
+    if target.is_symlink() or target.exists() and MARKER not in target.read_text("utf-8").splitlines():
+        raise ValueError("Another program made this login entry. It was left alone.")
+    target.unlink(missing_ok=True)
+
+
+def install(folder, home, login=False):
     target = folder / FILENAME
     if not folder.is_dir() or folder.is_symlink():
         raise ValueError("Select an existing local folder.")
-    content = entry(home)
+    content = entry(home, login=login)
     try:
         with target.open("x", encoding="utf-8") as out:
             out.write(content)
@@ -67,11 +82,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=desktop())
     parser.add_argument("--home", type=Path)
+    login = parser.add_mutually_exclusive_group()
+    login.add_argument("--at-login", action="store_true", help="Start Oracle quietly at login instead of making a shortcut")
+    login.add_argument("--not-at-login", action="store_true", help="Undo --at-login")
     args = parser.parse_args()
     try:
         # The recommended -I invocation excludes the checkout from the import path.
         sys.path.insert(0, str(ROOT))
         from storage import ledger_home
+        if args.at_login or args.not_at_login:
+            at_login(ledger_home(args.home), args.at_login)
+            print("Oracle will start quietly when you log in." if args.at_login else "Oracle no longer starts when you log in.")
+            return
         trusted = install(args.folder.expanduser().absolute(), ledger_home(args.home))
     except (ValueError, OSError) as exc:
         raise SystemExit(str(exc) if isinstance(exc, ValueError) else

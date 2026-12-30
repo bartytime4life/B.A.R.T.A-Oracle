@@ -56,6 +56,7 @@ node --check web/app.js
 node --check web/kalshi.js
 node --check web/kalshi_paper.js
 node --check web/managed.js
+node --check web/decisions.js
 node --check web/connections.js
 node --check web/news.js
 python3 build_preview.py ../Oracle-Preview.html

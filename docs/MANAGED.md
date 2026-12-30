@@ -139,9 +139,20 @@ This shows that it reads the evidence and ignores orders. It does not show that 
 
 With invented prices the scores only show that the counting works. They will mean something only with real prices, from then on.
 
+## Decisions
+
+**Decisions** is the first page Oracle opens. Each waiting order is one card with what to do, why, the case against it, the cost, what a very bad market could do and when it expires. Press **Approve** or **Reject**. There is no button for all of them together. If nothing waits, the page says why and when Oracle looks again.
+
+- **Setup.** On the Linux desktop app the page lists only the steps still missing: the two keys, the amount and limits, the AI model, the locked test and the weekly work.
+- **See how Oracle got here** opens the prices, evidence, AI answer, rule, limits, order and record behind a decision. Each step is marked as a fixed rule or the AI. All of it is read from the saved record. Orders from before plans were saved say so.
+- **What Oracle did** lists every run, with failures, missed weeks and the reason when it wrote no order.
+- **Stop** stays at the top while you scroll.
+
+[What still needs you](MANUAL-STEPS.md) lists every other manual step in Oracle, and why it stays.
+
 ## Weekly work
 
-On the real price account, Oracle can do the routine itself. It is off until you turn it on, and one switch turns it off again. Turning it on also turns on the AI, which still needs its [locked test](#ask-the-ai).
+On the real price account, Oracle can do the routine itself. It is off until you turn it on in **Decisions**, and one switch turns it off again. Turning it on also turns on the AI, which still needs its [locked test](#ask-the-ai).
 
 **On the first trading day of each week**, from 10:00 AM New York time, it runs these steps:
 
@@ -160,9 +171,23 @@ On the real price account, Oracle can do the routine itself. It is off until you
 - **If orders are already waiting**, it makes no new plan and leaves them alone.
 - **If the price moves past an order's limit** before you approve, nothing is bought. A planned order then gets a fresh card with the new price, checked against every limit again. An order you wrote yourself does not, because you chose its limit.
 - **It starts nothing heavy** from 5 to 14 and 35 to 44 minutes past the hour, when the weather study checks its sources.
-- **Oracle must be running.** Closing the browser tab is fine. Shutting Oracle down is not.
+- **Oracle must be running.** Closing the browser tab is fine. Shutting Oracle down is not. See [keep it running](#keep-it-running).
+- **A desktop note** such as "Oracle has 2 decisions for you" appears when orders are written. It shows no amounts.
+- **Orders last one day.** An order written on Monday expires when the market closes that Monday, so look the same day.
 
 Because one buy order can use at most a quarter of the account, and only cash on hand, a new account takes a few weeks to reach its mix.
+
+### Keep it running
+
+The desktop app keeps working after you close its browser tab. To start it by itself each time you log in, run this once in the checkout as your normal user:
+
+```sh
+/usr/bin/python3 -I -B install_desktop.py --at-login
+```
+
+It adds one standard login entry for your user. It needs no administrator rights and touches no timer or system service. Oracle then starts without opening a browser. Use the desktop shortcut to see the page. To undo it, run the same command with `--not-at-login`. The computer must be on and awake at 10:00 AM New York time, or later that day.
+
+If you keep your records in another place, add the same `--home` to both the shortcut and this command.
 
 EODHD's free plan allows [20 calls a day](https://eodhd.com/financial-apis/api-limits), and the job normally uses nine a week, plus three for each fund on days when a forecast is scored. Its [terms](https://eodhd.com/financial-apis/terms-conditions) allow private, non-commercial use and say nothing about scheduled requests. Alpaca allows [200 requests a minute](https://alpaca.markets/support/usage-limit-api-calls).
 
