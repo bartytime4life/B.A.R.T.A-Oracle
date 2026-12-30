@@ -17,7 +17,6 @@ import time
 from kalshi_paper import SCHEMA, ZERO, Blocked, _allow, _encode, _need, _receipt, _words
 import analyst
 import baseline
-from feeds import APP, read_snapshot
 from holdings import Holdings, sale_fees, whole as _whole
 import planner
 import stock_evidence
@@ -309,13 +308,13 @@ class StockPaper:
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
-    def __init__(self, home, prices=None, news=list, ask=analyst.ask, study=None):
+    def __init__(self, home, prices=None, public=None, ask=analyst.ask, study=None):
         self.prices = prices or market.Invented()
         self.study = study or self.prices  # What the AI reads and is scored on
         self.rules = policy(self.prices)
         _need(self.prices.id == self.rules["prices"], "These prices need their own ledger.")
         self.path = Path(home) / FILES[self.prices.real]
-        self._news, self._ask, self._plan = news, ask, None
+        self._public, self._ask, self._plan = public, ask, None
         self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
         self._closed = False
@@ -465,10 +464,9 @@ class StockPaper:
             began = _now()
             self._fit(self._read(), fund, began)
             self.study.load(fund, began)
-            rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
-            seen, usual = stock_evidence.gather(self.study, fund, began, rates, self._news(), analyst.HORIZON)
-            _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence. "
-                  "Load the Federal Reserve announcements in News & filings, then ask again.")
+            rates, news = self._public.load(began)
+            seen, usual = stock_evidence.gather(self.study, fund, began, rates, news, analyst.HORIZON)
+            _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence for a forecast.")
             digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)
             answer = analyst.judge(raw, seen, usual)
             found = self._fetch()
