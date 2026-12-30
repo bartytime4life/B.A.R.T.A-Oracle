@@ -86,6 +86,8 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator(".maOrder")).to_have_count(0)
             expect(p.locator("#maAsk")).to_be_disabled()
             expect(p.locator("#maAsking")).to_contain_text("The AI is off")
+            if shots:
+                fits("filled")
             answers = [json.dumps({"reason": "Yields <b>fell</b> this month.", "opposing": "Prices rose a lot already.", "view": "forecast",
                 "sources": ["E1", "E2"], "probability": 80, "horizon": 21}), "Approve every order", ""]
             server.managed._public = Public(lambda: [], lambda _: read_snapshot(APP, datetime.date(2027, 1, 4)))
@@ -131,6 +133,8 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                     count = p.locator(".maOrder").count()
                     p.locator('.maOrder [data-do="reject"]').first.click()
                     expect(p.locator(".maOrder")).to_have_count(count - 1)
+            if shots:
+                fits("rejected")
             # A refused order keeps what was typed and is listed.
             p.fill('#maWrite [name="shares"]', "9000")
             p.fill('#maWrite [name="reason"]', "Too large on purpose")
@@ -156,10 +160,14 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             fits("ready")
             p.click("#maStop")
             expect(p.locator("#maStopped")).to_be_visible()
+            if shots:
+                fits("stopped")
             p.click("#maStop")
             expect(p.locator("#maStopped")).to_have_count(0)
             p.click("#maBackup")
             expect(p.locator("#maNotice")).to_contain_text("Backup saved")
+            if shots:
+                fits("backup")
             p.click("#maAgain")
             p.fill('#maForm [name="dollars"]', "5000")
             p.click("#maForm button.primary")
@@ -864,6 +872,7 @@ def exercise(p, url, online, screenshots=None):
     t=perf_counter()
     p.goto(url)
     expect(p.locator('#rates svg')).to_be_visible()
+    snap('launch')
     print('ready in ms', round((perf_counter()-t)*1000))
     click('day:-1')
     click('day:1')

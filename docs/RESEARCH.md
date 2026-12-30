@@ -1,5 +1,7 @@
 # Research notebook · 26 December 2026
 
+For subsequent tests, read the [study register](guide/Studies.md). The original experiment and verdict below are preserved.
+
 ## An experiment worth losing
 
 Question · Does knowing whether the last 10-year Treasury par yield rose improve the probability assigned to a rise at the next observation?

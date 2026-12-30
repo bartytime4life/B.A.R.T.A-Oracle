@@ -1,6 +1,6 @@
 # Kalshi paper orders
 
-Practice buying real Kalshi contracts with pretend money. **Oracle cannot place a real order.** It sends no order, key or account detail to Kalshi. Every paper order needs your approval.
+Simulate buying a listed contract using pretend money. [See a synthetic fill and settlement](guide/Contracts.md#worked-example). **Oracle cannot place a real order.** It sends no order, key or account detail to Kalshi. Every paper order needs your approval.
 
 ## Place an order
 

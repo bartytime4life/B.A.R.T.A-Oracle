@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="478" viewBox="0 0 540 478" role="img" aria-labelledby="title desc">
+<title id="title">One order at a time</title><desc id="desc">A human decides whether to approve one ticket. Rejection ends it. Approved orders face a fresh check.</desc>
+<defs><linearGradient id="sea" x2="1" y2=".35"><stop stop-color="#092338"/><stop offset="1" stop-color="#0b1729"/></linearGradient></defs>
+<rect width="540" height="478" rx="20" fill="url(#sea)"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f6fcff"><text x="26" y="37" fill="#7ff0d1" font-size="16" letter-spacing="2">ORACLE    /    02</text>
+<text x="26" y="78" fill="white" font-size="30" font-weight="bold">One order at a time</text>
+<rect x="52" y="100" width="436" height="75" rx="10" fill="#14344b" stroke="#386780"/><text x="270" y="130" fill="white" font-size="22" font-weight="bold" text-anchor="middle">Write a paper ticket</text>
+<text x="270" y="158" fill="#bbd5e6" font-size="20" text-anchor="middle">Check side, limit and quantity</text>
+<rect x="52" y="220" width="436" height="75" rx="10" fill="#14344b" stroke="#386780"/><text x="270" y="250" fill="white" font-size="22" font-weight="bold" text-anchor="middle">Human review</text>
+<text x="270" y="278" fill="#bbd5e6" font-size="20" text-anchor="middle">One decision per order</text>
+<rect x="15" y="343" width="248" height="75" rx="10" fill="#14344b" stroke="#386780"/><text x="139" y="373" fill="white" font-size="22" font-weight="bold" text-anchor="middle">Reject</text>
+<text x="139" y="401" fill="#bbd5e6" font-size="20" text-anchor="middle">No fill</text>
+<rect x="277" y="343" width="248" height="75" rx="10" fill="#14344b" stroke="#386780"/><text x="401" y="373" fill="white" font-size="22" font-weight="bold" text-anchor="middle">Approve</text>
+<text x="401" y="401" fill="#bbd5e6" font-size="20" text-anchor="middle">Recheck limits</text>
+<path d="M270 179v36m-6 -7 6 7 6 -7M270 295v21H139v22m-6 -7 6 7 6 -7M270 316H401v22m-6 -7 6 7 6 -7" fill="none" stroke="#7ff0d1" stroke-width="2"/><text x="270" y="456" fill="#ffd189" font-size="21" text-anchor="middle">Stop cancels waiting orders.</text>
+</g></svg>

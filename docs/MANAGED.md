@@ -2,6 +2,8 @@
 
 Set up a pretend account that Oracle will learn to manage. By default all prices are **invented** and the funds have made-up names such as DEMO-US, so results say nothing about real investing. The Linux desktop app can also run a second account on [real prices](#real-prices). **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
 
+[Practice walkthrough](guide/Stocks.md) · [Verification record](VERIFICATION.md). **Real prices** describes an input. Both accounts simulate execution locally. Alpaca quotes and EODHD closes have separate roles. A successful synthetic test does not confirm provider access.
+
 ## Set it up
 
 Open **Managed account** and choose:
@@ -89,9 +91,11 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 
 **Turn it on.** It is off until you choose **Turn the AI on**, and runs only on this computer. The choice is saved in this account and survives a restart. Oracle then says whether [Ollama](https://docs.ollama.com/linux) is running and `qwen3:8b` is installed. It never installs or starts either one. Use Ollama's [local-only setting](https://docs.ollama.com/faq), because Oracle cannot check it. Choose **Ask the AI** while the market is open. Each fund can take a few minutes on a slow computer.
 
-<a id="a-fixed-day"></a>**A fixed day.** On the real price account you can ask only on the first trading day of each week, usually Monday, from 9:30 AM to 4 PM New York time. Choosing the days freely could tilt the record. The schedule starts when you first turn the AI on. A week without a question is listed as missed and can never be filled in, whatever the reason: the computer was off, a source failed, or the account was stopped. The invented account has no fixed day.
+### A fixed day
 
-**What it sees.** Past returns and swings of the fund, how often it usually gains, recent US Treasury yields, and Federal Reserve announcements. **Ask the AI** first loads the yields and announcements from [home.treasury.gov](https://home.treasury.gov/resource-center/data-chart-center/interest-rates) and [federalreserve.gov](https://www.federalreserve.gov/feeds/feeds.htm). If either fails, Oracle says so and saves no forecast. One load serves half an hour. It is kept in memory, and each forecast saves its own evidence. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
+On the real price account you can ask only on the first trading day of each week, usually Monday, from 9:30 AM to 4 PM New York time. Choosing the days freely could tilt the record. The schedule starts when you first turn the AI on. A week without a question is listed as missed and can never be filled in, whatever the reason: the computer was off, a source failed, or the account was stopped. The invented account has no fixed day.
+
+**What it sees.** Past returns and swings of the fund, how often it usually gains, recent US Treasury yields, and Federal Reserve announcements. **Ask the AI** first loads the yields and announcements from [home.treasury.gov](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) and [federalreserve.gov](https://www.federalreserve.gov/feeds/feeds.htm). If either fails, Oracle says so and saves no forecast. One load serves half an hour. It is kept in memory, and each forecast saves its own evidence. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
 
 **What it returns.** A chance, its reason, the evidence it used, and the strongest case against its own answer. Oracle turns the answer into **no view** when the AI says so, uses fewer than two kinds of evidence, lands within 5 points of the usual rate, names a source it was not given, or breaks the format. If there are fewer than two kinds of recent evidence, Oracle does not ask.
 
@@ -116,7 +120,7 @@ With invented prices the scores only show that the counting works. They will mea
 4. Skip changes under 2 points.
 5. Sell first. Buy only with cash on hand, at most 25% of the account per order. When that is not enough, make another plan afterwards.
 
-**Write these orders** creates separate orders. Each one waits for its own approval, and there is no button to approve them together. Oracle checks every limit when an order is written and again when it fills. A plan is good for ten minutes and one use. Finish the waiting orders before making another.
+**Write this order** or **Write these … orders** creates separate orders. Each one waits for its own approval, and there is no button to approve them together. Oracle checks every limit when an order is written and again when it fills. A plan is good for ten minutes and one use. Finish the waiting orders before making another.
 
 If you approve only some orders, you hold a different mix from the one shown.
 

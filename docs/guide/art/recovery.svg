@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="478" viewBox="0 0 540 478" role="img" aria-labelledby="title desc">
+<title id="title">Restore a separate copy</title><desc id="desc">Select. Match the store and receipt. Verify. Check the source backup. Restore. Use a fresh private folder. Compare. History, stop state and head. If checks differ, keep both copies.</desc>
+<defs><linearGradient id="sea" x2="1" y2=".35"><stop stop-color="#092338"/><stop offset="1" stop-color="#0b1729"/></linearGradient></defs>
+<rect width="540" height="478" rx="20" fill="url(#sea)"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f6fcff"><text x="27" y="37" fill="#7ff0d1" font-size="16" letter-spacing="2">ORACLE    /    04</text>
+<text x="26" y="79" fill="white" font-size="29" font-weight="bold">Restore a separate copy</text>
+<rect x="84" y="97" width="432" height="70" rx="10" fill="#14344b"/><path d="M49 153v38m-6 -7 6 7 6 -7" fill="none" stroke="#6ea4b9" stroke-width="2"/><circle cx="49" cy="132" r="20" fill="#183d4d" stroke="#7ff0d1"/><text x="49" y="139" fill="#7ff0d1" font-size="20" text-anchor="middle">1</text>
+<text x="103" y="125" fill="white" font-size="22" font-weight="bold">Select</text>
+<text x="103" y="152" fill="#bbd5e6" font-size="20" >Match the store and receipt</text>
+<rect x="84" y="177" width="432" height="70" rx="10" fill="#14344b"/><path d="M49 233v38m-6 -7 6 7 6 -7" fill="none" stroke="#6ea4b9" stroke-width="2"/><circle cx="49" cy="212" r="20" fill="#183d4d" stroke="#7ff0d1"/><text x="49" y="219" fill="#7ff0d1" font-size="20" text-anchor="middle">2</text>
+<text x="103" y="205" fill="white" font-size="22" font-weight="bold">Verify</text>
+<text x="103" y="232" fill="#bbd5e6" font-size="20" >Check the source backup</text>
+<rect x="84" y="257" width="432" height="70" rx="10" fill="#14344b"/><path d="M49 313v38m-6 -7 6 7 6 -7" fill="none" stroke="#6ea4b9" stroke-width="2"/><circle cx="49" cy="292" r="20" fill="#183d4d" stroke="#7ff0d1"/><text x="49" y="299" fill="#7ff0d1" font-size="20" text-anchor="middle">3</text>
+<text x="103" y="285" fill="white" font-size="22" font-weight="bold">Restore</text>
+<text x="103" y="312" fill="#bbd5e6" font-size="20" >Use a fresh private folder</text>
+<rect x="84" y="337" width="432" height="70" rx="10" fill="#14344b"/><circle cx="49" cy="372" r="20" fill="#183d4d" stroke="#7ff0d1"/><text x="49" y="379" fill="#7ff0d1" font-size="20" text-anchor="middle">4</text>
+<text x="103" y="365" fill="white" font-size="22" font-weight="bold">Compare</text>
+<text x="103" y="392" fill="#bbd5e6" font-size="20" >History, stop state and head</text>
+<text x="27" y="453" fill="#ffd189" font-size="22" >If checks differ, keep both copies.</text>
+</g></svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 428" width="660" height="428" role="img" aria-labelledby="t d">
+<title id="t">From a question to a comparison</title>
+<desc id="d">A source failure leaves no forecast. An unsupported answer yields no view. Score eligible forecasts against two different baselines.</desc>
+<rect width="660" height="428" rx="20" fill="#0b1d30"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f5fafc" font-size="18">
+<text x="28" y="40" fill="#7ff0d1" font-size="16" letter-spacing="3">ORACLE   /   06     •     MANAGED ACCOUNT</text>
+<text x="28" y="82" font-weight="bold" font-size="28">Will the fund gain in 21 sessions?</text>
+<path d="M55 132V301H483V335M55 301V335M68 140H432M68 228H432" stroke="#6591a6" fill="none" stroke-width="2"/>
+<g fill="#7ff0d1"><circle cx="55" cy="140" r="15"/><circle cx="55" cy="228" r="15"/></g>
+<g fill="#0b1d30"><path d="M82 105H401V181H82zM82 195H401V270H82z"/><text x="49" y="146">1</text><text x="49" y="234">2</text></g>
+<text x="95" y="135" font-weight="bold">Load dated evidence</text><text x="95" y="161">History, yields and Fed news</text>
+<text x="95" y="223" font-weight="bold">Check the answer</text><text x="95" y="249">Sources and opposing case</text>
+<g fill="#ffd189"><text x="446" y="135">Feed failure</text><text x="446" y="161">No forecast saved</text><text x="446" y="223">Weak support</text><text x="446" y="249">No view</text></g>
+<g fill="#143a4b"><rect x="24" y="330" width="293" height="76" rx="12"/><rect x="335" y="330" width="301" height="76" rx="12"/></g>
+<g fill="#7ff0d1" font-weight="bold"><text x="42" y="360">Probability error</text><text x="353" y="360">Effect after costs</text></g>
+<text x="42" y="387">Compare with usual rate</text><text x="353" y="387">Compare with plain mix</text>
+</g></svg>
