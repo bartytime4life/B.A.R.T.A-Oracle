@@ -22,6 +22,7 @@ from holdings import Holdings, sale_fees, whole as _whole
 import planner
 import stock_evidence
 from stock_forecasts import Forecasts, rules
+import stock_job
 import stock_prices as market
 
 FILES = {False: "stock-practice.sqlite3", True: "stock-real-prices.sqlite3"}  # Real prices or not
@@ -78,6 +79,8 @@ class _Book(Holdings):
         self.weekly = "names" in rules
         self.turn, self.missed = None, []  # The next day to ask, once the first test is locked
         self.tests = []  # Every test ever locked. None can be edited or removed.
+        self.job = stock_job.Runs()  # The weekly work. Off until the owner turns it on.
+        self.plans = {}  # What each order was based on, as it was then
         self._clear(0)
 
     def _clear(self, cash):
@@ -212,6 +215,25 @@ class _Book(Holdings):
         elif kind == "ai":
             _need(set(d) == {"on"} and type(d["on"]) is bool)
             self.ai = d["on"]
+        elif kind == "job":
+            _need(self.weekly and self.setup is not None and set(d) == {"on"} and type(d["on"]) is bool)
+            self.job.switch(d["on"], now)
+        elif kind == "run":
+            _need(self.job.on and not self.stopped and self.setup is not None and stock_job.ready(now)
+                  and d == {"day": str(market.latest(now))} and not self.job.done(d["day"]), "This day's work is already done.")
+            self.job.begin(seq, now, d["day"])
+        elif kind == "ran":
+            _need(set(d) == {"run", "state", "steps", "plan"} and d["state"] in stock_job.STATES
+                  and self.job.rows[d["run"]]["state"] == "running" and (d["plan"] is None or d["plan"] in self.plans))
+            for step, result, words in d["steps"]:
+                _need(step in stock_job.STEPS and result in stock_job.RESULTS and type(words) is str and len(words) <= 500)
+            self.job.end(now, d)
+        elif kind == "plan":
+            _need(set(d) == planner.FIELDS | {"run"} and bool(self.marks) and self.marks[-1]["time"] == now)
+            _need(d["run"] is None or d["run"] in self.job.rows and self.job.rows[d["run"]]["state"] == "running")
+            _need(all(row["fund"] in FUNDS and (row["forecast"] is None or row["forecast"] in self.forecasts.rows)
+                      for row in d["lines"]))
+            self.plans[seq] = {**d, "id": seq, "time": now, "quotes": self.quotes}
         elif kind == "lock":
             _need(self.weekly and set(d) == {*ai_test.terms(1, {}, 0)} and set(d["by"]) == {"model", "digest", "rules", "prices"})
             _need(d["tries"] == len(self.tests) + 1 and _whole(d["periods"], 20) and 50 <= d["sure"] < 100)
@@ -224,8 +246,11 @@ class _Book(Holdings):
         elif kind == "order":
             _need(set(d) - {"plan"} == {"fund", "side", "shares", "limit", "reason", "expires"})
             if "plan" in d:  # The forecast behind it, if any. It says where the order came from, not that it passed.
-                _need(set(d["plan"]) == {"forecast"} and (d["plan"]["forecast"] is None
-                                                         or d["plan"]["forecast"] in self.forecasts.rows))
+                p = d["plan"]
+                _need({"forecast"} <= set(p) <= {"forecast", "saved", "after"})
+                _need(p["forecast"] is None or p["forecast"] in self.forecasts.rows)
+                _need("saved" not in p or p["saved"] in self.plans)
+                _need("after" not in p or self.orders[p["after"]]["state"] == "missed")
             _need(d["fund"] in FUNDS and d["side"] in ("buy", "sell") and _whole(d["shares"], 1)
                   and d["shares"] <= MAX_SHARES and _whole(d["limit"], 1) and bool(self.marks))
             _words(d["reason"], "a reason", 500)
@@ -261,6 +286,7 @@ class _Book(Holdings):
 
     def pass_weeks(self, now):
         """Note every asking day that closed without a question. The setup of that time still applies here."""
+        self.job.pass_weeks(now, self.stopped)
         while self.turn and market.stamp(self.turn, market.closing(self.turn)) <= now:
             funds = self.setup["funds"] if self.setup else []
             left = [f for f in funds if f not in self.gone and not self.forecasts.asked(f, str(self.turn))]
@@ -299,6 +325,7 @@ class _Book(Holdings):
 
     def status(self, now):
         self.pass_weeks(now)
+        used = {o["plan"]["saved"] for o in list(self.orders.values())[-60:] if "saved" in o.get("plan", {})}
         today, following = market.latest(now), market.next_weekly(now)
         due = not self.weekly or self.tests and today == market.weekly(today)
         rows = [{**o, "state": "expired" if o["state"] == "waiting" and now >= o["expires"] else o["state"]}
@@ -320,6 +347,8 @@ class _Book(Holdings):
                            "earliest": ai_test.earliest(following, ai_test.PERIODS, analyst.HORIZON),
                            # managedAI also checks the model file, which only Ollama knows.
                            "changed": bool(self.tests) and self.tests[-1]["by"]["rules"] != rules()} if self.weekly else None,
+                "job": self.job.status(now) if self.weekly else None, "falls": POLICY["falls"],
+                "plans": {n: p for n, p in self.plans.items() if n in used},
                 "prices": self.rules["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
                 "cash": self.cash, "equity": self.equity(), "past": self.past[::-1],
@@ -352,7 +381,7 @@ class StockPaper:
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
               "managedForecast": {"fund"}, "managedAI": set(), "managedAISwitch": {"on"}, "managedLock": {"confirm"},
-              "managedPlan": set(), "managedPlanOrders": {"plan"},
+              "managedJob": {"on"}, "managedPlan": set(), "managedPlanOrders": {"plan"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
@@ -366,6 +395,9 @@ class StockPaper:
         self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
         self._closed = False
+        self.live = None  # The step the weekly work is on. Shown, never saved.
+
+    now = staticmethod(lambda: _now())
 
     def close(self):
         with self._lock:
@@ -410,7 +442,7 @@ class StockPaper:
         db.execute("INSERT INTO events VALUES(?,?,?,?,?,?)", (seq + 1, now, kind, body, head, receipt))
         return seq + 1, receipt
 
-    def _write(self, make):
+    def _write(self, make, job=False):
         """Save what `make(book, now)` yields, all or nothing. Each record is applied before the next is made."""
         with self._lock:
             db = self._open()
@@ -420,6 +452,7 @@ class StockPaper:
                 book, seq, head = _replay(db, self.rules)
                 try:
                     for kind, data in make(book, now):
+                        _need(not job or kind in stock_job.KINDS, "The weekly work may not do this.")
                         seq, head = self._append(db, book, seq, head, kind, data, now)
                 except Blocked as exc:
                     db.execute("ROLLBACK")
@@ -446,7 +479,7 @@ class StockPaper:
             raise ValueError("The managed account ledger is unavailable. Check storage and try again.") from None
 
     def _show(self, book, now):
-        return {**book.status(now), "real": self.prices.real, "names": self.prices.names,
+        return {**book.status(now), "live": self.live, "real": self.prices.real, "names": self.prices.names,
                 "source": self.prices.source,
                 "ai": {"on": book.ai, "source": self.study.source, "model": analyst.MODEL}}
 
@@ -472,7 +505,7 @@ class StockPaper:
     def _managedStatus(self, _):
         return self._show(self._read(), _now())
 
-    def _managedCheck(self, _):
+    def _managedCheck(self, _, job=False):
         found, note = self._fetch(), ""
         for fund in self._read().forecasts.ripe(str(found["day"])):
             try:
@@ -484,7 +517,7 @@ class StockPaper:
             _need(book.setup is not None, "Set up the account first.")
             yield "mark", self._look(book, now, found)
             yield from book.forecasts.due(self.study, now)
-        return {**self._write(make), "note": note}
+        return {**self._write(make, job), "note": note}
 
     def _fit(self, book, fund, now):
         """A forecast starts from a price the owner could have had, so the market must be open."""
@@ -526,7 +559,7 @@ class StockPaper:
             yield "lock", ai_test.terms(len(book.tests) + 1, by, analyst.HORIZON)
         return self._write(make)
 
-    def _managedForecast(self, p):
+    def _managedForecast(self, p, job=False):
         """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
         fund = p["fund"]
         _need(isinstance(fund, str) and fund in FUNDS, "Choose a fund.")
@@ -557,7 +590,7 @@ class StockPaper:
                     "by": self._by(digest),
                     "usual": usual, "evidence": seen, **answer,
                     "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
-            return self._write(make)
+            return self._write(make, job)
         finally:
             self._asking.release()
 
@@ -566,23 +599,41 @@ class StockPaper:
         _need(book.setup is not None, "Set up the account first.")
         _need(not book.stopped, "The account is stopped. Resume it first.")
 
+    @staticmethod
+    def _busy(book, now) -> bool:
+        return any(o["state"] == "waiting" and now < o["expires"] for o in book.orders.values())
+
+    @staticmethod
+    def _propose(book) -> dict:
+        blocked = ""
+        try:
+            book.ready(True)
+        except Blocked as exc:
+            blocked = str(exc)
+        return planner.propose(book.setup, POLICY, book.quotes, book.held, book.cash,
+                               list(book.forecasts.rows.values())[::-1], book.marks[-1]["day"], blocked)
+
+    @staticmethod
+    def _save_plan(book, now, plan, run=None):
+        """The plan as it was worked out, then its orders. Each one still waits for its own approval."""
+        yield "plan", {**{k: plan[k] for k in planner.FIELDS}, "run": run}
+        saved, lines = max(book.plans), {row["fund"]: row for row in plan["lines"]}
+        for o in plan["orders"]:
+            row = lines[o["fund"]]
+            why = f"Plan: from {row['now']}% toward {row['target']}% of the account. Plain mix {row['plain']}%"
+            yield "order", {**{k: o[k] for k in ("fund", "side", "shares", "limit")},
+                            "reason": why + (f", AI forecast {row['tilt']:+d}." if row["tilt"] else "."),
+                            "expires": market.next_close(now), "plan": {"forecast": o["forecast"], "saved": saved}}
+
     def _managedPlan(self, _):
         """Work out a plan from fresh prices. It is shown, not saved, and orders nothing."""
         made, found = {}, self._fetch()
 
         def make(book, now):
             self._plannable(book)
-            _need(not any(o["state"] == "waiting" and now < o["expires"] for o in book.orders.values()),
-                  "Approve or reject the waiting orders first.")
+            _need(not self._busy(book, now), "Approve or reject the waiting orders first.")
             yield "mark", self._look(book, now, found)
-            blocked = ""
-            try:
-                book.ready(True)
-            except Blocked as exc:
-                blocked = str(exc)
-            made.update(planner.propose(book.setup, POLICY, book.quotes, book.held, book.cash,
-                                        list(book.forecasts.rows.values())[::-1], book.marks[-1]["day"], blocked),
-                        id=secrets.token_hex(8), time=now, orders_before=len(book.orders), started=book.started)
+            made.update(self._propose(book), id=secrets.token_hex(8), time=now, orders_before=len(book.orders), started=book.started)
         with self._lock:
             shown = self._write(make)
             self._plan = made
@@ -599,13 +650,7 @@ class StockPaper:
                   and 0 <= now - plan["time"] <= PLAN_AGE and plan["orders_before"] == len(book.orders)
                   and plan["started"] == book.started, "This plan is out of date. Make a new one.")
             yield "mark", self._look(book, now, found)
-            lines = {row["fund"]: row for row in plan["lines"]}
-            for o in plan["orders"]:
-                row = lines[o["fund"]]
-                why = f"Plan: from {row['now']}% toward {row['target']}% of the account. Plain mix {row['plain']}%"
-                yield "order", {**{k: o[k] for k in ("fund", "side", "shares", "limit")},
-                                "reason": why + (f", AI forecast {row['tilt']:+d}." if row["tilt"] else "."),
-                                "expires": market.next_close(now), "plan": {"forecast": o["forecast"]}}
+            yield from self._save_plan(book, now, plan)
         return self._write(make)
 
     def _managedOrder(self, p):
@@ -626,6 +671,80 @@ class StockPaper:
 
     def _managedReject(self, p):
         return self._write(lambda _book, _now: [("reject", {"order": p["id"]})])
+
+    @staticmethod
+    def _again(book, now, order, quote):
+        """A planned order whose price moved away gets a fresh card, so the owner need not start over."""
+        if "saved" not in order.get("plan", {}):
+            return  # The owner chose this limit.
+        limit, low, high = planner.limit(order["side"], quote), 0, order["shares"]
+        while low < high:  # The most shares that still pass every limit
+            shares = (low + high + 1) // 2
+            try:
+                book.room(order["fund"], order["side"], shares, limit)
+                low = shares
+            except Blocked:
+                high = shares - 1
+        if low:
+            yield "order", {**{k: order[k] for k in ("fund", "side", "reason", "expires")}, "shares": low, "limit": limit,
+                            "plan": {**order["plan"], "after": order["id"]}}
+
+    # The weekly work. `job=True` keeps every write to the kinds of record in stock_job.KINDS.
+    def _managedJob(self, p):
+        """The owner's one switch. Turning it on also turns on the AI, which still needs its locked test."""
+        _need(type(p["on"]) is bool, "Choose on or off.")
+        _need(self.prices.real, "Only the real price account has weekly work.")
+
+        def make(book, _now):
+            _need(book.setup is not None, "Set up the account first.")
+            yield "job", {"on": p["on"]}
+            if p["on"] and not book.ai:
+                yield "ai", {"on": True}
+        return self._write(make)
+
+    def job_begin(self, day) -> int:
+        return self._write(lambda _book, _now: [("run", {"day": day})], job=True)["job"]["runs"][0]["id"]
+
+    def job_end(self, run, state, steps):
+        self._write(lambda _book, _now: [("ran", {"run": run, "state": state, "steps": steps, "plan": None})], job=True)
+
+    def job_check(self) -> tuple:
+        """Prices, dividends and due forecasts. Returns how many were scored, and a problem if some could not be."""
+        def scored():
+            return sum(r["result"] is not None for r in self._read().forecasts.rows.values())
+        before, shown = scored(), self._managedCheck({}, job=True)
+        return scored() - before, shown["note"]
+
+    def to_ask(self, book) -> list:
+        return book.status(_now())["toAsk"]
+
+    def job_evidence(self, funds):
+        self._public.load(_now())
+        for fund in funds:
+            self.study.load(fund, _now())
+
+    def job_forecast(self, fund):
+        self._managedForecast({"fund": fund}, job=True)
+
+    def job_plan(self, run, steps) -> int:
+        """Plan and orders in one step with the end of the run, so a restart cannot write them twice."""
+        found, count = self._fetch(), 0
+
+        def make(book, now):
+            nonlocal count
+            self._plannable(book)
+            _need(book.job.on, "The weekly work is off.")
+            _need(market.is_open(now), "The market closed first.")
+            yield "mark", self._look(book, now, found)
+            saved, said = None, [["plan", "skipped", "Orders were already waiting, so no new plan was made."], ["orders", "skipped", ""]]
+            if not self._busy(book, now):
+                plan = self._propose(book)
+                yield from self._save_plan(book, now, plan, run)
+                saved, count = max(book.plans), len(plan["orders"])
+                said = [["plan", "done", ""], ["orders", "done", str(count)]]
+            yield "ran", {"run": run, "state": "done", "steps": [*steps, *said], "plan": saved}
+        self._write(make, job=True)
+        return count
 
     def _managedApprove(self, p):
         _need(p["approved"] is True, "Approve this order explicitly.")
@@ -648,6 +767,7 @@ class StockPaper:
             price, size = (quote["ask"], quote["askSize"]) if buying else (quote["bid"], quote["bidSize"])
             if price > order["limit"] if buying else price < order["limit"]:
                 yield "miss", {"order": p["id"], "why": "price"}
+                yield from self._again(book, now, order, quote)
                 return
             shares = min(order["shares"], size)
             if not shares:
