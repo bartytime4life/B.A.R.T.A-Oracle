@@ -438,6 +438,14 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 q["time"] = clock.return_value
             p.click("#maCheck")
             expect(p.locator("#maAsking")).to_contain_text("Next · Jan 19")
+            with patch("analyst.version", return_value="b" * 64):  # Another model file needs another test.
+                for _ in range(2):
+                    p.click("#maSwitch")
+                expect(p.locator("#maTest")).to_contain_text("no longer fits")
+                p.check("#maLock input")
+                p.click("#maLock button")
+                expect(p.locator("#maTest")).to_contain_text("shared by 2 tries")
+                expect(p.locator("#maLock")).to_have_count(0)
             expect(p.locator("#maMissed summary")).to_have_text("Missed weeks · 2")
             expect(p.locator("#maAsk")).to_be_disabled()
             p.click("#maPlan")

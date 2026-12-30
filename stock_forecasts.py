@@ -44,11 +44,11 @@ def apart(rows) -> list:
     return kept
 
 
-def over_mix(group, falls):
+def over_mix(group, falls, cost=baseline.COST):
     """Percent of the account gained or lost by following one day's forecasts instead of the plain mix.
 
     The shares are the ones a plan would aim for, limits included, so money for one fund comes from
-    another. Every change costs COST when it is made and again when it is undone. None if a fund whose
+    another. Every change costs `cost` when it is made and again when it is undone. None if a fund whose
     share moves has no outcome, or if the owner started over that day with another setup.
     """
     setup, made = group[0]["setup"], {r["fund"]: r for r in group}
@@ -59,7 +59,7 @@ def over_mix(group, falls):
     moves = {f: goal[f] - plain[f] for f in goal if goal[f] != plain[f]}
     if any(f not in made or not made[f]["result"] for f in moves):
         return None
-    return sum(points * made[f]["result"]["change"] - 2 * baseline.COST * abs(points) for f, points in moves.items()) / 100
+    return sum(points * made[f]["result"]["change"] - 2 * cost * abs(points) for f, points in moves.items()) / 100
 
 
 class Forecasts:
