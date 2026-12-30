@@ -967,6 +967,12 @@ def exercise(p, url, online, screenshots=None):
     expect(strip).to_contain_text('HOLD · ABSTAIN')
     expect(strip).to_contain_text('Local practice' if online else 'Offline preview')
     expect(strip.get_by_role('button', name='Paper desk' if online else 'Data sources')).to_be_visible()
+    original_size = p.viewport_size
+    p.set_viewport_size({'width': 390, 'height': 900})
+    p.evaluate('document.documentElement.style.zoom = "2"')
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    p.evaluate('document.documentElement.style.zoom = ""')
+    p.set_viewport_size(original_size)
     snap('launch')
     print('ready in ms', round((perf_counter()-t)*1000))
     click('day:-1')
