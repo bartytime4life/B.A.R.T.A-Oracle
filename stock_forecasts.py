@@ -8,6 +8,7 @@ import re
 
 import analyst
 import baseline
+import planner
 import stock_evidence as evidence
 
 REASONS = {"no view": "The AI had no view.", "few sources": "The AI used fewer than two kinds of evidence.",
@@ -23,19 +24,50 @@ def _need(ok, message="Managed account verification failed. Use a verified backu
 
 
 def rules() -> str:
-    """A fingerprint of the instructions, evidence rules and tilt. A change starts a new count."""
-    text = json.dumps([analyst.SPEC, evidence.SPEC, baseline.TILT], sort_keys=True)
+    """A fingerprint of the instructions, evidence rules, tilt and cost. A change starts a new count."""
+    text = json.dumps([analyst.SPEC, evidence.SPEC, baseline.TILT, baseline.COST], sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
+def apart(rows) -> list:
+    """Separate tests: every forecast of one day together, and no two whose dates overlap.
+
+    A day on which the AI had no view about any fund tests nothing, so the next day may start instead.
+    """
+    days, free, kept = {}, "", []
+    for r in rows:
+        days.setdefault(r["day"], []).append(r)
+    for day, group in sorted(days.items()):
+        if day >= free and any(r["probability"] is not None for r in group):
+            free = max(r["result"]["day"] if r["result"] else r["due"] for r in group)
+            kept.append(group)
+    return kept
+
+
+def over_mix(group, falls):
+    """Percent of the account gained or lost by following one day's forecasts instead of the plain mix.
+
+    The shares are the ones a plan would aim for, limits included, so money for one fund comes from
+    another. Every change costs COST when it is made and again when it is undone. None if a fund whose
+    share moves has no outcome.
+    """
+    setup, made = group[0]["setup"], {r["fund"]: r for r in group}
+    plain = baseline.mix(setup, falls)
+    goal = planner.targets(setup, falls, {f: r["tilt"] for f, r in made.items()})
+    moves = {f: goal[f] - plain[f] for f in goal if goal[f] != plain[f]}
+    if any(f not in made or not made[f]["result"] for f in moves):
+        return None
+    return sum(points * made[f]["result"]["change"] - 2 * baseline.COST * abs(points) for f, points in moves.items()) / 100
+
+
 class Forecasts:
-    def __init__(self):
-        self.rows = {}
+    def __init__(self, falls):
+        self.rows, self.falls = {}, falls
 
     def asked(self, fund, day) -> bool:
         return any(f["fund"] == fund and f["day"] == day for f in self.rows.values())
 
-    def add(self, seq, now, day, quote, d):
+    def add(self, seq, now, day, quote, d, setup):
         _need(set(d) == {"fund", "due", "by", "usual", "evidence", "probability", "tilt", "why", "reply"})
         _need(date.fromisoformat(d["due"]).isoformat() == d["due"] > day)
         _need(not self.asked(d["fund"], day), "The AI already looked at this fund today.")
@@ -48,7 +80,7 @@ class Forecasts:
               type(p) is int and 1 <= p <= 99 and d["why"] == "" and type(d["tilt"]) is int and abs(d["tilt"]) <= 100)
         # The starting price is the middle of the prices saved in the same step, after the AI replied.
         # When the AI reads another service than the account (quote is None), it is that service's close that day.
-        self.rows[seq] = {**d, "id": seq, "day": day, "asked": now, "result": None,
+        self.rows[seq] = {**d, "id": seq, "day": day, "asked": now, "result": None, "setup": setup,
                           "twice": quote["bid"] + quote["ask"] if quote else None}
 
     def settle(self, d):
@@ -90,21 +122,14 @@ class Forecasts:
 
             def error(key):
                 return round(sum((r[key] / 100 - r["result"]["up"]) ** 2 for r in done) / len(done) * 100, 2) if done else None
-            # Forecasts whose dates overlap are not separate evidence.
-            def apart(rows):
-                free, kept = "", []
-                for r in sorted(rows, key=lambda r: r["day"]):
-                    if r["day"] >= free:
-                        free = r["result"]["day"]
-                        kept.append(r)
-                return kept
-            # One tilt per fund at a time, as a real account would hold.
-            held = [r for fund in {r["fund"] for r in done} for r in apart([r for r in done if r["fund"] == fund])]
+            tests = [group for group in apart(rows) if all(r["result"] for r in group)]
+            gains = [g for g in (over_mix(group, self.falls) for group in tests) if g is not None]
             found.append({"by": rows[-1]["by"], "asked": len(rows), "views": len(views), "scored": len(done),
-                          "separate": len(apart(done)), "error": error("probability"), "usualError": error("usual"),
-                          "overMix": round(sum(r["tilt"] * r["result"]["change"] / 100 for r in held), 3) if done else None})
+                          "separate": len(tests), "error": error("probability"), "usualError": error("usual"),
+                          "overMix": round(sum(gains), 3) if gains else None})
         return found
 
     def status(self) -> dict:
-        return {"rows": [{**r, "note": REASONS.get(r["why"], "")} for r in list(self.rows.values())[:-61:-1]],
+        return {"rows": [{**{k: v for k, v in r.items() if k != "setup"}, "note": REASONS.get(r["why"], "")}
+                         for r in list(self.rows.values())[:-61:-1]],
                 "scores": self.scores()}

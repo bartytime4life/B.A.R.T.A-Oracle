@@ -189,8 +189,8 @@ function managed() {
         scores.map((v, i) => [`${esc(v.by.model)} <small>${esc(v.by.digest.slice(0, 8))} · ${esc(v.by.rules.slice(0, 8))}</small>${i ? "" : "<br><small>Current</small>"}`,
           v.asked, v.views, `${v.scored}<br><small>${v.separate} separate</small>`, points(v.error), points(v.usualError),
           v.overMix === null ? "—" : `<b class="${tone(v.overMix)}">${v.overMix > 0 ? "+" : ""}${num(v.overMix, 2)}%</b>`]))}
-        <p>Lower error is better, and 25 is a coin flip. The last column is what following the AI would have added to the plain mix, one forecast per fund at a time, before costs.
-          Forecasts with overlapping dates count as one separate test. ${s.real ? "" : "Prices are invented, so this proves nothing about the AI."}</p>` : ""}
+        <p>Lower error is better, and 25 is a coin flip. The last column is what following the AI would have added to the plain mix, after trading costs. It counts separate tests only.
+          Funds asked on the same day, and forecasts with overlapping dates, count as one separate test. ${s.real ? "" : "Prices are invented, so this proves nothing about the AI."}</p>` : ""}
       ${rows.length > latest.length || rows.some(f => f.result) ? `<details><summary>Every forecast · ${rows.length}</summary>${table(["Asked", "Fund", "Chance", "Usual", "Outcome"],
         rows.map(f => [date(f.day), fund(s, f.fund), f.probability === null ? "No view" : f.probability + "%", f.usual + "%",
           f.result ? `${f.result.up ? "Gained" : "Did not gain"} <small>${num(f.result.change, 1)}% by ${date(f.result.day)}</small>` : "Due " + date(f.due)]))}</details>` : ""}</section>`;

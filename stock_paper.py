@@ -71,7 +71,7 @@ class _Book(Holdings):
         self.time, self.setup, self.started, self.stopped = 0, None, None, False
         self.past, self.denied = [], []
         self.live = False  # True once the saved records are read, so new ones are being written.
-        self.forecasts = Forecasts()  # Kept across Start over, so a bad record cannot be cleared.
+        self.forecasts = Forecasts(POLICY["falls"])  # Kept across Start over, so a bad record cannot be cleared.
         self.ai = False  # Off until the owner turns it on. Kept across Start over too.
         self._clear(0)
 
@@ -232,7 +232,7 @@ class _Book(Holdings):
             _need(self.setup is not None and not self.stopped and bool(self.marks) and self.marks[-1]["time"] == now)
             _need(d["fund"] in self.setup["funds"] and d["fund"] in self.quotes and market.is_open(now))
             same = d["by"]["prices"] == self.rules["prices"]
-            self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]] if same else None, d)
+            self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]] if same else None, d, self.setup)
         elif kind == "outcome":
             self.forecasts.settle(d)
         elif kind == "deny":

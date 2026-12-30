@@ -17,7 +17,7 @@ import stock_forecasts as sf
 import stock_paper as sp
 import stock_prices as sm
 from stock_public import Public, treasury
-from test_stock_paper import Case, Fixed, NOW
+from test_stock_paper import Case, Fixed, NOW, SETUP
 
 DIGEST = "a" * 64
 RATES = [{"date": str(date(2026, 11, 30) + timedelta(days=n)), "values": [3 + n / 100] * 14} for n in range(32)
@@ -225,7 +225,7 @@ class ForecastTests(ForecastCase):
         score, usual = found["scores"][0], row["usual"]
         self.assertEqual((score["scored"], score["separate"], score["error"], score["usualError"]),
                          (1, 1, 49.0, round(usual ** 2 / 100, 2)))
-        self.assertAlmostEqual(score["overMix"], row["tilt"] * (18_000 / 19_990 - 1), 3)
+        self.assertIsNone(score["overMix"])  # Making room moves funds that were not asked that day.
         self.assertEqual(self.later(1)["forecasts"]["scores"][0]["scored"], 1)
 
     def test_a_dividend_can_turn_a_small_fall_into_a_gain(self):
@@ -257,15 +257,35 @@ class ForecastTests(ForecastCase):
 
     def test_overlapping_forecasts_are_not_separate_tests(self):
         for _ in range(3):
-            self.forecast()
-            self.forecast("bonds")
+            for fund in ("us", "world", "bonds"):
+                self.forecast(fund)
             self.now += 86400
         self.feed.after = 9_500
         score = self.later(40)["forecasts"]["scores"][0]
-        self.assertEqual((score["scored"], score["separate"]), (6, 1))
-        # Three overlapping forecasts hold one tilt per fund, not three.
-        first = {r["fund"]: r for r in self.status()["forecasts"]["rows"]}
-        self.assertAlmostEqual(score["overMix"], sum(r["tilt"] * r["result"]["change"] / 100 for r in first.values()), 3)
+        self.assertEqual((score["scored"], score["separate"]), (9, 1))
+        rows = [{**r, "setup": self.status()["setup"]} for r in self.status()["forecasts"]["rows"] if r["day"] == "2027-01-04"]
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(score["overMix"], round(sf.over_mix(rows, sp.POLICY["falls"]), 3))
+
+    def test_the_gain_over_the_plain_mix_is_after_costs_and_making_room(self):
+        def gain(tilts, **changes):
+            rows = [{"fund": f, "tilt": t, "setup": {**SETUP, "maxLossPct": 60}, "result": {"change": c} if c is not None else None}
+                    for (f, t), c in zip(tilts.items(), changes.values())]
+            return sf.over_mix(rows, sp.POLICY["falls"])
+        # The plain mix is 42% US, 18% world and 34% bonds. Ten more points of US come out of bonds.
+        self.assertAlmostEqual(gain({"us": 10, "world": 0, "bonds": 0}, us=5, world=2, bonds=1), .5 - .1 - 20 * .1 / 100)
+        self.assertAlmostEqual(gain({"us": -10, "world": 0, "bonds": 0}, us=5, world=2, bonds=1), -.5 - 10 * .1 / 100)
+        # With flat prices, following the AI only costs money.
+        self.assertAlmostEqual(gain({"us": 10, "world": 0, "bonds": 0}, us=0, world=0, bonds=0), -.02)
+        self.assertEqual(gain({"us": 0, "world": 0, "bonds": 0}, us=5, world=2, bonds=1), 0)
+        self.assertIsNone(gain({"us": 10, "world": 0, "bonds": 0}, us=5, world=2, bonds=None))
+
+    def test_a_day_without_a_view_does_not_use_up_a_test(self):
+        def row(day, due, chance):
+            return {"day": day, "due": due, "probability": chance, "result": None}
+        rows = [row("2027-01-04", "2027-02-03", None), row("2027-01-11", "2027-02-10", 70), row("2027-01-11", "2027-02-10", None),
+                row("2027-02-09", "2027-03-11", 70), row("2027-02-10", "2027-03-12", 70)]
+        self.assertEqual([[r["day"] for r in g] for g in sf.apart(rows)], [["2027-01-11"] * 2, ["2027-02-10"]])
 
     def test_neither_prices_nor_the_model_hold_up_the_ledger(self):
         def free():
