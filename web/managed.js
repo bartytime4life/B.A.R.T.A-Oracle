@@ -33,7 +33,7 @@ function managed() {
     minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = seconds => minute.format(new Date(seconds * 1000));
   const side = value => value === "buy" ? "Buy" : "Sell";
-  let working = false, again = false, draft = null, typed = null, asking = "", proposal = null, aiProblem = null, aiNew = false;
+  let working = false, again = false, draft = null, typed = null, asking = "", proposal = null, aiProblem = null, aiNew = false, shown = null;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -240,6 +240,7 @@ function managed() {
     if (aiProblem !== null) return show();
     try {
       const found = await ask("managedAI"), before = aiNew;
+      if (s !== shown) return;  // The account changed meanwhile, and its own check follows.
       aiProblem = found.problem;
       if (!aiProblem) aiNew = found.changed;
       if (aiNew !== before && view.isConnected && !working) return render(s);  // Offer a new test, or stop offering one.
@@ -350,6 +351,7 @@ function managed() {
   }
 
   function render(s) {
+    shown = s;
     if (!s.setup || again) {
       top.innerHTML = "";
       body.innerHTML = invented(s) + form(s) + past(s);
