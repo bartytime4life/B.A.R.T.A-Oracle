@@ -1,6 +1,7 @@
 """The fixed asking day of the real price account. The prices and the model are stand-ins."""
 from datetime import date
 import sqlite3
+from statistics import stdev
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ import ai_test_power
 import analyst
 import baseline
 import stock_evidence as se
+from stock_forecasts import over_mix
 import stock_paper as sp
 import stock_prices as sm
 from test_stock_forecasts import ForecastCase, Priced
@@ -145,7 +147,9 @@ class LockTests(WeeklyCase):
         db.close()
 
     def test_a_changed_ai_needs_a_new_and_stricter_test(self):
+        self.assertFalse(self.desk.dispatch("managedAI", {})["changed"])
         self.digest = "b" * 64
+        self.assertTrue(self.desk.dispatch("managedAI", {})["changed"])  # The page then offers a new test.
         with self.assertRaisesRegex(ValueError, "Lock a new test"):
             self.forecast()
         self.assertEqual(self.status()["forecasts"]["rows"], [])
@@ -156,6 +160,13 @@ class LockTests(WeeklyCase):
             self.assertTrue(self.status()["weekly"]["changed"])
             with self.assertRaisesRegex(ValueError, "Lock a new test"):
                 self.forecast("bonds")
+
+    def test_returning_to_an_old_version_does_not_revive_its_test(self):
+        for digest in ("b" * 64, self.digest):
+            self.digest = digest
+            self.lock()
+        self.week()
+        self.assertEqual([(t["tries"], t["open"]) for t in self.status()["weekly"]["tests"]], [(3, 1), (2, 0), (1, 0)])
 
     def test_a_forecast_of_a_real_fund_starts_from_the_fixed_usual_rate(self):
         self.study.usual_rates = se.LONG_RUN
@@ -217,6 +228,9 @@ class ScoreTests(TestCase):
         values = [.3 + (-1) ** i for i in range(52)]
         self.assertGreater(ai_test.low(values, 95, 1), 0)
         self.assertLess(ai_test.low(values, 95, 2), 0)
+        # Each try may be wrong half as often as the one before, so all tries together stay under 5%.
+        self.assertAlmostEqual(ai_test.low(values, 95, 3), .3 - ai_test._t(1 - .05 / 8, 51) * stdev(values) / 52 ** .5, 9)
+        self.assertLess(ai_test.low(values, 95, 5000), ai_test.low(values, 95, 30))
         # Standard tables: 2.0076 for 51 degrees of freedom and 2.0687 for 23.
         self.assertAlmostEqual(ai_test._t(.975, 51), 2.0076, 4)
         self.assertAlmostEqual(ai_test._t(.975, 23), 2.0687, 4)
@@ -225,6 +239,20 @@ class ScoreTests(TestCase):
         self.assertEqual(self.progress(self.rows(3, funds=("us", "world")))["open"], 0)
         self.assertEqual(self.progress(self.rows(3, funds=("us", "world")))["done"], 0)
         self.assertEqual(self.progress(self.rows(3), id=99)["done"], 0)
+
+    def test_the_locked_cost_is_kept(self):
+        rows = self.rows(52, up=lambda i: i % 20 > 0)
+        found = self.progress(rows)
+        with patch.object(baseline, "COST", 5), patch.object(over_mix, "__defaults__", (5,)):
+            self.assertEqual(self.progress(rows, costPct=.05), found)
+        self.assertLess(self.progress(rows, costPct=5)["gain"], found["gain"])
+
+    def test_a_day_with_two_setups_starts_no_period(self):
+        rows = self.rows(1)
+        self.assertEqual(self.progress(rows)["done"], 1)
+        rows[2] = {**rows[2], "setup": {**self.SETUP, "goal": "grow"}}
+        self.assertEqual(self.progress(rows)["done"], 0)
+        self.assertIsNone(over_mix(rows, sp.POLICY["falls"]))
 
     def test_an_unscored_period_is_not_skipped(self):
         rows = self.rows(53, up=lambda i: i % 20 > 0)

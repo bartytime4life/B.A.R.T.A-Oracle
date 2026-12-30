@@ -353,7 +353,7 @@ class ForecastTests(ForecastCase):
         with patch("analyst._call", return_value={"models": []}):
             self.assertIn("Install qwen3:8b", self.desk.dispatch("managedAI", {})["problem"])
         with patch("analyst.version", return_value=DIGEST):
-            self.assertEqual(self.desk.dispatch("managedAI", {}), {"problem": ""})
+            self.assertEqual(self.desk.dispatch("managedAI", {}), {"problem": "", "changed": False})
         self.assertEqual(self.asks, [])
 
     def test_turning_it_off_while_the_ai_thinks_saves_nothing(self):

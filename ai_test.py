@@ -32,9 +32,13 @@ def _t(chance, free) -> float:
 
 
 def low(values, sure, tries) -> float:
-    """The low end of the range around the average. The chance of being wrong is shared by every try."""
-    wrong = (1 - sure / 100) / 2 / tries
-    return mean(values) - _t(1 - wrong, len(values) - 1) * stdev(values) / math.sqrt(len(values))
+    """The low end of the range around the average.
+
+    The first try may be wrong half as often as the range allows, and each further try half as often as the
+    one before. So the chance that any try ever passes by luck stays below that allowance.
+    """
+    wrong = (1 - sure / 100) / 2 ** min(tries, 900)  # Any more would round to zero.
+    return mean(values) + _t(wrong, len(values) - 1) * stdev(values) / math.sqrt(len(values))
 
 
 def edge(group) -> float:
@@ -48,11 +52,12 @@ def passed(edges, gains, sure, tries) -> bool:
 
 
 def _whole(rows) -> list:
-    """Only days on which every fund in the setup was asked can start a period."""
-    asked = {}
+    """Only days on which every fund was asked under one setup can start a period."""
+    days = {}
     for r in rows:
-        asked.setdefault(r["day"], set()).add(r["fund"])
-    return [r for r in rows if asked[r["day"]] >= set(r["setup"]["funds"])]
+        days.setdefault(r["day"], []).append(r)
+    return [r for g in days.values() if all(r["setup"] == g[0]["setup"] for r in g)
+            and {r["fund"] for r in g} >= set(g[0]["setup"]["funds"]) for r in g]
 
 
 def _chance(day) -> date:
@@ -69,12 +74,15 @@ def earliest(start, left, horizon) -> str | None:
     return str(end) if left else None
 
 
-def progress(lock, rows, falls, turn) -> dict:
-    """Where one locked test stands. Its first periods count, in order, and none can be left out."""
-    mine = [r for r in rows if r["id"] > lock["id"] and r["by"] == lock["by"]]
+def progress(lock, rows, falls, turn, until=None) -> dict:
+    """Where one locked test stands. Its first periods count, in order, and none can be left out.
+
+    A test ends for good at `until`, the record of the next lock, even if the owner returns to its version.
+    """
+    mine = [r for r in rows if lock["id"] < r["id"] < (until or math.inf) and r["by"] == lock["by"]]
     periods = apart(_whole(mine))[:lock["periods"]]
     ended = [g for g in periods if all(r["result"] for r in g)]
-    edges, gains = [edge(g) for g in ended], [over_mix(g, falls) for g in ended]
+    edges, gains = [edge(g) for g in ended], [over_mix(g, falls, lock["costPct"]) for g in ended]
     over = len(ended) == lock["periods"]
     state = "running" if not over else "passed" if passed(edges, gains, lock["sure"], lock["tries"]) else "failed"
     waiting = [max(r["due"] for r in g) for g in periods if g not in ended]

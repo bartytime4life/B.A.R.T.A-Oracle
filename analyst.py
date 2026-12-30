@@ -67,15 +67,6 @@ def version(wait=WAIT) -> str:
     raise ValueError(f"Install {MODEL} in Ollama on this computer first.")
 
 
-def problem() -> str:
-    """What is missing before the AI can answer, or nothing. It asks this computer only and starts nothing."""
-    try:
-        version(wait=5)
-    except ValueError as found:
-        return str(found)
-    return ""
-
-
 def prompt(fund, evidence, usual) -> str:
     return json.dumps({"fund": fund, "tradingDays": HORIZON, "usualRatePercent": usual,
                        "evidence": evidence}, ensure_ascii=True)
