@@ -49,7 +49,7 @@ These were picked because they are broad and a share costs under about $100, so 
 The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agreement restricts AI use, and it is unclear whether that covers a free plan. The AI gets daily closing prices from [EODHD](https://eodhd.com) instead. EODHD's pages say you may [store its data for private use](https://eodhd.com/financial-apis/terms-conditions) and [use AI tools for your own analysis](https://eodhd.com/help/ai-tools). They do not mention scoring an AI.
 
 1. Create a free EODHD account and copy its API key.
-2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store.
+2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store. The managed account's **Real prices** view has a button that opens Connections.
 3. Turn the AI on as described in [Ask the AI](#ask-the-ai).
 
 The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.

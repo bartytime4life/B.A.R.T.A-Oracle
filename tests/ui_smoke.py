@@ -5,6 +5,7 @@ from time import perf_counter, sleep, time
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from connections import STOCKS
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
@@ -362,9 +363,12 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """The second account, with a stand-in for the price helper. Nothing is requested from Alpaca."""
     quotes = {f: {"bid": 7_999, "ask": 8_001, "bidSize": 300, "askSize": 300, "time": 1799074800, "halted": False}
               for f in ("us", "world", "bonds")}
-    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections"), patch("oracle.BalanceReader"), \
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as keys, patch("oracle.BalanceReader"), \
             OracleServer(Path(tmp), kalshi_balance=True) as server, \
             patch("stock_paper._now", return_value=1799074800), patch("stock_feed.ask") as helper:
+        keys.return_value.dispatch.return_value = {"window": False, "notice": "", "services": [
+            {"service": key, "name": name, "state": "none", "message": "", "where": None, "copies": [], "movable": False}
+            for key, name in STOCKS.items()]}
         threading.Thread(target=server.serve_forever, daemon=True).start()
         p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
         p.set_default_timeout(5000)
@@ -379,6 +383,12 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             helper.side_effect = ValueError("No Alpaca paper key is set up. Open Connections to add one.")
             p.click("#maForm button.primary")
             expect(p.locator("#maNotice")).to_contain_text("Open Connections")
+            p.click('#maWhich [data-action="go:connections"]')
+            for key in STOCKS:
+                expect(p.locator(f"#cn-{key} [data-stock=Add]")).to_have_text("Add key")
+            if shots:
+                p.screenshot(path=f"{shots}/keys.png", full_page=True)
+            p.click('nav [data-action="go:managed"]')
             helper.side_effect = None
             helper.return_value = {"quotes": quotes, "actions": []}
             p.click("#maForm button.primary")

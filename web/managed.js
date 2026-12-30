@@ -20,7 +20,8 @@ function managed() {
   const ask = (action, payload = {}) => api(action, real ? { ...payload, prices: "real" } : payload);
   main.insertAdjacentHTML("beforeend", `<div class="stack">${desktop ? `<div class="row" id="maWhich" role="group" aria-label="Which account">
       <button type="button" data-prices="invented" aria-pressed="${!real}" class="${real ? "" : "primary"}">Invented prices</button>
-      <button type="button" data-prices="real" aria-pressed="${real}" class="${real ? "primary" : ""}">Real prices</button></div>` : ""}
+      <button type="button" data-prices="real" aria-pressed="${real}" class="${real ? "primary" : ""}">Real prices</button>
+      ${real ? button("go:connections", "Add or change price keys") : ""}</div>` : ""}
     <div id="managed" class="stack">
     <p id="maNotice" class="note" role="status">Opening the account…</p>
     <div id="maBody" class="stack"></div></div></div>`);
