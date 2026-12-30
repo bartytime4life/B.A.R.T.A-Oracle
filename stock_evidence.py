@@ -88,9 +88,10 @@ def gather(feed, fund, now, rates, news, horizon) -> tuple:
 
 
 def outcome(feed, fund, start, due, now):
-    """The close on the due day and everything paid since the start, or None if it is not known yet."""
-    today = market.latest(now)
-    rows = [r for r in feed.closes(fund, now) if r[0] >= due]
+    """The closes on the first and the due day and everything paid between, or None if not known yet."""
+    today, closes = market.latest(now), feed.closes(fund, now)
+    began = [r[1] for r in closes if r[0] == start]
+    rows = [r for r in closes if r[0] >= due]
     actions = sorted((a for a in feed.actions(fund, date.fromisoformat(start), today)), key=lambda a: a["day"])
     if rows:
         day, close = rows[0]
@@ -99,4 +100,5 @@ def outcome(feed, fund, start, due, now):
         if not closed:
             return None
         day, close = closed[0]["day"], 0
-    return {"day": day, "close": close, "actions": [a for a in actions if a["day"] <= day]}
+    return {"start": began[0] if began else None, "day": day, "close": close,
+            "actions": [a for a in actions if a["day"] <= day]}

@@ -47,21 +47,34 @@ class Forecasts:
         _need(d["why"] in REASONS and d["tilt"] == 0 if p is None else
               type(p) is int and 1 <= p <= 99 and d["why"] == "" and type(d["tilt"]) is int and abs(d["tilt"]) <= 100)
         # The starting price is the middle of the prices saved in the same step, after the AI replied.
-        self.rows[seq] = {**d, "id": seq, "day": day, "asked": now, "twice": quote["bid"] + quote["ask"], "result": None}
+        # When the AI reads another service than the account (quote is None), it is that service's close that day.
+        self.rows[seq] = {**d, "id": seq, "day": day, "asked": now, "result": None,
+                          "twice": quote["bid"] + quote["ask"] if quote else None}
 
     def settle(self, d):
         row = self.rows.get(d["forecast"])
-        _need(set(d) == {"forecast", "day", "close", "actions"} and row is not None and row["result"] is None)
+        _need(row is not None and row["result"] is None)
+        _need(set(d) == {"forecast", "day", "close", "actions"} | (set() if row["twice"] else {"start"}))
+        _need(row["twice"] or type(d["start"]) is int and d["start"] > 0)
         _need(d["day"] >= row["due"] or any(a["kind"] == "closed" and a["day"] == d["day"] for a in d["actions"]))
         _need(type(d["close"]) is int and d["close"] >= 0 and all(row["day"] < a["day"] <= d["day"] for a in d["actions"]))
         end = evidence.worth(d["close"], d["actions"]) * 2
-        row["result"] = {"day": d["day"], "up": end > row["twice"], "change": float(end / row["twice"] - 1) * 100}
+        began = row["twice"] or d["start"] * 2
+        row["result"] = {"day": d["day"], "up": end > began, "change": float(end / began - 1) * 100}
+
+    def ripe(self, day) -> set:
+        """Funds with a forecast whose day has come and whose outcome is not saved."""
+        return {r["fund"] for r in self.rows.values() if r["result"] is None and r["due"] <= day}
 
     def due(self, feed, now):
         """Outcome records for every forecast whose day has come. Losses are scored like gains."""
         for seq, row in self.rows.items():
             if row["result"] is None:
                 found = evidence.outcome(feed, row["fund"], row["day"], row["due"], now)
+                if found and row["twice"]:
+                    del found["start"]
+                elif found and not found["start"]:
+                    continue
                 if found:
                     yield "outcome", {"forecast": seq, **found}
 

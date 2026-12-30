@@ -16,8 +16,8 @@ SETUP = {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 40, "r
 
 class Fixed:
     """Prices a test can set. Every fund has 500 shares on each side."""
-    id, real, names, ai, source = "invented-1", False, sm.Invented.names, True, "Test prices"
-    look = sm.Invented.look
+    id, real, names, source = "invented-1", False, sm.Invented.names, "Test prices"
+    look, load = sm.Invented.look, sm.Invented.load
 
     def __init__(self):
         self.price = {"us": (9_990, 10_000), "world": (4_995, 5_000), "bonds": (7_995, 8_000)}

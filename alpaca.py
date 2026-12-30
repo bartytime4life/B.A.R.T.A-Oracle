@@ -8,34 +8,27 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from fractions import Fraction
-from http.client import HTTPException, HTTPSConnection
-import json
 from pathlib import Path
 import re
-import ssl
 import sys
 import time
-from urllib.parse import urlencode
 
 # Isolated mode leaves this folder off the path. Add it last so it cannot shadow a system module.
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.append(str(Path(__file__).resolve().parent))
 
-from key_store import Failure, PasswordStore, require_desktop_user  # noqa: E402
+from key_store import Failure  # noqa: E402
+from price_net import Key, STORE, number, read_json, run  # noqa: E402
 import stock_prices as market  # noqa: E402
 
 HOST = "data.alpaca.markets"
-MAX_BODY = 2 ** 20
 FUNDS = {"us": "SPYM", "world": "VXUS", "bonds": "BND"}
 SETTLED = 20 * 60   # Seconds after the close before the free plan has the closing price
 AHEAD = 120         # Days. Events are listed by processing date, which can follow the day they take effect.
 WIDEST = 100        # A gap over 1% of the price (100 in 10,000) is not a fair price.
 ERRORS = {
-    "platform": "Run Oracle as your normal Linux desktop user.",
+    **STORE,
     "none": "No Alpaca paper key is set up. Open Connections to add one.",
-    "locked": "Your desktop password store is locked. Unlock it, then try again.",
-    "store": "Could not reach the desktop password store. Check that it is running and the "
-             "python3-gi and gir1.2-secret-1 packages are installed.",
     "id": "That is not a paper key ID. Paper key IDs start with PK. Never use a live trading key here.",
     "key": "That does not look like an Alpaca secret key. Copy it again, or make a new paper key.",
     "auth": "Alpaca did not accept the key. Make a new paper key, then replace it in Connections.",
@@ -52,96 +45,12 @@ ERRORS = {
 }
 
 
-# The key. It is kept only in the desktop password store.
-
-def check_key(ident: str, secret: str) -> tuple[str, str]:
-    if not re.fullmatch(r"PK[A-Z0-9]{10,40}", ident):
-        raise Failure("id")
-    if not re.fullmatch(r"[A-Za-z0-9/+=_-]{30,100}", secret):
-        raise Failure("key")
-    return ident, secret
+KEY = Key("alpaca", id=(r"PK[A-Z0-9]{10,40}", "id"), key=(r"[A-Za-z0-9/+=_-]{30,100}", "key"))
 
 
-def credentials() -> tuple[str, str]:
-    raw = PasswordStore("alpaca").read()
-    try:
-        value = json.loads(raw)
-        if type(value) is not dict or set(value) != {"id", "key"}:
-            raise Failure("key")
-        return check_key(value["id"], value["key"])
-    except (ValueError, TypeError, RecursionError):
-        raise Failure("key") from None
-
-
-def save(ident: str, secret: str):
-    require_desktop_user()
-    ident, secret = check_key(ident.strip(), secret.strip())
-    data = json.dumps({"id": ident, "key": secret}).encode("ascii")
-    PasswordStore("alpaca").write(data)
-    if PasswordStore("alpaca").read() != data:
-        raise Failure("store")
-
-
-def status() -> dict:
-    """Describe the key without revealing any part of it."""
-    state = PasswordStore("alpaca").state()
-    if state != "saved":
-        raise Failure("none" if state == "absent" else "locked")
-    credentials()
-    return {"code": "saved"}
-
-
-def remove():
-    PasswordStore("alpaca").delete()
-
-
-# Prices
-
-def _object(pairs):
-    found = dict(pairs)
-    if len(found) != len(pairs):
-        raise ValueError
-    return found
-
-
-def getter(ident, secret):
-    """Direct TLS to one address. No proxy, URL input, redirects or retries."""
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    context.load_default_certs()
-
-    def get(path, **query) -> dict:
-        conn = HTTPSConnection(HOST, timeout=8, context=context)
-        try:
-            conn.request("GET", f"{path}?{urlencode(query)}", headers={
-                "Accept": "application/json", "APCA-API-KEY-ID": ident, "APCA-API-SECRET-KEY": secret})
-            with conn.getresponse() as response:
-                if response.status in (401, 403):
-                    raise Failure("auth")
-                if response.status == 429:
-                    raise Failure("limit")
-                if response.status != 200 or response.headers.get("Content-Encoding", "identity") != "identity":
-                    raise Failure("response")
-                raw = response.read(MAX_BODY + 1)
-        except (HTTPException, OSError):
-            raise Failure("network") from None
-        finally:
-            conn.close()
-        try:
-            if len(raw) > MAX_BODY:
-                raise ValueError
-            value = json.loads(raw.decode("utf-8"), object_pairs_hook=_object, parse_float=Decimal)
-            if type(value) is not dict:
-                raise ValueError
-            return value
-        except (ValueError, RecursionError):
-            raise Failure("response") from None
-    return get
-
-
-def _number(value) -> Decimal:
-    if type(value) not in (int, Decimal) or not 0 <= value < 10 ** 9:
-        raise Failure("response")
-    return Decimal(value)
+def getter(key):
+    headers = {"APCA-API-KEY-ID": key["id"], "APCA-API-SECRET-KEY": key["key"]}
+    return lambda path, **query: read_json(HOST, path, query, headers, dict)
 
 
 def _seconds(text) -> int:
@@ -161,8 +70,8 @@ def live(get, now, funds) -> dict:
     data, rows = get("/v2/stocks/snapshots", symbols=",".join(funds.values()), feed="iex", currency="USD"), {}
     for role, name in funds.items():
         quote = data[name]["latestQuote"]
-        bid, ask = (_whole(_number(quote[k]), r) for k, r in (("bp", ROUND_FLOOR), ("ap", ROUND_CEILING)))
-        sizes, when = [int(_number(quote[k])) for k in ("bs", "as")], _seconds(quote["t"])
+        bid, ask = (_whole(number(quote[k]), r) for k, r in (("bp", ROUND_FLOOR), ("ap", ROUND_CEILING)))
+        sizes, when = [int(number(quote[k])) for k in ("bs", "as")], _seconds(quote["t"])
         if when > now + 5:
             raise Failure("clock")
         if not bid or not ask or bid > ask:
@@ -192,7 +101,7 @@ def closed(get, now, funds) -> dict:
         found = [bar for bar in data["bars"].get(name, ()) if market.new_york_day(_seconds(bar["t"])) == day]
         if len(found) != 1:
             raise Failure("quote")
-        price = _whole(_number(found[0]["c"]), ROUND_FLOOR)
+        price = _whole(number(found[0]["c"]), ROUND_FLOOR)
         if not price:
             raise Failure("quote")
         rows[role] = {"bid": price, "ask": price, "bidSize": 0, "askSize": 0, "time": end, "halted": False}
@@ -223,14 +132,14 @@ def events(get, first: date, today: date) -> list:
             if not str(first) < day <= str(today):
                 continue
             if kind == "cash_dividends":  # A fund can pay income and gains on the same day.
-                paid[role, day] = paid.get((role, day), 0) + _number(a["rate"])
+                paid[role, day] = paid.get((role, day), 0) + number(a["rate"])
             elif kind in ("forward_splits", "reverse_splits"):
-                ratio = Fraction(_number(a["new_rate"])) / Fraction(_number(a["old_rate"]))
+                ratio = Fraction(number(a["new_rate"])) / Fraction(number(a["old_rate"]))
                 if not ratio:
                     raise Failure("response")
                 rows.append({"fund": role, "kind": "split", "day": day, "new": ratio.numerator, "old": ratio.denominator})
             elif kind in ("cash_mergers", "redemptions", "worthless_removals"):
-                each = 0 if kind == "worthless_removals" else int(_number(a["rate"]) * 10 ** 6)
+                each = 0 if kind == "worthless_removals" else int(number(a["rate"]) * 10 ** 6)
                 rows.append({"fund": role, "kind": "closed", "day": day, "micros": each})
             else:
                 raise Failure("event")
@@ -251,32 +160,14 @@ def look(get, first, now) -> dict:
         raise Failure("response") from None
 
 
-def verify(get):
+def verify():
     """One small request, to learn whether Alpaca accepts the key. It returns no price."""
-    if type(get("/v2/stocks/snapshots", symbols=FUNDS["us"], feed="iex").get(FUNDS["us"])) is not dict:
+    if type(getter(KEY.read())("/v2/stocks/snapshots", symbols=FUNDS["us"], feed="iex").get(FUNDS["us"])) is not dict:
         raise Failure("response")
 
 
-def main() -> int:
-    try:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        require_desktop_user()
-        command, *rest = sys.argv[1:] or [""]
-        if command in ("status", "remove", "verify") and not rest:
-            result = verify(getter(*credentials())) if command == "verify" else {"status": status, "remove": remove}[command]()
-        elif command == "look" and len(rest) == 1:
-            first = None if rest[0] == "new" else date.fromisoformat(rest[0])
-            result = look(getter(*credentials()), first, int(time.time()))
-        else:
-            raise Failure("failed")
-        print(json.dumps(result or {}))
-        return 0
-    except Exception as exc:
-        code = str(exc) if isinstance(exc, Failure) and str(exc) in ERRORS else "failed"
-        print(code, file=sys.stderr)
-        return 1
-
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run({
+        "status": KEY.status, "remove": KEY.remove, "verify": verify,
+        "look": lambda first: look(getter(KEY.read()), None if first == "new" else date.fromisoformat(first),
+                                   int(time.time()))}, ERRORS))

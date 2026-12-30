@@ -45,7 +45,6 @@ RANGES = {"dollars": (1_000, 1_000_000, "an amount from $1,000 to $1,000,000, in
 MISSES = {"price": "The price moved past your limit.", "size": "Nothing was on offer at that moment."}
 QUOTE = {"bid", "ask", "bidSize", "askSize", "time", "halted"}
 MAX_SHARES = 100_000
-NO_AI = "The AI may not read Alpaca’s prices until Alpaca confirms its terms allow it."
 PLAN_AGE = 600  # Seconds a plan can be turned into orders
 
 
@@ -229,7 +228,8 @@ class _Book(Holdings):
         elif kind == "forecast":
             _need(self.setup is not None and not self.stopped and bool(self.marks) and self.marks[-1]["time"] == now)
             _need(d["fund"] in self.setup["funds"] and d["fund"] in self.quotes and market.is_open(now))
-            self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]], d)
+            same = d["by"]["prices"] == self.rules["prices"]
+            self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]] if same else None, d)
         elif kind == "outcome":
             self.forecasts.settle(d)
         elif kind == "deny":
@@ -305,8 +305,9 @@ class StockPaper:
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
-    def __init__(self, home, prices=None, news=list, ask=analyst.ask):
+    def __init__(self, home, prices=None, news=list, ask=analyst.ask, study=None):
         self.prices = prices or market.Invented()
+        self.study = study or self.prices  # What the AI reads and is scored on
         self.rules = policy(self.prices)
         _need(self.prices.id == self.rules["prices"], "These prices need their own ledger.")
         self.path = Path(home) / FILES[self.prices.real]
@@ -396,7 +397,7 @@ class StockPaper:
     def _show(self, book, now):
         return {**book.status(now), "real": self.prices.real, "names": self.prices.names,
                 "source": self.prices.source,
-                "ai": {"on": analyst.on(), "allowed": self.prices.ai, "model": analyst.MODEL}}
+                "ai": {"on": analyst.on(), "source": self.study.source, "model": analyst.MODEL}}
 
     def _fetch(self, fresh=False) -> dict:
         """Ask the price service. Call this before the ledger is locked, because a reply can be slow."""
@@ -421,13 +422,18 @@ class StockPaper:
         return self._show(self._read(), _now())
 
     def _managedCheck(self, _):
-        found = self._fetch()
+        found, note = self._fetch(), ""
+        for fund in self._read().forecasts.ripe(str(found["day"])):
+            try:
+                self.study.load(fund, _now())
+            except ValueError as problem:
+                note = str(problem)  # The account's own prices are still good. Score it another time.
 
         def make(book, now):
             _need(book.setup is not None, "Set up the account first.")
             yield "mark", self._look(book, now, found)
-            yield from book.forecasts.due(self.prices, now)
-        return self._write(make)
+            yield from book.forecasts.due(self.study, now)
+        return {**self._write(make), "note": note}
 
     def _fit(self, book, fund, now):
         """A forecast starts from a price the owner could have had, so the market must be open."""
@@ -441,15 +447,14 @@ class StockPaper:
         """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
         fund = p["fund"]
         _need(isinstance(fund, str) and fund in FUNDS, "Choose a fund.")
-        _need(self.prices.ai, NO_AI)
         _need(analyst.on(), "The AI analyst is off. The guide shows how to turn it on.")
         _need(self._asking.acquire(blocking=False), "The AI is still working on another forecast.")
         try:
-            with self._lock:  # The model is asked outside this lock.
-                began = _now()
-                self._fit(self._read(), fund, began)
-                rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
-                seen, usual = stock_evidence.gather(self.prices, fund, began, rates, self._news(), analyst.HORIZON)
+            began = _now()
+            self._fit(self._read(), fund, began)
+            self.study.load(fund, began)
+            rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
+            seen, usual = stock_evidence.gather(self.study, fund, began, rates, self._news(), analyst.HORIZON)
             _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence. "
                   "Load the Federal Reserve announcements in News & filings, then ask again.")
             digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)
@@ -463,11 +468,11 @@ class StockPaper:
                 quote = book.quotes.get(fund)
                 _need(quote and not quote["halted"] and now - quote["time"] <= market.FRESH,
                       "There is no current price for this fund. Nothing was saved.")
-                yield from book.forecasts.due(self.prices, now)
+                yield from book.forecasts.due(self.study, now)
                 chance = answer["probability"]
                 yield "forecast", {
                     "fund": fund, "due": str(market.after(market.latest(now), analyst.HORIZON)),
-                    "by": {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.prices.id},
+                    "by": {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.study.id},
                     "usual": usual, "evidence": seen, **answer,
                     "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
             return self._write(make)
