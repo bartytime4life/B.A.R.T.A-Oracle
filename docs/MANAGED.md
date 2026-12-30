@@ -54,7 +54,7 @@ The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agre
 
 The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
 
-Each forecast is scored from the close on the day you asked to the close on the due day, dividends included. The day's own close is never part of the evidence, because it is not known yet.
+Each forecast is scored from the close on the day you asked to the close on the due day, dividends included. The day's own close is never part of the evidence, because it is not known yet. If EODHD is missing the due day's close, the forecast waits for it. After ten later closes without it, Oracle takes the day as a sudden market closing and uses the next one.
 
 This too has been tested with invented replies only.
 

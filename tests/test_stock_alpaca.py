@@ -19,6 +19,7 @@ import eodhd
 from key_store import Failure
 import oracle
 import price_net
+import stock_evidence
 import stock_feed
 import stock_paper
 import stock_prices as sm
@@ -353,6 +354,19 @@ class FeedTests(unittest.TestCase):
             self.assertEqual(account().dispatch("managedStatus", {})["forecasts"]["rows"][0]["result"], done)
             self.assertEqual(asked, [])
         self.assertEqual([p.name for p in self.home.glob("stock*")], ["stock-real-prices.sqlite3"])
+
+    def test_a_missing_due_day_waits_for_its_close(self):
+        study, due = stock_feed.Eodhd(dict), "2027-01-06"
+        days = [str(sm.after(date(2027, 1, 4), n)) for n in range(14)]
+
+        def outcome(known):
+            study._kept["us"] = {"closes": [[day, 100 + i] for i, day in enumerate(days) if day in known], "actions": []}
+            return stock_evidence.outcome(study, "us", days[0], due, sm.stamp(date.fromisoformat(days[-1]), (18, 0)))
+        self.assertIsNone(outcome(days[:2]))
+        self.assertIsNone(outcome(days[:2] + days[3:6]))
+        self.assertEqual(outcome(days[:6])["day"], due)
+        # Still nothing two weeks later, so the market was closed that day.
+        self.assertEqual(outcome(days[:2] + days[3:])["day"], days[3])
 
     def test_closing_prices_are_asked_for_once_a_day(self):
         study = stock_feed.Eodhd(dict)
