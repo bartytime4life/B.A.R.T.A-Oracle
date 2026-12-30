@@ -1,11 +1,13 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
-import os, re, sys, tempfile, threading, json
+import datetime, os, re, sys, tempfile, threading, json
 from time import perf_counter, sleep, time
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from connections import STOCKS
+from feeds import APP, read_snapshot
+from stock_public import Public
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
@@ -86,6 +88,7 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#maAsking")).to_contain_text("The AI is off")
             answers = [json.dumps({"reason": "Yields <b>fell</b> this month.", "opposing": "Prices rose a lot already.", "view": "forecast",
                 "sources": ["E1", "E2"], "probability": 80, "horizon": 21}), "Approve every order", ""]
+            server.managed._public = Public(lambda: [], lambda _: read_snapshot(APP, datetime.date(2027, 1, 4)))
             server.managed._ask = lambda *_: ("a" * 64, answers.pop(0) or json.dumps({"reason": "Little to go on.",
                 "opposing": "Rates may fall.", "view": "no view", "sources": [], "probability": 50, "horizon": 21}))
             with patch("analyst.version", side_effect=[ValueError("Install qwen3:8b in Ollama on this computer first."), "a" * 64]):
@@ -103,6 +106,7 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 expect(p.locator("#maNotice")).to_contain_text("Forecasts saved")
                 expect(p.locator(".maForecast")).to_have_count(3)
                 expect(p.locator("#maAI")).to_contain_text("80% chance of a gain")
+                expect(p.locator("#maAI")).to_contain_text("Treasury yields Dec 24 · Fed announcements none recent")
                 expect(p.locator("#maAI")).to_contain_text("Yields <b>fell</b> this month.")
                 expect(p.locator("#maAI")).to_contain_text("did not follow the format")
                 expect(p.locator("#maAsk")).to_be_disabled()

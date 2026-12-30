@@ -22,6 +22,7 @@ import stock_evidence
 import stock_feed
 import stock_paper
 import stock_prices as sm
+from stock_public import Public
 
 NOW = 1799074800  # 2027-01-04 15:00 UTC, 10:00 AM on a Monday in New York
 IDENT, SECRET = "PKTESTTESTTEST" + "0" * 6, "marker" * 7
@@ -319,7 +320,7 @@ class FeedTests(unittest.TestCase):
 
         def account():
             desk = stock_paper.StockPaper(self.home, stock_feed.Alpaca(dict), study=stock_feed.Eodhd(dict), ask=model,
-                                          news=lambda: [{"published": "2026-12-30T12:00:00Z", "title": "Policy statement"}])
+                                          public=Public(lambda: [{"published": "2026-12-30T12:00:00Z", "title": "Policy statement"}], lambda _: []))
             self.addCleanup(desk.close)
             return desk
         desk = account()

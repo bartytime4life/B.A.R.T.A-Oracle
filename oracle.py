@@ -28,6 +28,7 @@ from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
 from stock_feed import Alpaca, Eodhd
 from stock_paper import StockPaper
+from stock_public import Public
 
 WEB = Path(__file__).resolve().parent / "web"
 LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
@@ -329,8 +330,9 @@ class OracleServer(ThreadingHTTPServer):
                 self.fleet_home, self.kalshi,
                 Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
             self.news = NewsDesk(self.fleet_home)
-            self.managed = StockPaper(self.fleet_home, news=self.news.announced)
-            self.market = StockPaper(self.fleet_home, Alpaca(helper_env), news=self.news.announced,
+            public = Public(self.news.announced)
+            self.managed = StockPaper(self.fleet_home, public=public)
+            self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None

@@ -156,6 +156,11 @@ function managed() {
       label: k === "index" ? "Index fund" : yardsticks[k], data: c.rows[k].line.map(v => v / 100), c: lineColors[k] })), v => usd(v, 0));
   }
 
+  // The newest date of each kind of evidence, so stale facts are easy to see.
+  const dated = f => [["prices", "prices"], ["rates", "Treasury yields"], ["news", "Fed announcements"]].map(([kind, name]) =>
+    [name, f.evidence.filter(e => e.kind === kind).map(e => e.date).sort().pop()]).map(([name, last]) =>
+    `${name} ${last ? date(last) : "none recent"}`).join(" · ");
+
   // The AI wrote part of this. It is shown as plain text and labeled as the AI's.
   function opinion(s, f) {
     const has = f.probability !== null, said = f.reply;
@@ -164,6 +169,7 @@ function managed() {
       <p>${has ? `By ${date(f.due)}, dividends included. It usually gains ${f.usual}% of the time.` : esc(f.note)}</p>
       ${said ? `${said.reason ? `<p><b>The AI’s reason</b> · ${esc(said.reason)}</p>` : ""}
         ${said.opposing ? `<p><b>The case against</b> · ${esc(said.opposing)}</p>` : ""}` : ""}
+      <p><small>Newest evidence · ${dated(f)}</small></p>
       <details><summary>Evidence it was given · ${f.evidence.length}</summary>${lines(f.evidence.map(e =>
         [`${date(e.date)} · ${esc(e.source)}${said?.sources.includes(e.id) ? " · used" : ""}`, esc(e.text)]))}</details></article>`;
   }
@@ -177,7 +183,7 @@ function managed() {
         <div class="row"><button type="button" id="maSwitch" ${asking ? "disabled data-off" : ""}>Turn the AI ${s.ai.on ? "off" : "on"}</button>
           <button type="button" id="maAsk" ${why || asking ? "disabled data-off" : ""}>Ask the AI</button></div></div>
       <p id="maAIState" role="status" ${s.ai.on ? "" : "hidden"}></p>
-      <p id="maAsking" role="status">${esc(asking || why || `This can take a few minutes. The AI runs on this computer and never sees your account.${s.real ? " It reads EODHD’s daily closing prices, not the Alpaca prices your orders use." : ""}`)}</p>
+      <p id="maAsking" role="status">${esc(asking || why || `This first loads current yields from the US Treasury and announcements from the Federal Reserve, then can take a few minutes. The AI runs on this computer and never sees your account.${s.real ? " It reads EODHD’s daily closing prices, not the Alpaca prices your orders use." : ""}`)}</p>
       ${latest.map(f => opinion(s, f)).join("")}
       ${scores.length ? `<h3>Has it been right?</h3>${table(["Version", "Asked", "Gave a view", "Scored", "AI error", "Usual rate’s error", "Against the plain mix"],
         scores.map((v, i) => [`${esc(v.by.model)} <small>${esc(v.by.digest.slice(0, 8))} · ${esc(v.by.rules.slice(0, 8))}</small>${i ? "" : "<br><small>Current</small>"}`,

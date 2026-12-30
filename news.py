@@ -388,9 +388,8 @@ class NewsDesk:
         return self._reports[key]
 
     def announced(self) -> list:
-        """Fed announcements already loaded on the page. This never sends a request."""
-        seen = self._recent.get(("newsFed", None))
-        return list(seen[1]["rows"]) if seen else []
+        """The Fed's latest announcements, for the AI analyst. The owner's press on Ask the AI is the opt-in."""
+        return list(self.dispatch("newsFed", {"optIn": True})["rows"])
 
     # Actions
 

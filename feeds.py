@@ -59,7 +59,7 @@ def validated(row: dict, today: date) -> dict:
     return {"date": day.isoformat(), "values": [float(v) for v in values]}
 
 
-def parse_month(raw: bytes, month: str, today: date) -> list[dict]:
+def parse_month(raw: bytes, month: str, today: date, empty: bool = False) -> list[dict]:
     """Accept only the post-February-2025 nominal schema. No forward fills."""
     feed_url(month, today)
     if not 0 < len(raw) <= MAX_BYTES:
@@ -69,7 +69,7 @@ def parse_month(raw: bytes, month: str, today: date) -> list[dict]:
         raise ValueError("Unexpected XML declaration")
     root = ET.fromstring(source)
     entries = root.findall(ATOM + "entry")
-    if root.tag != ATOM + "feed" or not 1 <= len(entries) <= 23:
+    if root.tag != ATOM + "feed" or not (not empty) <= len(entries) <= 23:
         raise ValueError("Expected a nonempty monthly Atom feed")
     rows = []
     for item in entries:
