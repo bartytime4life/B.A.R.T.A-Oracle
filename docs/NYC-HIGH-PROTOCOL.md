@@ -1,6 +1,6 @@
 # New York daily high strategy · NYH1
 
-**Draft for the owner's review. Not locked, and no order counts yet.** Paper orders only. The running [weather study](FORWARD55-PROTOCOL.md) stays unchanged and stays ABSTAIN.
+**Accepted by the owner on December 29, 2026.** Orders count toward the paper test only after the owner locks these rules on the scoreboard. Paper orders only. The running [weather study](FORWARD55-PROTOCOL.md) stays unchanged and stays ABSTAIN.
 
 The question: can Oracle's locked forecast of the Central Park high beat Kalshi's prices after fees? A likely answer is no. Traders see newer forecasts than this one. The test exists to find out.
 
@@ -46,7 +46,7 @@ Changing any choice on this page makes a new version and restarts the count. Res
 
 ## Before the first counted order
 
-1. The owner accepts this page.
+1. The owner accepts this page. Done on December 29, 2026.
 2. Read the open contracts' rules again and compare them with [the check from December 29, 2026](KALSHI-WEATHER.md).
 3. On **Kalshi paper orders**, choose **Lock a strategy's rules**. Enter `NYC high NYH1` as the strategy and paste the text below.
 
