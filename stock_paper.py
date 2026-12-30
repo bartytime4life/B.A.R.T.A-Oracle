@@ -5,7 +5,7 @@ orders. Money is in whole cents. Everything shown is rebuilt from the records ea
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -73,6 +73,9 @@ class _Book(Holdings):
         self.live = False  # True once the saved records are read, so new ones are being written.
         self.forecasts = Forecasts(POLICY["falls"])  # Kept across Start over, so a bad record cannot be cleared.
         self.ai = False  # Off until the owner turns it on. Kept across Start over too.
+        # With real prices the AI is asked on fixed days only, so nobody can pick the good ones.
+        self.weekly = "names" in rules
+        self.turn, self.missed = None, []  # The next day to ask, once the AI was first turned on
         self._clear(0)
 
     def _clear(self, cash):
@@ -190,6 +193,7 @@ class _Book(Holdings):
 
     def apply(self, seq, now, kind, d):
         _need(now >= self.time, "The computer clock moved backwards. Check the system clock.")
+        self.pass_weeks(now)
         if kind == "init":
             _need(seq == 1 and d == self.rules)
         elif kind == "setup":
@@ -206,6 +210,8 @@ class _Book(Holdings):
         elif kind == "ai":
             _need(set(d) == {"on"} and type(d["on"]) is bool)
             self.ai = d["on"]
+            if self.weekly and self.ai and not self.turn:
+                self.turn = market.next_weekly(now)
         elif kind == "mark":
             _need(self.setup is not None)
             self._mark(now, d)
@@ -245,6 +251,15 @@ class _Book(Holdings):
             self.check(self.setup["dollars"] * 100)
         self.time = now
 
+    def pass_weeks(self, now):
+        """Note every asking day that closed without a question. The setup of that time still applies here."""
+        while self.turn and market.stamp(self.turn, market.closing(self.turn)) <= now:
+            funds = self.setup["funds"] if self.setup else []
+            left = [f for f in funds if f not in self.gone and not self.forecasts.asked(f, str(self.turn))]
+            if left:
+                self.missed.append({"day": str(self.turn), "funds": left})
+            self.turn = market.weekly(self.turn + timedelta(days=7))
+
     def _limits(self) -> dict:
         blocked = ""
         try:
@@ -258,6 +273,9 @@ class _Book(Holdings):
                 "dayPct": POLICY["dayLossPct"], "weekPct": POLICY["weekLossPct"]}
 
     def status(self, now):
+        self.pass_weeks(now)
+        today, following = market.latest(now), market.next_weekly(now)
+        due = not self.weekly or today == market.weekly(today)
         rows = [{**o, "state": "expired" if o["state"] == "waiting" and now >= o["expires"] else o["state"]}
                 for o in reversed(self.orders.values())]
         return {"now": now, "open": market.is_open(now), "quotes": self.quotes,
@@ -271,7 +289,8 @@ class _Book(Holdings):
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
                 "forecasts": self.forecasts.status(),
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
-                          and not self.forecasts.asked(f, str(market.latest(now)))] if self.setup else [],
+                          and not self.forecasts.asked(f, str(today))] if self.setup and due else [],
+                "weekly": {"next": str(following), "missed": self.missed[::-1]} if self.weekly else None,
                 "prices": self.rules["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
                 "cash": self.cash, "equity": self.equity(), "past": self.past[::-1],
@@ -445,6 +464,8 @@ class StockPaper:
         _need(not book.stopped, "The account is stopped. Resume it first.")
         _need(fund in book.setup["funds"] and fund not in book.gone, "Your setup does not allow this fund.")
         _need(market.is_open(now), "Ask between 9:30 AM and 4 PM New York time on a trading day.")
+        _need(not book.weekly or market.latest(now) == market.weekly(market.latest(now)), "With real prices the AI is asked "
+              f"only on the first trading day of each week. The next one is {market.next_weekly(now):%B} {market.next_weekly(now).day}.")
         _need(not book.forecasts.asked(fund, str(market.latest(now))), "The AI already looked at this fund today.")
 
     def _managedAI(self, _):

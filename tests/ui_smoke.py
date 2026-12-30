@@ -377,7 +377,7 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
               for f in ("us", "world", "bonds")}
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as keys, patch("oracle.BalanceReader"), \
             OracleServer(Path(tmp), kalshi_balance=True) as server, \
-            patch("stock_paper._now", return_value=1799074800), patch("stock_feed.ask") as helper:
+            patch("stock_paper._now", return_value=1799074800) as clock, patch("stock_feed.ask") as helper:
         keys.return_value.dispatch.return_value = {"window": False, "notice": "", "services": [
             {"service": key, "name": name, "state": "none", "message": "", "where": None, "copies": [], "movable": False}
             for key, name in STOCKS.items()]}
@@ -406,6 +406,17 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click("#maForm button.primary")
             expect(p.locator("#maBody")).to_contain_text("SPYM")
             expect(p.locator("#maAsking")).to_contain_text("The AI is off")
+            expect(p.locator("#maAsk")).to_be_disabled()
+            with patch("analyst.version", return_value="a" * 64):
+                p.click("#maSwitch")
+                expect(p.locator("#maAIState")).to_contain_text("Ready")
+            expect(p.locator("#maAsk")).to_be_enabled()
+            clock.return_value += 9 * 86400
+            for q in quotes.values():
+                q["time"] = clock.return_value
+            p.click("#maCheck")
+            expect(p.locator("#maAsking")).to_contain_text("Next · Jan 19")
+            expect(p.locator("#maMissed summary")).to_have_text("Missed weeks · 2")
             expect(p.locator("#maAsk")).to_be_disabled()
             p.click("#maPlan")
             p.click("#maPlanWrite")
