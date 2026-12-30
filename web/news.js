@@ -212,7 +212,7 @@ function newsPage() {
         Object.entries(fleet.carriers).map(([k, c]) => {
           const now = last.carriers[k], first = fleet.first[k];
           const old = now && Date.parse(last.observed) - Date.parse(now.form) > 365 * 86400000;
-          return [`<b>${esc(k)}</b> ${esc(c.name)}<br><small>${esc(c.scope)}</small>`, now ? num(now.units, 0) + " <small>trucks</small>" : held.includes(k) ? "Held for review" : "Not checked yet",
+          return [`<b>${esc(k)}</b> ${esc(c.name)}<br><small>${esc(c.scope)}</small>`, now ? num(now.units, 0) + " <small>trucks</small>" : held.includes(k) ? `Held for review${last.reasons?.[k] ? `<br><small>${esc(last.reasons[k])}</small>` : ""}` : "Not checked yet",
             now && first.day !== last.observed ? `${sign(now.units - first.units)}${num(now.units - first.units, 0)}<br><small>since ${date(first.day, true)}</small>` : "—",
             now ? date(now.form, true) + (old ? "<br><small>Over a year old</small>" : "") : "—"];
         }))}` : "<p>No counts saved yet.</p>"}

@@ -60,6 +60,8 @@ FILTER = {"group": "fiscal_year", "filters": {
     "time_period": [{"start_date": "2018-10-01", "end_date": "2025-09-30"}],
     "award_type_codes": list("ABCD"), "naics_codes": {"require": ["4841", "4842"]}}}
 FMCSA = "https://data.transportation.gov/Trucking-and-Motorcoaches/Company-Census-File/az4n-8mr2"
+FIELDS = {"legal_name": "legal name", "status_code": "status", "mcs150_date": "form date",
+          "power_units": "truck count", "total_drivers": "driver count"}
 REVENUE = "RevenueFromContractWithCustomerIncludingAssessedTax"
 LIMIT = 12_000_000
 
@@ -208,38 +210,46 @@ def compile_panel(folder, contact=None):
 
 def _carrier(row, symbol, observed):
     normalize = lambda x: re.sub("[^A-Z0-9]", "", x.upper())
-    check(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3])
-            and row["status_code"] == "A", "Review identity or authority")
-    form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
-    check(form <= observed, "Future MCS-150")
+    for field, name in FIELDS.items():
+        value = row.get(field)
+        check(value is not None and value != "", name+" is missing")
+        check(isinstance(value, str), name+" is not text")
+    check(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3]), "legal name differs")
+    check(row["status_code"] == "A", "status is not active")
+    try:
+        form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
+    except ValueError as exc:
+        raise Rejected("form date is unreadable") from exc
+    check(form <= observed, "form date is in the future")
     counts = [row[x].strip() for x in ("power_units", "total_drivers")]
-    check(all(re.fullmatch("[0-9]{1,7}", x) for x in counts), "Invalid census count")
+    for name, count in zip(("truck count", "driver count"), counts):
+        check(re.fullmatch("[0-9]{1,7}", count), name+" is not a number")
     return dict(dot=CARRIERS[symbol][2], form=form.isoformat(), units=int(counts[0]), drivers=int(counts[1]))
 
 
 def snapshot(rows, observed):
     """Read only the reviewed carriers. Never retain contact fields.
 
-    The two original carriers must be present and valid. A problem with any other
-    holds that carrier for the day and does not hide the rest.
+    A problem holds only that carrier for the day, with the reason in fixed words.
+    A reply without any valid carrier is rejected.
     """
     numbers = {spec[2]: symbol for symbol, spec in CARRIERS.items()}
-    results, held = {}, set()
+    results, held = {}, {}
     for row in rows:
-        symbol = numbers.get(row["dot_number"].strip())
+        symbol = numbers.get(str(row["dot_number"]).strip())
         if not symbol:
             continue
         try:
-            check(symbol not in results and symbol not in held, "Duplicate carrier")
+            check(symbol not in results and symbol not in held, "listed twice")
             results[symbol] = _carrier(row, symbol, observed)
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            if symbol in COMPANIES:
-                reason = str(exc) if isinstance(exc, Rejected) else "A field is missing or unreadable"
-                raise Rejected(f"{symbol}: {reason}") from exc
+        except Rejected as exc:
             results.pop(symbol, None)
-            held.add(symbol)
-    check(COMPANIES.keys() <= results.keys(), "Both original carriers required")
-    return results, sorted(CARRIERS.keys() - results.keys())
+            held[symbol] = str(exc)
+    held = {symbol: held.get(symbol, "not in the reply") for symbol in sorted(CARRIERS.keys() - results.keys())}
+    if not results:
+        causes = sorted(set(held.values()))
+        raise Rejected("No valid carrier: "+(causes[0] if len(causes) == 1 else "; ".join(f"{k} {v}" for k, v in held.items())))
+    return results, held
 
 
 def archive_fleet(folder, filename, observed):
@@ -275,13 +285,16 @@ def save_fleet(folder, observed, sha, data, held=(), **extra):
         problems = {}
         for symbol, (before, published) in previous.items():
             if data[symbol]["form"] < before["form"]:
-                problems[symbol] = "Form date regressed"
+                problems[symbol] = "form date is older than before"
             elif published and published == extra.get("published") and data[symbol] != before:
-                problems[symbol] = "Changed values for unchanged release"
-        optional = problems.keys() - COMPANIES.keys()
-        data = {symbol: row for symbol, row in data.items() if symbol not in optional}
+                problems[symbol] = "values changed within one release"
+        data = {symbol: row for symbol, row in data.items() if symbol not in problems}
+        check(data, "No valid carrier: "+"; ".join(f"{k} {v}" for k, v in sorted(problems.items())))
+        reasons = {**(held if isinstance(held, dict) else {}), **problems}
         receipt = dict(source=FMCSA, observed=observed.isoformat(), sha256=sha, carriers=data,
-                       held=sorted({*held, *optional}), **extra)
+                       held=sorted({*held, *problems}), **extra)
+        if reasons:
+            receipt["reasons"] = reasons
         encoded = canonical(receipt)
         if latest and encoded == latest[1]:
             return dict(receipt, repeated=True)
@@ -291,8 +304,6 @@ def save_fleet(folder, observed, sha, data, held=(), **extra):
             last = json.loads(latest[1])
             if "published" in extra and "published" in last:
                 check(extra["published"] >= last["published"], "Publication regressed")
-            for symbol in COMPANIES:
-                check(symbol not in problems, f"{symbol}: {problems.get(symbol)}")
             for symbol, row in data.items():
                 if symbol not in previous:
                     continue  # A new carrier starts with no history

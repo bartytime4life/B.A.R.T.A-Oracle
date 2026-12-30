@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 
 import financing as f
 import fleet_watch as w
+from physical import COMPANIES
 
 
 class FleetTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class FleetTests(unittest.TestCase):
                          metadata={"custom_fields":{"Common Core 3":{"Rights":"public"}}})
         self.rows = [dict(dot_number=c[2],legal_name=c[3],power_units="100",
                           total_drivers="98",status_code="A",mcs150_date="20250101 0000")
-                     for c in w.COMPANIES.values()]
+                     for c in COMPANIES.values()]
 
     def fetch(self,url):
         self.assertIn(url, (w.API,w.META))
@@ -52,7 +53,7 @@ class FleetTests(unittest.TestCase):
         self.assertEqual(r["status"],"HTTP 429")
         self.assertTrue(w.tick(self.folder,self.now+timedelta(hours=23),self.fail)["skipped"])
         self.assertEqual(w.tick(self.folder,self.now+timedelta(days=8),self.fetch)["status"],"REVIEW")
-        self.rows.pop()
+        self.rows.clear()
         with self.assertRaises(ValueError):
             w.collect(self.folder,self.now,self.fetch)
         self.meta["metadata"]["custom_fields"]["Common Core 3"]["Rights"]="restricted"
@@ -68,9 +69,8 @@ class FleetTests(unittest.TestCase):
             (lambda: self.meta.update(id="other"), "Release details: different dataset"),
             (lambda: self.meta["metadata"].clear(), "Release details: a field is missing or unreadable"),
             (lambda: self.meta["metadata"]["custom_fields"]["Common Core 3"].update(Rights="secret"), "Release details: public access is not stated"),
-            (lambda: self.rows.pop(), "Both original carriers required"),
-            (lambda: self.rows[0].update(legal_name="secret"), "ODFL: Review identity or authority"),
-            (lambda: self.rows[0].update(mcs150_date="secret"), "ODFL: A field is missing or unreadable"),
+            (lambda: self.rows.clear(), "No valid carrier: not in the reply"),
+            (lambda: self.rows.append("secret"), "A field is missing or unreadable"),
             (lambda: self.rows.extend(self.rows*9), "Carrier records: unexpected list"),
         ]
         for i,(change,reason) in enumerate(cases):
@@ -101,7 +101,10 @@ class FleetTests(unittest.TestCase):
     def test_unchanged_vintage_cannot_gain_units_or_freshness(self):
         w.collect(self.folder,self.now,self.fetch)
         self.rows[0]["power_units"]="55"
-        self.assertEqual(w.tick(self.folder,self.now+timedelta(days=1),self.fetch)["status"],"REVIEW")
+        self.assertEqual(w.tick(self.folder,self.now+timedelta(days=1),self.fetch)["status"],"OK")
+        latest=w.report(self.folder)["latest"]
+        self.assertNotIn("ODFL",latest["carriers"])
+        self.assertEqual(latest["reasons"]["ODFL"],"values changed within one release")
         self.rows[0]["power_units"]="100"
         w.collect(self.folder,self.now+timedelta(days=4),self.fetch)
         result=w.report(self.folder,date(2025,1,5))
@@ -118,7 +121,7 @@ class FleetTests(unittest.TestCase):
     def test_csv_replay_no_contact_fields(self):
         for i in (1,2):
             text="DOT_NUMBER,LEGAL_NAME,POWER_UNITS,TOTAL_DRIVERS,MCS150_DATE,STATUS_CODE,PHONE\n"
-            for c in w.COMPANIES.values():
+            for c in COMPANIES.values():
                 text+=f"{c[2]},{c[3]},{i},2,2025010{i} 0000,A,private\n"
             (self.folder/f"2025-01-0{i}.csv").write_text(text)
         for _ in range(2):
