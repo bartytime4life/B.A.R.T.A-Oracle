@@ -33,7 +33,7 @@ function managed() {
     minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = seconds => minute.format(new Date(seconds * 1000));
   const side = value => value === "buy" ? "Buy" : "Sell";
-  let working = false, again = false, draft = null, typed = null, asking = "", proposal = null, aiProblem = null;
+  let working = false, again = false, draft = null, typed = null, asking = "", proposal = null, aiProblem = null, aiNew = false, shown = null;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -182,7 +182,7 @@ function managed() {
       : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
     const points = v => v === null ? "—" : num(v, 1);
     return `<section class="card stack" id="maAI"><div class="split"><h2>What the AI expects</h2>
-        <div class="row"><button type="button" id="maSwitch" ${asking ? "disabled data-off" : ""}>Turn the AI ${s.ai.on ? "off" : "on"}</button>
+        <div class="row"><button type="button" id="maSwitch">Turn the AI ${s.ai.on ? "off" : "on"}</button>
           <button type="button" id="maAsk" ${why || asking ? "disabled data-off" : ""}>Ask the AI</button></div></div>
       <p id="maAIState" role="status" ${s.ai.on ? "" : "hidden"}></p>
       <p id="maAsking" role="status">${esc(asking || why || `This first loads current yields from the US Treasury and announcements from the Federal Reserve, then can take a few minutes. The AI runs on this computer and never sees your account.${s.real ? " It reads EODHD’s daily closing prices, not the Alpaca prices your orders use." : ""}`)}</p>
@@ -209,7 +209,7 @@ function managed() {
       ["To pass, both must be better than luck", `Smaller error than the usual rate<br>More than the plain mix, after costs of ${t.costPct}% each way`],
       ["How sure", `${t.sure}%${t.tries > 1 ? `, shared by ${t.tries} tries, so this one is stricter` : ""}`],
       ["Usual rate of a gain", Object.entries(t.usual).map(([k, v]) => `${esc(s.choices.funds[k])} ${v}%`).join("<br>")]]);
-    const [now, ...old] = w.tests, again = now && (w.changed || now.state !== "running");
+    const [now, ...old] = w.tests, again = now && (w.changed || aiNew || now.state !== "running");
     const version = t => `${esc(t.by.model)} ${esc(t.by.digest.slice(0, 8))} · ${esc(t.by.rules.slice(0, 8))}`;
     const lock = `<form id="maLock" class="stack"><label class="labCheck"><input type="checkbox" required> I understand that this test cannot be changed afterwards.</label>
       <div><button class="primary">Lock ${now ? "a new" : "this"} test</button></div></form>
@@ -221,7 +221,7 @@ function managed() {
           ...(now.earliest ? [["Earliest end", date(now.earliest, true)]] : []),
           ...(now.done ? [["Average so far", `Error ${num(Math.abs(now.edge), 1)} ${now.edge > 0 ? "smaller" : "larger"} than the usual rate’s<br>${now.gain > 0 ? "+" : ""}${num(now.gain, 2)}% against the plain mix`]] : [])])}</div>
         <details><summary>What was locked</summary>${terms(now)}</details>
-        ${again ? `<div class="note">${w.changed ? "Oracle’s rules for the AI changed, so this test no longer fits." : "You can start another try."} A new test starts from zero and is stricter.</div>${lock}` : ""}`
+        ${again ? `<div class="note">${w.changed || aiNew ? "The AI model or Oracle’s rules for it changed, so this test no longer fits." : "You can start another try."} A new test starts from zero and is stricter.</div>${lock}` : ""}`
       : `<p>Lock what counts as success before the first forecast, so nobody can move the goal later.</p>${terms(w.terms)}${lock}`}
       ${old.length ? `<details><summary>Earlier tests · ${old.length}</summary>${lines(old.map(t => [version(t),
         `${t.state === "running" ? "Replaced" : states[t.state][0]} · ${t.done} of ${t.periods}`]))}</details>` : ""}
@@ -239,7 +239,11 @@ function managed() {
     if (!s.ai.on) return;
     if (aiProblem !== null) return show();
     try {
-      aiProblem = (await ask("managedAI")).problem;
+      const found = await ask("managedAI"), before = aiNew;
+      if (s !== shown) return;  // The account changed meanwhile, and its own check follows.
+      aiProblem = found.problem;
+      if (!aiProblem) aiNew = found.changed;
+      if (aiNew !== before && view.isConnected && !working) return render(s);  // Offer a new test, or stop offering one.
     } catch {
       return;  // Asking the AI will say what is wrong.
     }
@@ -347,6 +351,7 @@ function managed() {
   }
 
   function render(s) {
+    shown = s;
     if (!s.setup || again) {
       top.innerHTML = "";
       body.innerHTML = invented(s) + form(s) + past(s);
@@ -407,6 +412,8 @@ function managed() {
     if ($("#maLock")) $("#maLock").onsubmit = e => {
       e.preventDefault();
       e.stopPropagation();
+      aiProblem = null;
+      aiNew = false;
       send("managedLock", { confirm: "lock" }, () => "Test locked. It cannot be changed.");
     };
     checkAI(s);

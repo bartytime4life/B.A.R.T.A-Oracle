@@ -270,8 +270,9 @@ class _Book(Holdings):
 
     def trials(self, now) -> list:
         """Every locked test and where it stands, newest first."""
-        return [ai_test.progress(t, list(self.forecasts.rows.values()), POLICY["falls"], market.next_weekly(now))
-                for t in self.tests[::-1]]
+        rows, ends = list(self.forecasts.rows.values()), [t["id"] for t in self.tests[1:]] + [None]
+        return [ai_test.progress(t, rows, POLICY["falls"], market.next_weekly(now), end)
+                for t, end in list(zip(self.tests, ends))[::-1]]
 
     def lockable(self, by, now) -> bool:
         """A test can be locked once per version of the AI, and again only after the last one has ended."""
@@ -317,7 +318,7 @@ class _Book(Holdings):
                 "weekly": {"next": str(following), "missed": self.missed[::-1],
                            "tests": self.trials(now), "terms": ai_test.terms(len(self.tests) + 1, {}, analyst.HORIZON),
                            "earliest": ai_test.earliest(following, ai_test.PERIODS, analyst.HORIZON),
-                           # The model file is checked again when a forecast is made.
+                           # managedAI also checks the model file, which only Ollama knows.
                            "changed": bool(self.tests) and self.tests[-1]["by"]["rules"] != rules()} if self.weekly else None,
                 "prices": self.rules["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
@@ -499,7 +500,12 @@ class StockPaper:
 
     def _managedAI(self, _):
         """Whether the model on this computer could answer now. Nothing is saved, and the model is not asked."""
-        return {"problem": analyst.problem()}
+        try:
+            by = self._by(analyst.version(wait=5))
+        except ValueError as found:
+            return {"problem": str(found), "changed": False}
+        tests = self._read().tests
+        return {"problem": "", "changed": bool(tests) and tests[-1]["by"] != by}
 
     def _managedAISwitch(self, p):
         _need(type(p["on"]) is bool, "Choose on or off.")

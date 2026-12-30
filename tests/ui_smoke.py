@@ -438,6 +438,23 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 q["time"] = clock.return_value
             p.click("#maCheck")
             expect(p.locator("#maAsking")).to_contain_text("Next · Jan 19")
+            gate = threading.Event()
+            with patch("analyst.version", side_effect=lambda **_: gate.wait(10) and "b" * 64):  # Another model file
+                for _ in range(2):
+                    p.click("#maSwitch")
+                expect(p.locator("#maSwitch")).to_have_text("Turn the AI off")
+                p.click("#maSwitch")  # Off again before the slow check of the model has answered
+                expect(p.locator("#maSwitch")).to_have_text("Turn the AI on")
+                with p.expect_response(lambda r: "changed" in r.text()):
+                    gate.set()
+                p.wait_for_timeout(200)
+                expect(p.locator("#maSwitch")).to_have_text("Turn the AI on")
+                p.click("#maSwitch")
+                expect(p.locator("#maTest")).to_contain_text("no longer fits")
+                p.check("#maLock input")
+                p.click("#maLock button")
+                expect(p.locator("#maTest")).to_contain_text("shared by 2 tries")
+                expect(p.locator("#maLock")).to_have_count(0)
             expect(p.locator("#maMissed summary")).to_have_text("Missed weeks · 2")
             expect(p.locator("#maAsk")).to_be_disabled()
             p.click("#maPlan")
