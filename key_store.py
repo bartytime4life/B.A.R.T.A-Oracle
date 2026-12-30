@@ -17,7 +17,7 @@ import sys
 FOLDER = ".barta-oracle-kalshi"
 ID_FILE, OLD_ID_FILE, KEY_FILE = "kalshi.key-id.txt", "key-id.txt", "kalshi.key"
 CHOICE_FILE = "use.txt"  # Which copy to use: "store", "folder" or "ask". Not a secret.
-SERVICES = {"kalshi": "Kalshi"}
+SERVICES = {"kalshi": "Kalshi", "alpaca": "Alpaca paper"}
 PLACES = ("store", "folder")
 KEY_LIMIT = 16384
 

@@ -12,8 +12,10 @@ import subprocess
 import sys
 import threading
 
+import alpaca
 from key_store import ERRORS, Failure, PLACES, SERVICES
 import sec_contact
+import stock_feed
 
 ROOT = Path(__file__).resolve().parent
 SESSION = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
@@ -22,7 +24,8 @@ WINDOW_FAILED = ("The setup window could not open. Install python3-gi, gir1.2-gt
                  "python3-cryptography, then try again.")
 FAILED = "The key could not be checked. Try again."
 CONTACT_FAILED = "The SEC contact could not be removed. Try again."
-WINDOWS = {"kalshi": "key_window.py", "sec": "contact_window.py"}
+WINDOWS = {"kalshi": "key_window.py", "sec": "contact_window.py", "alpaca": "alpaca_window.py"}
+SAVED = {"kalshi": "Key saved.", "sec": "SEC contact saved.", "alpaca": "Paper key saved."}
 
 
 class Refused(Exception):
@@ -78,6 +81,21 @@ class Connections:
         return {"state": found["code"] if found["code"] in ("saved", "none") else "attention",
                 "message": found["message"], "where": found["where"], "copies": [], "movable": False}
 
+    @staticmethod
+    def _alpaca(command) -> dict:
+        try:
+            return stock_feed.ask(command, env=helper_env())
+        except ValueError as problem:
+            raise Refused(str(problem)) from None
+
+    def _paper_key(self) -> dict:
+        try:
+            state, message = "saved" if self._alpaca("status") == {"code": "saved"} else "attention", alpaca.ERRORS["failed"]
+        except Refused as refused:
+            state, message = "none" if str(refused) == alpaca.ERRORS["none"] else "attention", str(refused)
+        return {"state": state, "message": message if state == "attention" else "",
+                "where": "store" if state == "saved" else None, "copies": [], "movable": False}
+
     def _window_open(self) -> bool:
         if self._window is None:
             return False
@@ -92,8 +110,10 @@ class Connections:
     def dispatch(self, action: str, payload: dict) -> dict:
         """Accept only the exact fields each action needs, so no key can be sent."""
         extra = {"connections": {}, "connectionAdd": {}, "connectionMove": {"confirm": ("move",)},
-                 "connectionRemove": {"confirm": ("remove",)}, "connectionChoose": {"use": PLACES}}[action]
-        services = tuple(WINDOWS if action in ("connectionAdd", "connectionRemove") else SERVICES)
+                 "connectionRemove": {"confirm": ("remove",)}, "connectionChoose": {"use": PLACES},
+                 "connectionCheck": {}}[action]
+        services = {"connectionCheck": ("alpaca",), "connectionMove": ("kalshi",),
+                    "connectionChoose": ("kalshi",)}.get(action, tuple(WINDOWS))
         fields = {} if action == "connections" else {"service": services, **extra}
         if set(payload) != set(fields) or any(
                 type(payload[k]) is not str or payload[k] not in allowed for k, allowed in fields.items()):
@@ -115,12 +135,17 @@ class Connections:
                 except OSError:
                     raise Refused(WINDOW_FAILED) from None
                 busy = True
-                self._saved = "Key saved." if payload["service"] == "kalshi" else "SEC contact saved."
+                self._saved = SAVED[payload["service"]]
             elif action == "connectionRemove" and payload["service"] == "sec":
                 try:
                     sec_contact.remove()
                 except Failure as failure:
                     raise Refused(sec_contact.MESSAGES.get(str(failure), CONTACT_FAILED)) from None
+            elif action == "connectionCheck":
+                self._alpaca("verify")
+                self._notice = "Alpaca accepted the paper key."
+            elif action == "connectionRemove" and payload["service"] == "alpaca":
+                self._alpaca("remove")
             elif action == "connectionRemove":
                 self._run("remove")
             elif action == "connectionMove":
@@ -131,6 +156,7 @@ class Connections:
                 return {"window": True, "notice": "", "services": []}
             return {"window": False, "notice": self._notice, "services": [
                 {"service": "kalshi", "name": SERVICES["kalshi"], **self._status()},
+                {"service": "alpaca", "name": "Alpaca paper account", **self._paper_key()},
                 {"service": "sec", "name": "SEC contact", **self._contact()}]}
         finally:
             self._lock.release()

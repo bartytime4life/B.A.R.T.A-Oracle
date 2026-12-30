@@ -1,6 +1,6 @@
 # Managed account
 
-Set up a pretend account that Oracle will learn to manage. **All prices on this page are invented** until the owner picks a price service ([#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89)). The funds have made-up names such as DEMO-US. Results say nothing about real investing. **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
+Set up a pretend account that Oracle will learn to manage. By default all prices are **invented** and the funds have made-up names such as DEMO-US, so results say nothing about real investing. The Linux desktop app can also run a second account on [real prices](#real-prices). **Oracle cannot place a real order.** See the [direction](DIRECTION.md) for what comes next.
 
 ## Set it up
 
@@ -20,6 +20,30 @@ Only you can set these. They stay fixed while the account runs, because changing
 The largest acceptable loss is a planning limit, not a promise. Oracle assumes a very bad market could cut US stock funds by 55%, funds outside the US by 60% and US bond funds by 20%. These are its own round numbers. A real fall could be worse.
 
 **Stop account** blocks new activity. Only you can resume it.
+
+## Real prices
+
+On the Linux desktop app, a second account uses current prices from [Alpaca](https://alpaca.markets) with pretend money. It has its own file and never mixes with the invented one. This has been tested with invented replies only. The first check with a real key is still to come.
+
+1. [Create a free Alpaca account](https://app.alpaca.markets/signup). Paper trading is enough. Switch to **Paper Trading** and make a new key. Alpaca shows the secret once.
+2. In Oracle, open **Connections** and choose **Add key** under **Alpaca paper account**. A separate window takes the key and saves it in your desktop password store. It accepts only paper key IDs, which start with PK. Never paste a key into a browser page or chat.
+3. Choose **Check connection**, then open **Managed account** and choose **Real prices**.
+
+| Kind of fund | Real fund |
+|---|---|
+| US large companies | SPYM, an S&P 500 fund |
+| Companies outside the US | VXUS |
+| US bonds | BND |
+
+These were picked because they are broad and a share costs under about $100, so small accounts can follow the mix in whole shares. This is not advice.
+
+- **One exchange.** While the market is open, prices and sizes come from IEX only. Another exchange may have a better price, so a fill here is an estimate.
+- **Market closed.** Oracle shows the last closing price from all US exchanges, about 20 minutes after the close. Nothing can fill on it.
+- **Refused prices.** Oracle saves nothing if a price is missing, over a minute old, ahead of your clock, or has a gap over 1%. The free plan does not say outright that a fund is halted. Oracle relies on these checks instead.
+- **Dividends and splits** come from Alpaca too, which [does not promise when they appear](https://docs.alpaca.markets/us/reference/corporateactions-1). A dividend reported after another one for the same fund and day is missed. A merger into another fund or a new ticker stops price checks until Oracle is updated.
+- **Requests.** Oracle asks only when you press a button. It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account.
+- **What is saved.** Only the prices each check used, in `stock-real-prices.sqlite3` and any backups you make. Alpaca's [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) and [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) limit prices to personal use. Do not publish or share them.
+- **The AI is off here.** The data agreement restricts giving prices to AI tools and bars using them to evaluate one. It may not cover a free brokerage plan, but the terms are not clear. Oracle keeps the AI away from these prices until Alpaca confirms.
 
 ## Place an order
 
@@ -103,9 +127,9 @@ Both trade only at prices saved while the market was open, so check prices regul
 
 ## Records and backups
 
-Records are saved in `stock-practice.sqlite3`, in the same [folder as the main ledger](STORAGE.md#start-and-stop), and apart from the LAB desk and Kalshi paper orders. The file is created when you first open the page. It is not encrypted. Every record is linked to the one before it and checked each time. This finds accidental edits, but the computer's owner could still rewrite the file.
+Records are saved in `stock-practice.sqlite3`, or `stock-real-prices.sqlite3` for real prices, in the same [folder as the main ledger](STORAGE.md#start-and-stop), and apart from the LAB desk and Kalshi paper orders. The file is created when you first open the page. It is not encrypted. Every record is linked to the one before it and checked each time. This finds accidental edits, but the computer's owner could still rewrite the file.
 
-**Back up this account** saves a checked copy in the `backups` folder. To restore, stop Oracle, move the current file aside, and copy the backup into its place as `stock-practice.sqlite3`.
+**Back up this account** saves a checked copy in the `backups` folder. To restore, stop Oracle, move the current file aside, and copy the backup into its place under the same name. Backups of the real price account start with `Managed-real`.
 
 ## Test it
 

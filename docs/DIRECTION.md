@@ -35,11 +35,11 @@ News, filings and posts are data. Text inside them is never an instruction to th
 Each stage works before the next one starts.
 
 1. **Account setup.** Amount, goal, years, largest loss, cash reserve and funds. A few broad index funds and cash.
-2. **Paper ledger.** Whole shares, limit orders, regular hours, one approval per order ([#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91)). It runs on invented prices, labeled as invented, until the owner picks a price service ([#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89)).
+2. **Paper ledger.** Whole shares, limit orders, regular hours, one approval per order ([#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91)). It runs on invented prices, labeled as invented, with a separate account for real ones.
 3. **Plain mix.** A fixed mix that rebalances by rule. The AI has to beat this.
 4. **AI analyst.** Forecasts are saved before the outcome and scored against how often the event usually happens.
 5. **Proposed plan.** Code turns forecasts into orders that wait for approval.
-6. **Real prices, still pretend money.** The count that matters starts here ([#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90), [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92)).
+6. **Real prices, still pretend money.** The account can run on [Alpaca's prices](MANAGED.md#real-prices). The AI may not read them until Alpaca confirms its terms allow it, so the count that matters has not started ([#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90), [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92)).
 7. **Real orders.** Not approved.
 
 ## How success is measured

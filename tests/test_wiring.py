@@ -19,7 +19,7 @@ PREFIX = "globalThis.EquitAI="
 OPTIONAL = {
     "chronology_check.py": {"numpy", "scipy"}, "ghost_check.py": {"numpy", "scipy"},
     "kalshi_balance.py": {"cryptography"}, "linux_desktop.py": {"gi"},
-    "key_store.py": {"cryptography", "gi"}, "key_window.py": {"gi"}, "contact_window.py": {"gi"},
+    "key_store.py": {"cryptography", "gi"}, "key_window.py": {"gi"}, "contact_window.py": {"gi"}, "alpaca_window.py": {"gi"},
     "statement16_check.py": {"numpy", "scipy"}, "statement_review.py": {"lxml"},
     "trajectory_replication.py": {"numpy", "scipy"},
 }

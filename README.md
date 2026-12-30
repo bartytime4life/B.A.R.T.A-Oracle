@@ -7,7 +7,7 @@
 - You can place [paper orders on real Kalshi contracts](docs/KALSHI-PAPER.md), one approval at a time, with limits, a stop button and a scoreboard.
 - You can lock forecasts before the outcome and score them, and read current company filings and Federal Reserve news.
 - You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
-- You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits, get a proposed plan, approve practice orders one at a time on invented prices, and compare the result with a plain mix and an index fund.
+- You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits, get a proposed plan, approve practice orders one at a time on invented prices, or on [real ones](docs/MANAGED.md#real-prices) in the Linux desktop app, and compare the result with a plain mix and an index fund.
 
 **What does not work yet:** the managed account has no real prices, and the AI analyst has not been tried with a live model. No strategy here has shown an edge.
 

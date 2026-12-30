@@ -357,12 +357,58 @@ def check_private_view(browser):
             server.shutdown()
 
 
+def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """The second account, with a stand-in for the price helper. Nothing is requested from Alpaca."""
+    quotes = {f: {"bid": 7_999, "ask": 8_001, "bidSize": 300, "askSize": 300, "time": 1799074800, "halted": False}
+              for f in ("us", "world", "bonds")}
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections"), patch("oracle.BalanceReader"), \
+            OracleServer(Path(tmp), kalshi_balance=True) as server, \
+            patch("stock_paper._now", return_value=1799074800), patch("stock_feed.ask") as helper:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(5000)
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:managed"]')
+            expect(p.locator("#maInvented")).to_be_visible()
+            p.click('[data-prices="real"]')
+            expect(p.locator("#maReal")).to_contain_text("one exchange")
+            expect(p.locator("#maInvented")).to_have_count(0)
+            helper.assert_not_called()
+            helper.side_effect = ValueError("No Alpaca paper key is set up. Open Connections to add one.")
+            p.click("#maForm button.primary")
+            expect(p.locator("#maNotice")).to_contain_text("Open Connections")
+            helper.side_effect = None
+            helper.return_value = {"quotes": quotes, "actions": []}
+            p.click("#maForm button.primary")
+            expect(p.locator("#maBody")).to_contain_text("SPYM")
+            expect(p.locator("#maAsking")).to_contain_text("may not read Alpaca")
+            expect(p.locator("#maAsk")).to_be_disabled()
+            p.click("#maPlan")
+            p.click("#maPlanWrite")
+            p.locator('.maOrder [data-do="approve"]').first.click()
+            expect(p.locator("#maNotice")).to_contain_text("Paper order filled")
+            for width in (390, 820, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+                if shots:
+                    p.screenshot(path=f"{shots}/real-{width}.png", full_page=True)
+            p.click('[data-prices="invented"]')
+            expect(p.locator("#maForm")).to_be_visible()
+            expect(p.locator("#maInvented")).to_be_visible()
+            print("PASS real prices, synthetic helper")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_connections(browser):
     # Substitute the helpers. No window, password store or operator file is opened.
-    def reply(state="none", window=False, notice="", **changes):
+    def reply(state="none", window=False, notice="", paper="none", **changes):
         service = dict(service="kalshi", name="Kalshi", state=state, message="", where=None, copies=[], movable=False)
         contact = dict(service="sec", name="SEC contact", state="none", message="", where=None, copies=[], movable=False)
-        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}, contact])
+        stocks = {**contact, "service": "alpaca", "name": "Alpaca paper account", "state": paper}
+        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}, stocks, contact])
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, \
             patch("oracle.BalanceReader") as reader, OracleServer(Path(tmp), kalshi_balance=True) as server:
         server.balance_ready = False
@@ -413,6 +459,19 @@ def check_connections(browser):
             p.once("dialog", accept)
             p.click('[data-key="remove"]')
             expect(p.locator("#cnNotice")).to_contain_text("did not cancel it at Kalshi")
+            paper = p.locator("#cn-alpaca")
+            expect(paper.locator('[data-paper="Check"]')).to_have_count(0)
+            send.side_effect = [reply(window=True), reply(paper="saved", notice="Paper key saved."),
+                                reply(paper="saved", notice="Alpaca accepted the paper key."), reply()]
+            p.click('[data-paper="Add"]')
+            expect(paper).to_contain_text("Desktop password store")
+            p.click('[data-paper="Check"]')
+            expect(p.locator("#cnNotice")).to_have_text("Alpaca accepted the paper key.")
+            assert send.call_args.args == ("connectionCheck", {"service": "alpaca"})
+            p.once("dialog", accept)
+            p.click('[data-paper="Remove"]')
+            expect(paper).to_contain_text("Not set up")
+            assert send.call_args.args == ("connectionRemove", {"service": "alpaca", "confirm": "remove"})
             print("PASS connections, synthetic helpers")
         finally:
             p.close()
@@ -1438,6 +1497,7 @@ if __name__=='__main__':
             b=pw.chromium.launch(executable_path=os.getenv('ORACLE_TEST_BROWSER') or None)
             check_private_view(b)
             check_connections(b)
+            check_real_prices(b)
             check_cpi_lock(b)
             check_managed(b)
             check_paper_orders(b)

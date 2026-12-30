@@ -58,8 +58,8 @@ function connectionsPage() {
       setTimeout(() => { if (view.isConnected) send("connections"); }, 1500);
       return;
     }
-    list.innerHTML = data.services.map(s => s.service === "sec" ? contactCard(s) : card(s)).join("");
-    data.services.forEach(s => s.service === "sec" ? connectContact(s) : connect(s));
+    list.innerHTML = data.services.map(s => s.service === "sec" ? contactCard(s) : s.service === "alpaca" ? paperCard(s) : card(s)).join("");
+    data.services.forEach(s => s.service === "sec" ? connectContact(s) : s.service === "alpaca" ? connectPaper(s) : connect(s));
   }
 
   function card(s) {
@@ -86,6 +86,28 @@ function connectionsPage() {
         <div class="row"><button type="button" data-key="check" disabled>Check connection</button></div>
         <p class="cnResult" role="status">Sends one balance request to Kalshi. No amounts are shown here.</p>` : ""}
     </section>`;
+  }
+
+  function paperCard(s) {
+    const [label, color] = connectionStates[s.state], saved = s.state === "saved";
+    return `<section class="card stack" id="cn-alpaca">
+      <div class="split"><h2>${esc(s.name)}</h2>${tag(label, color)}</div>
+      <p class="cnAbout">${saved ? "Oracle uses this key only to read stock prices for the managed account."
+        : s.state === "none" ? "Add a free paper account key to use real stock prices with pretend money." : esc(s.message)}</p>
+      ${saved ? lines([["Kept in", keyPlaces.store]]) : `<p><a href="https://app.alpaca.markets/signup" target="_blank" rel="noopener noreferrer">Create a paper account</a>. Never use a live trading key here.</p>`}
+      <div class="row"><button type="button" class="primary" data-paper="Add">${saved ? "Replace key" : "Add key"}</button>
+        ${saved ? `<button type="button" data-paper="Check">Check connection</button>` : ""}
+        ${s.state === "none" ? "" : `<button type="button" data-paper="Remove">Remove key</button>`}</div></section>`;
+  }
+
+  function connectPaper({ service }) {
+    $("#cn-alpaca").querySelectorAll("[data-paper]").forEach(el => {
+      const action = "connection" + el.dataset.paper, removing = el.dataset.paper === "Remove";
+      el.onclick = () => {
+        if (!removing || window.confirm("Remove the paper key from this computer? It keeps working at Alpaca until you delete it there."))
+          send(action, removing ? { service, confirm: "remove" } : { service });
+      };
+    });
   }
 
   // The server never sends the address, so this can only say whether one is saved.
