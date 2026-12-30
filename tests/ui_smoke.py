@@ -1031,7 +1031,9 @@ def check_center(p, go, online, check_size):
     from test_forward55 import AT, fake
     with tempfile.TemporaryDirectory() as temp:
         home=Path(temp)
-        field55.collect(home,fake,lambda:AT)
+        empty=b'{"properties":{"stationId":"KNYC","timestamp":"2027-01-05T14:51:00+00:00",' \
+            b'"temperature":{"unitCode":"wmoUnit:degC","value":null,"qualityControl":"Z"}}}'
+        field55.collect(home,lambda url:empty if url==field55.sources.BULLETINS["hourly"] else fake(url),lambda:AT)
         sample=field55.report(home,AT)
     with patch("field55.report",return_value=sample), patch("field55.scheduler",return_value="off") as timer, \
             patch("field55.collect",return_value={"forecast":"unchanged"}) as collector:
@@ -1042,6 +1044,7 @@ def check_center(p, go, online, check_size):
         expect(p.locator("#top [data-action=export]")).to_have_count(0)
         if online:
             expect(p.locator("#fc55")).to_contain_text("59°F")
+            expect(p.locator("#fc55 .fcStation")).to_contain_text("The reading has no temperature.")
             p.click("#fcRun")
             expect(p.locator("#fcMessage")).to_contain_text("1 feeds checked")
             collector.assert_called_once()

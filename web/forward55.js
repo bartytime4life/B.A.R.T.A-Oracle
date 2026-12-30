@@ -41,6 +41,7 @@ function forward55() {
         <div class="split"><strong>${label}</strong>${tag(esc(f.result),["recorded","unchanged"].includes(f.result)?"green":"gold")}</div>
         <span class="fcWait" data-ready="${esc(f.ready)}"></span>
         <small>Last successful check<br>${f.success?esc(localClock(f.success)):"None recorded"}</small>
+        ${f.reason?`<small>${esc(f.reason)}.</small>`:""}
         ${f.result==="partial"?"<small>Partial report only. No settlement.</small>":""}</div>`;
     });
     const backup=s.backup?esc(localClock(s.backup)):"No copy detected";

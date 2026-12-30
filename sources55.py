@@ -12,7 +12,7 @@ from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler, Requ
 from zoneinfo import ZoneInfo
 
 from event_sources import bulletin, plain, utc
-from physical import canonical, digest, require
+from physical import canonical, check, digest, require
 
 DAY = timedelta(days=1)
 NWS = "https://forecast.weather.gov/product.php?site=OKX&issuedby={}&product={}&format=txt&version=1&glossary=0"
@@ -122,8 +122,13 @@ def nws(kind,raw):
         t = props["temperature"]
         v = t["value"]
         stamp = datetime.fromisoformat(props["timestamp"])
-        require(props["stationId"]=="KNYC" and t["unitCode"]=="wmoUnit:degC" and t["qualityControl"] in ("V","C","S")
-                and stamp.tzinfo and type(v) in (int,float) and -65 < v < 60,"Invalid station reading")
+        # The same rule as before, one check at a time, so a rejected reading can say why.
+        check(props["stationId"]=="KNYC","The reading is from another station")
+        check(stamp.tzinfo,"The reading has no time zone")
+        check(v is not None,"The reading has no temperature")
+        check(t["unitCode"]=="wmoUnit:degC","The temperature unit is not Celsius")
+        check(type(v) in (int,float) and -65 < v < 60,"The temperature is not a plausible number")
+        check(t["qualityControl"] in ("V","C","S"),"The agency's quality code is not accepted")
         return dict(day=str(stamp.astimezone(eastern()).date()),station="KNYC",issued=None, observed=utc(stamp),
                     value=v,unit="°C",method="Station observation only",quality=t["qualityControl"])
     text = unescape(raw.decode("utf-8")).upper().replace("\r","")
@@ -243,7 +248,7 @@ def observation(name, url, raw, received):
                 "Invalid partial report clock")
         raise
     clock = item["issued"] or item.get("observed")
-    require(not clock or datetime.fromisoformat(clock)<=datetime.fromisoformat(received), "Observation is in the future")
+    check(not clock or datetime.fromisoformat(clock)<=datetime.fromisoformat(received), "The time given is in the future")
     require(item["day"]<=received[:10] or name=="forecast","Future reference")
     if name=="climate":
         # The previous complete report can still be current while awaiting a new one.

@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import timedelta
 from email.utils import format_datetime
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -83,6 +84,48 @@ class Station(unittest.TestCase):
         self.assertIsNone(data["station"]["feeds"]["forecast"]["success"])
         self.assertIn("forecast",self.run_once(AT+timedelta(hours=1)))
         self.assertEqual(f.audit(self.home)["locks"],1)
+
+    def test_rejected_hourly_reading_records_which_check_failed(self):
+        def reading(**change):
+            t=dict(unitCode="wmoUnit:degC",value=4.4,qualityControl="V")
+            props=dict(stationId="KNYC",timestamp="2027-01-05T14:51:00+00:00",temperature=t)
+            for key,value in change.items():
+                (t if key in t else props)[key]=value
+            return json.dumps(dict(properties=props)).encode()
+        cases=[(reading(value=None,qualityControl="Z"),"The reading has no temperature"),
+               (reading(qualityControl="Z"),"The agency's quality code is not accepted"),
+               (reading(unitCode="wmoUnit:degF"),"The temperature unit is not Celsius"),
+               (reading(value=True),"The temperature is not a plausible number"),
+               (reading(value=60),"The temperature is not a plausible number"),
+               (reading(stationId="KJFK"),"The reading is from another station"),
+               (reading(timestamp="2027-01-05T14:51:00"),"The reading has no time zone"),
+               (reading(timestamp="private words"),"The reply did not pass its checks"),
+               (reading(timestamp="2027-01-06T14:51:00+00:00"),"The time given is in the future"),
+               (b"private words","The reply is unreadable or a field is missing"),
+               (b"{}","The reply is unreadable or a field is missing")]
+        for raw,reason in cases:
+            with self.subTest(reason=reason), TemporaryDirectory() as folder:
+                def provider(url):
+                    return raw if url==src.BULLETINS["hourly"] else fake(url)
+                result=f.collect(Path(folder),provider,lambda:AT,weather_only=True)
+                self.assertEqual(result,{"forecast":"recorded","climate":"rejected","hourly":"rejected"})
+                data=f.report(Path(folder),AT)
+                self.assertEqual(data["runs"][-1]["reasons"]["hourly"],reason)
+                self.assertNotIn("private words",json.dumps(data))
+                self.assertEqual(data["station"]["feeds"]["hourly"]["reason"],reason)
+                self.assertIsNone(data["station"]["feeds"]["forecast"]["reason"])
+                self.assertIn("Hourly rejected at the last check. "+reason+".",station.summary(data))
+                self.assertEqual(f.audit(Path(folder))["locks"],1)
+
+    def test_reason_clears_after_a_good_reading_and_old_runs_have_none(self):
+        body=json.dumps(dict(properties=dict(stationId="KNYC",timestamp="2027-01-05T14:51:00+00:00",
+                        temperature=dict(unitCode="wmoUnit:degC",value=4.4,qualityControl="V")))).encode()
+        self.run_once(provider=lambda url:b"bad")
+        self.run_once(AT+timedelta(minutes=30),lambda url:body if url==src.BULLETINS["hourly"] else fake(url))
+        feeds=f.report(self.home,AT+timedelta(minutes=30))["station"]["feeds"]
+        self.assertEqual((feeds["hourly"]["result"],feeds["hourly"]["reason"]),("recorded",None))
+        old=dict(stamp=AT.isoformat(),results={"hourly":"rejected"})
+        self.assertIsNone(station.describe(AT,[old],None,0)["feeds"]["hourly"]["reason"])
 
     def test_failed_attempt_does_not_reset_success(self):
         self.run_once()

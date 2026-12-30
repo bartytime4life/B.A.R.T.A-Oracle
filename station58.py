@@ -51,6 +51,7 @@ def describe(at, runs, backup, size):
         ready = eligible(last, name) if last else at
         feeds[name] = dict(
             result=last["results"][name] if last else "unseen",
+            reason=last.get("reasons", {}).get(name) if last else None,
             last=checked(last, name).isoformat() if last else None,
             success=checked(ok, name).isoformat() if ok else None,
             ready=rounded(ready).isoformat(), available=ready <= at)
@@ -95,6 +96,9 @@ def summary(data):
                 delay = datetime.fromisoformat(f["ready"])-datetime.fromisoformat(data["asOf"])
                 m,s = divmod(ceil(delay.total_seconds()),60)
                 lines.append(f'{name.capitalize()} eligible at {local(f["ready"])} (wait {m}m {s:02d}s).')
+    for name,f in station["feeds"].items():
+        if f["reason"]:
+            lines.append(f'{name.capitalize()} rejected at the last check. {f["reason"]}.')
     for w in data["intake"]["windows"]:
         label = w["day"]+" "+w["lead"]
         lines.append(label+" · "+w["state"]+" · "+local(w["start"])+" to "+local(w["end"])+" (end excluded)")

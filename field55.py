@@ -15,7 +15,7 @@ from urllib.error import HTTPError
 import forecast55 as model
 import operations57 as ops
 import station58 as station
-from physical import canonical, digest, require
+from physical import Rejected, canonical, digest, require
 import sources55 as sources
 from sources55 import DAY, eastern, utc
 
@@ -141,6 +141,15 @@ def attempt(item, registered):
                 quality="dated", missing=["Independent future outcome","Verified market match"],
                 abstain="Insufficient independent seasons. Paper only.", status="pending",
                 **model.predict(str(day),item["value"]))
+
+
+def refusal(exc):
+    """Fixed words only. A parser's own message could quote the reply."""
+    if isinstance(exc,Rejected):
+        return str(exc)
+    if isinstance(exc,(KeyError,TypeError,IndexError,json.JSONDecodeError,UnicodeDecodeError)):
+        return "The reply is unreadable or a field is missing"
+    return "The reply did not pass its checks"
 
 
 def materialize(events):
@@ -273,7 +282,7 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
             if not weather_only:
                 groups.append({n:u for n,u in endpoints.items() if n not in sources.BULLETINS})
             for group in groups:
-                results, checks, retry_after, byte_count = {}, {}, {}, 0
+                results, checks, retry_after, reasons, byte_count = {}, {}, {}, {}, 0
                 elapsed = monotonic()
                 batch_start = clock() if clock is now else started
                 queue = list(group.items())
@@ -304,8 +313,9 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                             retry_after[name] = stamp(delay)
                         results[name] = "rate limited" if exc.code==429 else "denied" if exc.code==403 else "unavailable"
                         continue
-                    except (ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError):
+                    except (ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError) as exc:
                         results[name] = "rejected"
+                        reasons[name] = refusal(exc)
                         continue
                     except Exception:
                         results[name] = "unavailable"
@@ -348,6 +358,8 @@ def collect(home, fetch=sources.read, clock=now, *, weather_only=False):
                                 append(db,events,ended,"outcome",update)
                 run = dict(results=results, checks=checks, retryAfter=retry_after, bytes=byte_count, sync=sync,
                            elapsedMs=round((monotonic()-elapsed)*1000))
+                if reasons:
+                    run["reasons"] = reasons
                 append(db,events,ended,"run",run)
                 db.commit()
                 runs.append(dict(run,stamp=stamp(ended)))
