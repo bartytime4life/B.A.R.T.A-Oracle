@@ -49,9 +49,11 @@ def over_mix(group, falls):
 
     The shares are the ones a plan would aim for, limits included, so money for one fund comes from
     another. Every change costs COST when it is made and again when it is undone. None if a fund whose
-    share moves has no outcome.
+    share moves has no outcome, or if the owner started over that day with another setup.
     """
     setup, made = group[0]["setup"], {r["fund"]: r for r in group}
+    if any(r["setup"] != setup for r in group):
+        return None
     plain = baseline.mix(setup, falls)
     goal = planner.targets(setup, falls, {f: r["tilt"] for f, r in made.items()})
     moves = {f: goal[f] - plain[f] for f in goal if goal[f] != plain[f]}

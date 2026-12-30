@@ -15,6 +15,7 @@ import threading
 import time
 
 from kalshi_paper import SCHEMA, ZERO, Blocked, _allow, _encode, _need, _receipt, _words
+import ai_test
 import analyst
 import baseline
 from holdings import Holdings, sale_fees, whole as _whole
@@ -75,7 +76,8 @@ class _Book(Holdings):
         self.ai = False  # Off until the owner turns it on. Kept across Start over too.
         # With real prices the AI is asked on fixed days only, so nobody can pick the good ones.
         self.weekly = "names" in rules
-        self.turn, self.missed = None, []  # The next day to ask, once the AI was first turned on
+        self.turn, self.missed = None, []  # The next day to ask, once the first test is locked
+        self.tests = []  # Every test ever locked. None can be edited or removed.
         self._clear(0)
 
     def _clear(self, cash):
@@ -210,8 +212,12 @@ class _Book(Holdings):
         elif kind == "ai":
             _need(set(d) == {"on"} and type(d["on"]) is bool)
             self.ai = d["on"]
-            if self.weekly and self.ai and not self.turn:
-                self.turn = market.next_weekly(now)
+        elif kind == "lock":
+            _need(self.weekly and set(d) == {*ai_test.terms(1, {}, 0)} and set(d["by"]) == {"model", "digest", "rules", "prices"})
+            _need(d["tries"] == len(self.tests) + 1 and _whole(d["periods"], 20) and 50 <= d["sure"] < 100)
+            _need(self.lockable(d["by"], now), "This test is already locked and still running.")
+            self.tests.append({**d, "id": seq, "time": now})
+            self.turn = self.turn or market.next_weekly(now)
         elif kind == "mark":
             _need(self.setup is not None)
             self._mark(now, d)
@@ -238,6 +244,8 @@ class _Book(Holdings):
             _need(self.setup is not None and not self.stopped and bool(self.marks) and self.marks[-1]["time"] == now)
             _need(d["fund"] in self.setup["funds"] and d["fund"] in self.quotes and market.is_open(now))
             same = d["by"]["prices"] == self.rules["prices"]
+            if self.live:
+                self.tested(d["by"])
             self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]] if same else None, d, self.setup)
         elif kind == "outcome":
             self.forecasts.settle(d)
@@ -260,6 +268,22 @@ class _Book(Holdings):
                 self.missed.append({"day": str(self.turn), "funds": left})
             self.turn = market.weekly(self.turn + timedelta(days=7))
 
+    def trials(self, now) -> list:
+        """Every locked test and where it stands, newest first."""
+        return [ai_test.progress(t, list(self.forecasts.rows.values()), POLICY["falls"], market.next_weekly(now))
+                for t in self.tests[::-1]]
+
+    def lockable(self, by, now) -> bool:
+        """A test can be locked once per version of the AI, and again only after the last one has ended."""
+        return not self.tests or self.tests[-1]["by"] != by or self.trials(now)[0]["state"] != "running"
+
+    def tested(self, by):
+        """Real prices are only for the version of the AI whose test is locked."""
+        if self.weekly:
+            _need(self.tests, "Lock the AI's test first.")
+            _need(self.tests[-1]["by"] == by, "The AI model or Oracle's rules changed after the test was locked. "
+                  "Lock a new test for this version. Nothing was saved.")
+
     def _limits(self) -> dict:
         blocked = ""
         try:
@@ -275,7 +299,7 @@ class _Book(Holdings):
     def status(self, now):
         self.pass_weeks(now)
         today, following = market.latest(now), market.next_weekly(now)
-        due = not self.weekly or today == market.weekly(today)
+        due = not self.weekly or self.tests and today == market.weekly(today)
         rows = [{**o, "state": "expired" if o["state"] == "waiting" and now >= o["expires"] else o["state"]}
                 for o in reversed(self.orders.values())]
         return {"now": now, "open": market.is_open(now), "quotes": self.quotes,
@@ -290,7 +314,11 @@ class _Book(Holdings):
                 "forecasts": self.forecasts.status(),
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
                           and not self.forecasts.asked(f, str(today))] if self.setup and due else [],
-                "weekly": {"next": str(following), "missed": self.missed[::-1]} if self.weekly else None,
+                "weekly": {"next": str(following), "missed": self.missed[::-1],
+                           "tests": self.trials(now), "terms": ai_test.terms(len(self.tests) + 1, {}, analyst.HORIZON),
+                           "earliest": ai_test.earliest(following, ai_test.PERIODS, analyst.HORIZON),
+                           # The model file is checked again when a forecast is made.
+                           "changed": bool(self.tests) and self.tests[-1]["by"]["rules"] != rules()} if self.weekly else None,
                 "prices": self.rules["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
                 "cash": self.cash, "equity": self.equity(), "past": self.past[::-1],
@@ -322,7 +350,7 @@ class StockPaper:
     """One operator, one ledger. Nothing here can reach a broker."""
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
-              "managedForecast": {"fund"}, "managedAI": set(), "managedAISwitch": {"on"},
+              "managedForecast": {"fund"}, "managedAI": set(), "managedAISwitch": {"on"}, "managedLock": {"confirm"},
               "managedPlan": set(), "managedPlanOrders": {"plan"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
@@ -461,6 +489,7 @@ class StockPaper:
         """A forecast starts from a price the owner could have had, so the market must be open."""
         _need(book.ai, "The AI is off. Turn it on first.")
         _need(book.setup is not None, "Set up the account first.")
+        _need(not book.weekly or book.tests, "Lock the AI's test first.")
         _need(not book.stopped, "The account is stopped. Resume it first.")
         _need(fund in book.setup["funds"] and fund not in book.gone, "Your setup does not allow this fund.")
         _need(market.is_open(now), "Ask between 9:30 AM and 4 PM New York time on a trading day.")
@@ -475,6 +504,21 @@ class StockPaper:
     def _managedAISwitch(self, p):
         _need(type(p["on"]) is bool, "Choose on or off.")
         return self._write(lambda _book, _now: [("ai", {"on": p["on"]})])
+
+    def _by(self, digest) -> dict:
+        """The version of the AI. Any change here is a different AI, with its own record."""
+        return {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.study.id}
+
+    def _managedLock(self, p):
+        """Lock the AI's test. It binds this exact version, and nothing can edit it afterwards."""
+        _need(p["confirm"] == "lock", "Confirm that the test cannot be changed.")
+        _need(self.prices.real, "Only the real price account has a test.")
+        by = self._by(analyst.version())
+
+        def make(book, _now):
+            _need(book.setup is not None, "Set up the account first.")
+            yield "lock", ai_test.terms(len(book.tests) + 1, by, analyst.HORIZON)
+        return self._write(make)
 
     def _managedForecast(self, p):
         """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
@@ -494,6 +538,7 @@ class StockPaper:
 
             def make(book, now):
                 self._fit(book, fund, now)
+                book.tested(self._by(digest))
                 _need(market.latest(now) == market.latest(began), "The day changed while the AI was working. Ask again.")
                 yield "mark", self._look(book, now, found)
                 quote = book.quotes.get(fund)
@@ -503,7 +548,7 @@ class StockPaper:
                 chance = answer["probability"]
                 yield "forecast", {
                     "fund": fund, "due": str(market.after(market.latest(now), analyst.HORIZON)),
-                    "by": {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.study.id},
+                    "by": self._by(digest),
                     "usual": usual, "evidence": seen, **answer,
                     "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
             return self._write(make)
