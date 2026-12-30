@@ -2,13 +2,12 @@
 
 It is given public evidence and nothing else: no account, amounts, limits, orders or keys. It cannot
 act on anything. The reply is checked here, and doubtful replies become "no view". The model must
-run on this computer, and the feature is off unless the owner turns it on.
+run on this computer, and the managed account asks it only while its switch is on.
 """
 from __future__ import annotations
 
 from http.client import HTTPConnection, HTTPException
 import json
-import os
 import re
 
 MODEL = "qwen3:8b"
@@ -39,12 +38,8 @@ OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 900}
 SPEC = [SYSTEM, SCHEMA, OPTIONS, HORIZON, SOURCES, CLOSE, WORDS]
 
 
-def on() -> bool:
-    return os.getenv("ORACLE_LOCAL_QWEN") == "1"
-
-
-def _call(method, path, body=None):
-    conn = HTTPConnection("127.0.0.1", 11434, timeout=WAIT)
+def _call(method, path, body=None, wait=WAIT):
+    conn = HTTPConnection("127.0.0.1", 11434, timeout=wait)
     try:
         conn.request(method, path, body=body and json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         response = conn.getresponse()
@@ -61,15 +56,24 @@ def _call(method, path, body=None):
         conn.close()
 
 
-def version() -> str:
+def version(wait=WAIT) -> str:
     """The fingerprint of the installed model. A model that runs somewhere else is refused."""
-    models = _call("GET", "/api/tags").get("models")
+    models = _call("GET", "/api/tags", wait=wait).get("models")
     for m in models if type(models) is list else []:
         if (type(m) is dict and m.get("name") == MODEL and not m.get("remote_host") and not m.get("remote_model")
                 and type(m.get("details")) is dict and m["details"].get("format") == "gguf"
                 and re.fullmatch("[0-9a-f]{64}", str(m.get("digest")))):
             return m["digest"]
     raise ValueError(f"Install {MODEL} in Ollama on this computer first.")
+
+
+def problem() -> str:
+    """What is missing before the AI can answer, or nothing. It asks this computer only and starts nothing."""
+    try:
+        version(wait=5)
+    except ValueError as found:
+        return str(found)
+    return ""
 
 
 def prompt(fund, evidence, usual) -> str:

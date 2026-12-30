@@ -50,7 +50,7 @@ The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agre
 
 1. Create a free EODHD account and copy its API key.
 2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store. The managed account's **Real prices** view has a button that opens Connections.
-3. Turn the AI on as described in [Ask the AI](#ask-the-ai).
+3. Turn the AI on as described in [Ask the AI](#ask-the-ai). Each account has its own switch.
 
 The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
 
@@ -87,7 +87,7 @@ Loss limits compare the prices saved when you opened, checked or traded. If you 
 
 The AI analyst answers one question for each fund you allow: what is the chance that it is worth more after 21 trading days, dividends included?
 
-**Turn it on.** It is off by default and runs only on this computer. Set up the local `qwen3:8b` model and the `ORACLE_LOCAL_QWEN=1` setting as described in [Research](RESEARCH.md), then restart Oracle. Choose **Ask the AI** while the market is open. Each fund can take a few minutes on a slow computer.
+**Turn it on.** It is off until you choose **Turn the AI on**, and runs only on this computer. The choice is saved in this account and survives a restart. Oracle then says whether [Ollama](https://docs.ollama.com/linux) is running and `qwen3:8b` is installed. It never installs or starts either one. Use Ollama's [local-only setting](https://docs.ollama.com/faq), because Oracle cannot check it. Choose **Ask the AI** while the market is open. Each fund can take a few minutes on a slow computer.
 
 **What it sees.** Past returns and swings of the fund, how often it usually gains, recent US Treasury yields, and Federal Reserve announcements you loaded in **News & filings**. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
 

@@ -12,6 +12,7 @@ import baseline
 from news import NewsDesk
 import stock_evidence as se
 import stock_forecasts as sf
+import stock_paper as sp
 import stock_prices as sm
 from test_stock_paper import Case, Fixed, NOW
 
@@ -47,14 +48,15 @@ class ForecastCase(Case):
         self.feed, self.asks, self.answer, self.digest = Priced(), [], reply(), DIGEST
         self.desk.close()
         self.desk = self.open(news=lambda: FED, ask=self.ask)
-        on = patch.dict("os.environ", ORACLE_LOCAL_QWEN="1")
-        on.start()
-        self.addCleanup(on.stop)
         self.start(maxLossPct=60)
+        self.switch(True)
 
     def ask(self, *seen):
         self.asks.append(seen)
         return self.digest, self.answer
+
+    def switch(self, on):
+        return self.desk.dispatch("managedAISwitch", {"on": on})
 
     def forecast(self, fund="us"):
         return self.desk.dispatch("managedForecast", {"fund": fund})["forecasts"]
@@ -106,7 +108,7 @@ class AnalystTests(TestCase):
         tree = ast.parse(Path(analyst.__file__).read_text(encoding="utf-8"))
         found = {n.module if isinstance(n, ast.ImportFrom) else n.names[0].name
                  for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))}
-        self.assertEqual(found, {"__future__", "http.client", "json", "os", "re"})
+        self.assertEqual(found, {"__future__", "http.client", "json", "re"})
 
 
 class EvidenceTests(ForecastCase):
@@ -235,15 +237,44 @@ class ForecastTests(ForecastCase):
             with self.assertRaisesRegex(ValueError, words):
                 self.forecast(fund)
         refused("Choose a fund", "TSLA")
-        with patch.dict("os.environ", ORACLE_LOCAL_QWEN="0"):
-            refused("is off")
-            self.assertFalse(self.status()["ai"]["on"])
+        self.assertFalse(self.switch(False)["ai"]["on"])
+        refused("is off")
+        self.switch(True)
         self.desk.dispatch("managedStop", {"stopped": True})
         refused("stopped")
         self.desk.dispatch("managedStop", {"stopped": False})
         self.now += 8 * 3600
         refused("Ask between")
         self.assertEqual(self.asks, [])
+
+    def test_the_switch_starts_off_and_survives_a_restart(self):
+        fresh = sp.StockPaper(self.home / "new", prices=self.feed)
+        self.addCleanup(fresh.close)
+        self.assertFalse(fresh.dispatch("managedStatus", {})["ai"]["on"])
+        self.start(restart=True)
+        self.desk.close()
+        self.desk = self.open(news=lambda: FED, ask=self.ask)
+        self.assertTrue(self.status()["ai"]["on"])
+        for bad in (1, "on", None):
+            with self.assertRaisesRegex(ValueError, "on or off"):
+                self.switch(bad)
+
+    def test_a_missing_program_or_model_is_named(self):
+        with patch("analyst.HTTPConnection") as connection:
+            connection.return_value.request.side_effect = ConnectionRefusedError
+            self.assertIn("Ollama is running", self.desk.dispatch("managedAI", {})["problem"])
+            self.assertEqual(connection.call_args.kwargs, {"timeout": 5})
+        with patch("analyst._call", return_value={"models": []}):
+            self.assertIn("Install qwen3:8b", self.desk.dispatch("managedAI", {})["problem"])
+        with patch("analyst.version", return_value=DIGEST):
+            self.assertEqual(self.desk.dispatch("managedAI", {}), {"problem": ""})
+        self.assertEqual(self.asks, [])
+
+    def test_turning_it_off_while_the_ai_thinks_saves_nothing(self):
+        self.desk._ask = lambda *_: self.switch(False) and (DIGEST, reply())
+        with self.assertRaisesRegex(ValueError, "is off"):
+            self.forecast()
+        self.assertEqual(self.status()["forecasts"]["rows"], [])
 
     def test_stopping_while_the_ai_thinks_saves_nothing(self):
         def slow(*seen):
