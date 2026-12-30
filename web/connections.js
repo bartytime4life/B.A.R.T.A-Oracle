@@ -7,6 +7,14 @@ const connectionStates = {
   attention: ["Needs attention", "gold"],
 };
 const keyPlaces = { store: "Desktop password store", folder: "Private folder, not encrypted" };
+const stockKeys = {
+  alpaca: { use: "Oracle uses this key only to read stock prices for the managed account.",
+    none: "Add a free paper account key to use real stock prices with pretend money.",
+    site: "https://app.alpaca.markets/signup", open: "Create a paper account", warn: " Never use a live trading key here." },
+  eodhd: { use: "Oracle uses this key only to give the AI daily closing prices.",
+    none: "The AI needs these prices to work on the real price account. The free plan is enough.",
+    site: "https://eodhd.com/", open: "Create a free account", warn: "" },
+};
 const kalshiSettings = '<a href="https://kalshi.com/account/profile" target="_blank" rel="noopener noreferrer">Kalshi settings</a>';
 
 function connectionsPage() {
@@ -58,8 +66,8 @@ function connectionsPage() {
       setTimeout(() => { if (view.isConnected) send("connections"); }, 1500);
       return;
     }
-    list.innerHTML = data.services.map(s => s.service === "sec" ? contactCard(s) : s.service === "alpaca" ? paperCard(s) : card(s)).join("");
-    data.services.forEach(s => s.service === "sec" ? connectContact(s) : s.service === "alpaca" ? connectPaper(s) : connect(s));
+    list.innerHTML = data.services.map(s => s.service === "sec" ? contactCard(s) : stockKeys[s.service] ? stockCard(s) : card(s)).join("");
+    data.services.forEach(s => s.service === "sec" ? connectContact(s) : stockKeys[s.service] ? connectStock(s) : connect(s));
   }
 
   function card(s) {
@@ -88,23 +96,23 @@ function connectionsPage() {
     </section>`;
   }
 
-  function paperCard(s) {
-    const [label, color] = connectionStates[s.state], saved = s.state === "saved";
-    return `<section class="card stack" id="cn-alpaca">
+  function stockCard(s) {
+    const [label, color] = connectionStates[s.state], saved = s.state === "saved", about = stockKeys[s.service];
+    return `<section class="card stack" id="cn-${esc(s.service)}">
       <div class="split"><h2>${esc(s.name)}</h2>${tag(label, color)}</div>
-      <p class="cnAbout">${saved ? "Oracle uses this key only to read stock prices for the managed account."
-        : s.state === "none" ? "Add a free paper account key to use real stock prices with pretend money." : esc(s.message)}</p>
-      ${saved ? lines([["Kept in", keyPlaces.store]]) : `<p><a href="https://app.alpaca.markets/signup" target="_blank" rel="noopener noreferrer">Create a paper account</a>. Never use a live trading key here.</p>`}
-      <div class="row"><button type="button" class="primary" data-paper="Add">${saved ? "Replace key" : "Add key"}</button>
-        ${saved ? `<button type="button" data-paper="Check">Check connection</button>` : ""}
-        ${s.state === "none" ? "" : `<button type="button" data-paper="Remove">Remove key</button>`}</div></section>`;
+      <p class="cnAbout">${saved ? about.use
+        : s.state === "none" ? about.none : esc(s.message)}</p>
+      ${saved ? lines([["Kept in", keyPlaces.store]]) : `<p><a href="${about.site}" target="_blank" rel="noopener noreferrer">${about.open}</a>.${about.warn}</p>`}
+      <div class="row"><button type="button" class="primary" data-stock="Add">${saved ? "Replace key" : "Add key"}</button>
+        ${saved ? `<button type="button" data-stock="Check">Check connection</button>` : ""}
+        ${s.state === "none" ? "" : `<button type="button" data-stock="Remove">Remove key</button>`}</div></section>`;
   }
 
-  function connectPaper({ service }) {
-    $("#cn-alpaca").querySelectorAll("[data-paper]").forEach(el => {
-      const action = "connection" + el.dataset.paper, removing = el.dataset.paper === "Remove";
+  function connectStock({ service }) {
+    $("#cn-" + service).querySelectorAll("[data-stock]").forEach(el => {
+      const action = "connection" + el.dataset.stock, removing = el.dataset.stock === "Remove";
       el.onclick = () => {
-        if (!removing || window.confirm("Remove the paper key from this computer? It keeps working at Alpaca until you delete it there."))
+        if (!removing || window.confirm("Remove this key from this computer? It keeps working until you delete or replace it at the service."))
           send(action, removing ? { service, confirm: "remove" } : { service });
       };
     });

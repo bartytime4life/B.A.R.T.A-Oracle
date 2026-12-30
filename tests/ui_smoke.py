@@ -383,7 +383,7 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             helper.return_value = {"quotes": quotes, "actions": []}
             p.click("#maForm button.primary")
             expect(p.locator("#maBody")).to_contain_text("SPYM")
-            expect(p.locator("#maAsking")).to_contain_text("may not read Alpaca")
+            expect(p.locator("#maAsking")).to_contain_text("The AI is off")
             expect(p.locator("#maAsk")).to_be_disabled()
             p.click("#maPlan")
             p.click("#maPlanWrite")
@@ -409,7 +409,8 @@ def check_connections(browser):
         service = dict(service="kalshi", name="Kalshi", state=state, message="", where=None, copies=[], movable=False)
         contact = dict(service="sec", name="SEC contact", state="none", message="", where=None, copies=[], movable=False)
         stocks = {**contact, "service": "alpaca", "name": "Alpaca paper account", "state": paper}
-        return dict(window=window, notice=notice, services=[] if window else [{**service, **changes}, stocks, contact])
+        return dict(window=window, notice=notice, services=[] if window else [
+            {**service, **changes}, stocks, {**stocks, "service": "eodhd", "name": "EODHD, prices for the AI", "state": "none"}, contact])
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, \
             patch("oracle.BalanceReader") as reader, OracleServer(Path(tmp), kalshi_balance=True) as server:
         server.balance_ready = False
@@ -461,16 +462,17 @@ def check_connections(browser):
             p.click('[data-key="remove"]')
             expect(p.locator("#cnNotice")).to_contain_text("did not cancel it at Kalshi")
             paper = p.locator("#cn-alpaca")
-            expect(paper.locator('[data-paper="Check"]')).to_have_count(0)
+            expect(paper.locator('[data-stock="Check"]')).to_have_count(0)
             send.side_effect = [reply(window=True), reply(paper="saved", notice="Paper key saved."),
-                                reply(paper="saved", notice="Alpaca accepted the paper key."), reply()]
-            p.click('[data-paper="Add"]')
+                                reply(paper="saved", notice="Alpaca accepted the key."), reply()]
+            p.click('[data-stock="Add"]')
             expect(paper).to_contain_text("Desktop password store")
-            p.click('[data-paper="Check"]')
-            expect(p.locator("#cnNotice")).to_have_text("Alpaca accepted the paper key.")
+            p.click('[data-stock="Check"]')
+            expect(p.locator("#cnNotice")).to_have_text("Alpaca accepted the key.")
+            expect(p.locator("#cn-eodhd")).to_contain_text("The AI needs these prices")
             assert send.call_args.args == ("connectionCheck", {"service": "alpaca"})
             p.once("dialog", accept)
-            p.click('[data-paper="Remove"]')
+            p.click('[data-stock="Remove"]')
             expect(paper).to_contain_text("Not set up")
             assert send.call_args.args == ("connectionRemove", {"service": "alpaca", "confirm": "remove"})
             print("PASS connections, synthetic helpers")

@@ -7,7 +7,7 @@ Oracle is heading for an [AI-managed investment account](DIRECTION.md), on prete
 | Stage | Issue | State |
 |---|---|---|
 | Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Built on invented prices. A live model is not tried yet. |
-| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | The owner chose Alpaca's free plan. Use by the AI waits for Alpaca's answer. |
+| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Alpaca's free plan for orders. EODHD's free plan for the AI. The owner chose both. |
 | Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | [Built](MANAGED.md#real-prices), not yet tried with a real key |
 | Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Needs current prices and the owner's numbers |
 | Real orders | [#96](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/96) | Not approved |

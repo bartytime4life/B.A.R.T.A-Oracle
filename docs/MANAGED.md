@@ -43,7 +43,20 @@ These were picked because they are broad and a share costs under about $100, so 
 - **Dividends and splits** come from Alpaca too, which [does not promise when they appear](https://docs.alpaca.markets/us/reference/corporateactions-1). A dividend reported after another one for the same fund and day is missed. A merger into another fund or a new ticker stops price checks until Oracle is updated.
 - **Requests.** Oracle asks only when you press a button. It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account.
 - **What is saved.** Only the prices each check used, in `stock-real-prices.sqlite3` and any backups you make. Alpaca's [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) and [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) limit prices to personal use. Do not publish or share them.
-- **The AI is off here.** The data agreement restricts giving prices to AI tools and bars using them to evaluate one. It may not cover a free brokerage plan, but the terms are not clear. Oracle keeps the AI away from these prices until Alpaca confirms.
+
+### Prices for the AI
+
+The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agreement restricts AI use, and it is unclear whether that covers a free plan. The AI gets daily closing prices from [EODHD](https://eodhd.com) instead. EODHD's pages say you may [store its data for private use](https://eodhd.com/financial-apis/terms-conditions) and [use AI tools for your own analysis](https://eodhd.com/help/ai-tools). They do not mention scoring an AI.
+
+1. Create a free EODHD account and copy its API key.
+2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store.
+3. Turn the AI on as described in [Ask the AI](#ask-the-ai).
+
+The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
+
+Each forecast is scored from the close on the day you asked to the close on the due day, dividends included. The day's own close is never part of the evidence, because it is not known yet.
+
+This too has been tested with invented replies only.
 
 ## Place an order
 
@@ -82,7 +95,7 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 
 **What it cannot do.** It cannot write an order, pick a size, change a limit or resume the account. Text in an announcement is passed on as data. If such text still fooled the model, the worst result is a wrong chance.
 
-**How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
+**How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. With real prices, the starting price is that day's close, added when the forecast is scored. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
 
 - **Error** is the average squared miss, from 0 to 100. The AI has to be below the usual rate's error.
 - **Against the plain mix** is what following the AI would have added to the plain mix, before costs. It holds one forecast per fund at a time and skips those that overlap. Each point of extra chance moves the fund's share by half a point, 10 points at most.

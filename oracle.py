@@ -26,7 +26,7 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
-from stock_feed import Alpaca
+from stock_feed import Alpaca, Eodhd
 from stock_paper import StockPaper
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -330,7 +330,8 @@ class OracleServer(ThreadingHTTPServer):
                 Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
             self.news = NewsDesk(self.fleet_home)
             self.managed = StockPaper(self.fleet_home, news=self.news.announced)
-            self.market = StockPaper(self.fleet_home, Alpaca(helper_env)) if kalshi_balance is True else None
+            self.market = StockPaper(self.fleet_home, Alpaca(helper_env), news=self.news.announced,
+                                     study=Eodhd(helper_env)) if kalshi_balance is True else None
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True

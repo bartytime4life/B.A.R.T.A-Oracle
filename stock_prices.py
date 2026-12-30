@@ -1,8 +1,8 @@
 """US market hours, and the price interface behind the managed account.
 
-Every feed has `id`, `real`, `names`, `ai`, `source` and `look`. `look` is called before the ledger is
-locked, so that a slow reply cannot hold up the stop button. A feed the AI may read also offers
-`actions` and `closes`. Real prices use their own ledger file, so that the two never mix.
+A price feed has `id`, `real`, `names`, `source` and `look`. A history feed, which the AI may read, has
+`id`, `source`, `load`, `closes` and `actions`. `look` and `load` are called before the ledger is locked,
+so that a slow reply cannot hold up the stop button. Invented is both. Real prices use their own ledger file, so that the two never mix.
 """
 from __future__ import annotations
 
@@ -92,6 +92,14 @@ def next_close(now: int) -> int:
     return stamp(day, closing(day))
 
 
+def before(day: date) -> date:
+    """The session just before this one."""
+    day -= timedelta(days=1)
+    while not session(day):
+        day -= timedelta(days=1)
+    return day
+
+
 def after(day: date, sessions: int) -> date:
     """The session this many trading days later."""
     while sessions:
@@ -102,7 +110,7 @@ def after(day: date, sessions: int) -> date:
 
 class Invented:
     """Made-up prices for made-up funds. The same date always gives the same price."""
-    id, real, ai, source = "invented-1", False, True, "Oracle's invented prices"
+    id, real, source = "invented-1", False, "Oracle's invented prices"
     names = {"us": "DEMO-US", "world": "DEMO-WORLD", "bonds": "DEMO-BONDS"}
     START = date(2025, 1, 2)
     #         first price, daily drift, daily spread, quarterly payout
@@ -111,6 +119,9 @@ class Invented:
 
     def __init__(self):
         self._paths, self._busy = {role: [] for role in self.SHAPE}, threading.Lock()
+
+    def load(self, fund, now):
+        """Nothing to fetch."""
 
     def look(self, first, now) -> dict:
         """Quotes, plus every dividend, split or closure after the account's first day."""

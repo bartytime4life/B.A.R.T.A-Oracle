@@ -15,8 +15,10 @@ from urllib.parse import parse_qs, urlsplit
 
 import alpaca
 import connections
+import eodhd
 from key_store import Failure
 import oracle
+import price_net
 import stock_feed
 import stock_paper
 import stock_prices as sm
@@ -30,7 +32,7 @@ class Store:
     data, state_now = None, None
 
     def __init__(self, service):
-        assert service == "alpaca"
+        assert service in ("alpaca", "eodhd")
 
     def state(self):
         return Store.state_now or ("saved" if Store.data else "absent")
@@ -144,10 +146,10 @@ class RequestTests(unittest.TestCase):
         headers = SimpleNamespace(get=lambda name, other=None: encoding or other)
         reply = io.BytesIO(body)
         reply.status, reply.headers = status, headers
-        with patch("alpaca.HTTPSConnection") as conn:
+        with patch("price_net.HTTPSConnection") as conn:
             conn.return_value.getresponse.return_value = reply
             try:
-                return alpaca.getter(IDENT, SECRET)("/v2/stocks/snapshots", symbols="SPYM", feed="iex"), conn
+                return alpaca.getter({"id": IDENT, "key": SECRET})("/v2/stocks/snapshots", symbols="SPYM", feed="iex"), conn
             except Failure as failure:
                 return str(failure), conn
 
@@ -164,56 +166,113 @@ class RequestTests(unittest.TestCase):
     def test_bad_replies_become_fixed_codes(self):
         for code, args in (("auth", (401,)), ("auth", (403,)), ("limit", (429,)), ("response", (302,)), ("response", (500,)),
                            ("response", (200, b"[]")), ("response", (200, b"{")), ("response", (200, b'{"a":1,"a":2}')),
-                           ("response", (200, b" " * (alpaca.MAX_BODY + 1))), ("response", (200, b"{}", "gzip"))):
+                           ("response", (200, b" " * (price_net.MAX_BODY + 1))), ("response", (200, b"{}", "gzip"))):
             with self.subTest(args=args[0]):
                 self.assertEqual(self.get(*args)[0], code)
-        with patch("alpaca.HTTPSConnection") as conn, self.assertRaisesRegex(Failure, "network"):
+        with patch("price_net.HTTPSConnection") as conn, self.assertRaisesRegex(Failure, "network"):
             conn.return_value.request.side_effect = OSError("private detail")
-            alpaca.getter(IDENT, SECRET)("/x")
+            alpaca.getter({"id": IDENT, "key": SECRET})("/x")
 
 
 class KeyTests(unittest.TestCase):
     def setUp(self):
-        for change in (patch.object(alpaca, "PasswordStore", Store), patch.object(alpaca, "require_desktop_user"),
+        for change in (patch.object(price_net, "PasswordStore", Store), patch.object(price_net, "require_desktop_user"),
                        patch.multiple(Store, data=None, state_now=None)):
             change.start()
             self.addCleanup(change.stop)
 
     def test_save_check_and_remove(self):
-        with self.assertRaisesRegex(Failure, "none"):
-            alpaca.status()
-        alpaca.save(f" {IDENT}\n", SECRET + "\n")
-        self.assertEqual((alpaca.status(), alpaca.credentials()), ({"code": "saved"}, (IDENT, SECRET)))
-        with patch.object(Store, "state_now", "locked"), self.assertRaisesRegex(Failure, "locked"):
-            alpaca.status()
-        alpaca.remove()
-        self.assertIsNone(Store.data)
+        for key, values in ((alpaca.KEY, {"id": IDENT, "key": SECRET}), (eodhd.KEY, {"key": "0123abc.45678"})):
+            with self.assertRaisesRegex(Failure, "none"):
+                key.status()
+            key.save(**{name: f" {value}\n" for name, value in values.items()})
+            self.assertEqual((key.status(), key.read()), ({"code": "saved"}, values))
+            with patch.object(Store, "state_now", "locked"), self.assertRaisesRegex(Failure, "locked"):
+                key.status()
+            key.remove()
+            self.assertIsNone(Store.data)
 
     def test_live_keys_and_broken_ones_are_refused_without_repeating_them(self):
-        import alpaca_window
-        for ident, secret in (("AK" + IDENT[2:], SECRET), ("", SECRET), (IDENT, "short"), (IDENT, SECRET + "\nmore")):
-            said = alpaca_window.submit(ident, secret)
-            self.assertIn(said, alpaca.ERRORS.values())
+        from stock_key_window import submit
+        for service, values in (("alpaca", {"id": "AK" + IDENT[2:], "key": SECRET}), ("alpaca", {"id": "", "key": SECRET}),
+                                ("alpaca", {"id": IDENT, "key": "short"}), ("alpaca", {"id": IDENT, "key": SECRET + "\nmore"}),
+                                ("eodhd", {"key": "demo"}), ("eodhd", {"key": "marker&x=1"})):
+            said = submit(service, **values)
+            self.assertIn(said, stock_feed.HELPERS[service].values())
             self.assertNotIn("marker", said)
         self.assertIsNone(Store.data)
-        self.assertEqual(alpaca_window.submit(IDENT, SECRET), "")
-        with patch.object(alpaca, "save", side_effect=ValueError(SECRET)):
-            self.assertNotIn(SECRET, alpaca_window.submit(IDENT, SECRET))
+        self.assertEqual(submit("alpaca", id=IDENT, key=SECRET), "")
+        with patch.object(price_net.json, "dumps", side_effect=ValueError(SECRET)):
+            self.assertNotIn(SECRET, submit("alpaca", id=IDENT, key=SECRET))
         for data in (b"[]", b"{}", b"nope", json.dumps({"id": 1, "key": SECRET}).encode()):
             Store.data = data
-            with self.assertRaisesRegex(Failure, "key"):
-                alpaca.credentials()
+            with self.assertRaises(Failure):
+                alpaca.KEY.read()
 
-    @unittest.skipIf(sys.platform == "win32", "Windows has no resource module, and the helper runs only on Linux")
-    def test_the_helper_prints_no_key(self):
-        Store.data = json.dumps({"id": IDENT, "key": SECRET}).encode()
-        for command in (["status"], ["look", "new"], ["look", "bad"], ["verify"], ["other"], []):
-            with patch("sys.argv", ["alpaca.py", *command]), patch("sys.stdout", io.StringIO()) as out, \
-                    patch("sys.stderr", io.StringIO()) as err, patch("resource.setrlimit"), \
-                    patch("alpaca.HTTPSConnection", side_effect=OSError(SECRET)):
-                alpaca.main()
-            self.assertNotIn("marker", out.getvalue() + err.getvalue())
-            self.assertNotIn(IDENT, out.getvalue() + err.getvalue())
+    @unittest.skipIf(sys.platform == "win32", "Windows has no resource module, and the helpers run only on Linux")
+    def test_the_helpers_print_no_key(self):
+        for module, what, values in ((alpaca, None, {"id": IDENT, "key": SECRET}), (eodhd, "us", {"key": SECRET})):
+            Store.data = json.dumps(values).encode()
+            commands = {"status": module.KEY.status, "verify": module.verify,
+                        "look": lambda _: module.look(module.getter(values if module is alpaca else SECRET), what, NOW)}
+            for command in (["status"], ["look", "x"], ["look"], ["verify"], ["verify", "more"], ["other"], []):
+                with patch("sys.argv", ["helper", *command]), patch("sys.stdout", io.StringIO()) as out, \
+                        patch("sys.stderr", io.StringIO()) as err, patch("resource.setrlimit"), \
+                        patch("price_net.HTTPSConnection", side_effect=OSError(SECRET)):
+                    price_net.run(commands, module.ERRORS)
+                said = out.getvalue() + err.getvalue()
+                self.assertNotIn("marker", said)
+                self.assertNotIn(IDENT, said)
+
+
+class ClosingPriceTests(unittest.TestCase):
+    """EODHD replies, for the AI only."""
+    PAID = {"date": "2026-12-01", "unadjustedValue": Decimal("0.25"), "value": Decimal("0.125"), "currency": "USD"}
+
+    @staticmethod
+    def rows(last=date(2026, 12, 31), count=250):
+        rows = []
+        while len(rows) < count:
+            rows.append({"date": str(last), "close": Decimal("86.421") + len(rows) % 3, "adjusted_close": 1})
+            last = sm.before(last)
+        return rows[::-1]
+
+    def look(self, rows=None, dividends=(), splits=()):
+        self.asked = []
+        replies = {"eod": self.rows() if rows is None else rows, "div": list(dividends), "splits": list(splits)}
+
+        def get(path, **query):
+            self.asked.append((path, query["to"]))
+            return replies[path.split("/")[2]]
+        return eodhd.look(get, "us", NOW)
+
+    def test_a_year_of_closes_and_payments_as_they_were(self):
+        found = self.look(dividends=[self.PAID], splits=[{"date": "2026-12-15", "split": "2.000000/1.000000"}])
+        self.assertEqual((len(found["closes"]), found["closes"][-1]), (250, ["2026-12-31", 8642]))
+        self.assertEqual(found["actions"], [{"kind": "dividend", "day": "2026-12-01", "micros": 250_000},
+                                            {"kind": "split", "day": "2026-12-15", "new": 2, "old": 1}])
+        # At 10 AM the newest close anyone may use is the last session's.
+        self.assertEqual(self.asked, [(f"/api/{part}/SPYM.US", "2026-12-31") for part in ("eod", "div", "splits")])
+
+    def test_a_day_counts_only_once_its_close_is_posted(self):
+        close = sm.stamp(FIRST, sm.CLOSE)
+        self.assertEqual(eodhd.finished(close + 60), date(2026, 12, 31))
+        self.assertEqual(eodhd.finished(close + eodhd.POSTED), FIRST)
+
+    def test_old_broken_and_future_replies_are_refused(self):
+        good = self.rows()
+        for code, rows in (("old", good[:-5]), ("response", good[:100] + good[105:]), ("response", []), ("response", good[::-1]),
+                           ("response", good + good[-1:]), ("response", good + [{"date": "2027-01-04", "close": 1}]),
+                           ("response", good[:-1] + [{"date": "2026-12-31", "close": 0}]), ("response", [{"date": "2026-12-31"}]),
+                           ("response", [{"date": "2026-01-03", "close": 1}] + good[-200:]), ("response", ["x"])):
+            with self.subTest(code=code, rows=len(rows)), self.assertRaises(Failure) as caught:
+                self.look(rows)
+            self.assertEqual(str(caught.exception), code)
+        self.look(good[:-2])  # One or two late days are fine.
+        for broken in ({"dividends": [{**self.PAID, "currency": "EUR"}]}, {"splits": [{"date": "2026-12-15", "split": "2:1"}]},
+                       {"splits": [{"date": "2026-12-15", "split": "0/1"}]}):
+            with self.assertRaisesRegex(Failure, "response"):
+                self.look(**broken)
 
 
 class FeedTests(unittest.TestCase):
@@ -239,25 +298,77 @@ class FeedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "could not be read"):
                 feed.look(None, NOW)
 
-    def test_real_prices_run_the_account_and_the_ai_stays_off(self):
-        feed = stock_feed.Alpaca(dict)
-        desk = stock_paper.StockPaper(self.home, feed)
-        self.addCleanup(desk.close)
+    def test_the_ai_reads_and_is_scored_on_eodhd_and_never_sees_alpaca(self):
+        clock, asked, shown = [NOW], [], []
+
+        def helper(service, *command, env):
+            asked.append(service)
+            if service == "alpaca":  # A price that appears nowhere else, so a leak would show.
+                quote = {"ap": Decimal("77.79"), "bp": Decimal("77.77"), "t": f"{sm.new_york_day(clock[0])}T14:59:59Z"}
+                return alpaca.look(Service(snapshots=snapshot(**quote)), None, clock[0])
+            rows = ClosingPriceTests.rows(eodhd.finished(clock[0]))
+            for row in rows:
+                if row["date"] >= "2027-01-04":  # The day it was asked, then every later day
+                    row["close"] = 110 if row["date"] == "2027-01-04" else 99
+            return eodhd.look(lambda path, **_: rows if "/eod/" in path else [], command[1], clock[0])
+
+        def model(name, seen, usual):
+            shown.append(json.dumps([name, seen, usual]))
+            return "a" * 64, json.dumps({"reason": "x", "opposing": "y", "view": "forecast", "probability": 95,
+                                         "sources": [e["id"] for e in seen], "horizon": 21})
+
+        def account():
+            desk = stock_paper.StockPaper(self.home, stock_feed.Alpaca(dict), study=stock_feed.Eodhd(dict), ask=model,
+                                          news=lambda: [{"published": "2026-12-30T12:00:00Z", "title": "Policy statement"}])
+            self.addCleanup(desk.close)
+            return desk
+        desk = account()
         setup = {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 40, "reservePct": 5, "funds": ["us", "bonds"]}
-        with patch("stock_paper._now", return_value=NOW), patch.dict(os.environ, ORACLE_LOCAL_QWEN="1"), \
-                patch("stock_feed.ask", lambda *_, env: alpaca.look(Service(), None, NOW)):
+        with patch("stock_paper._now", side_effect=lambda: clock[0]), patch.dict(os.environ, ORACLE_LOCAL_QWEN="1"), \
+                patch("stock_feed.ask", helper):
             desk.dispatch("managedSetup", {"setup": setup, "restart": False})
+            made = desk.dispatch("managedForecast", {"fund": "us"})["forecasts"]["rows"][0]
+            self.assertIn("EODHD", shown[0])
+            for word in ("77.7", "777", "Alpaca"):
+                self.assertNotIn(word, shown[0])
+            self.assertEqual((made["by"]["prices"], made["twice"], made["result"]), ("eodhd-eod-1", None, None))
             plan = desk.dispatch("managedPlan", {})["plan"]
             for order in desk.dispatch("managedPlanOrders", {"plan": plan["id"]})["waiting"]:
-                shown = desk.dispatch("managedApprove", {"id": order["id"], "approved": True})
-            self.assertEqual({p["fund"] for p in shown["positions"]}, {"us", "bonds"})
-            self.assertEqual((shown["real"], shown["names"]["us"], shown["ai"]["allowed"]), (True, "SPYM", False))
-            asked = []
-            desk._ask = lambda *a: asked.append(a)
-            with self.assertRaisesRegex(ValueError, "may not read"):
-                desk.dispatch("managedForecast", {"fund": "us"})
+                held = desk.dispatch("managedApprove", {"id": order["id"], "approved": True})
+            self.assertEqual({p["fund"] for p in held["positions"]}, {"us", "bonds"})
+            self.assertEqual((held["real"], held["names"]["us"]), (True, "SPYM"))
+            # On the due day its close is not known yet.
+            due = date.fromisoformat(made["due"])
+            clock[0] = sm.stamp(due, (10, 0))
+            self.assertIsNone(desk.dispatch("managedCheck", {})["forecasts"]["rows"][0]["result"])
+            clock[0] = sm.stamp(sm.after(due, 1), (10, 0))
+            with patch.object(desk.study, "load", side_effect=ValueError("No key.")):
+                late = desk.dispatch("managedCheck", {})
+            self.assertEqual((late["note"], late["forecasts"]["rows"][0]["result"]), ("No key.", None))
+            done = desk.dispatch("managedCheck", {})["forecasts"]["rows"][0]["result"]
+            # From the close on the day it was asked, 110, to the close on the due day, 99.
+            self.assertEqual((done["day"], done["up"], round(done["change"], 6)), (made["due"], False, -10))
+            desk.close()
+            asked.clear()
+            self.assertEqual(account().dispatch("managedStatus", {})["forecasts"]["rows"][0]["result"], done)
             self.assertEqual(asked, [])
         self.assertEqual([p.name for p in self.home.glob("stock*")], ["stock-real-prices.sqlite3"])
+
+    def test_closing_prices_are_asked_for_once_a_day(self):
+        study = stock_feed.Eodhd(dict)
+        reply = {"closes": [["2026-12-30", 100], ["2026-12-31", 101]], "actions": [{"kind": "dividend", "day": "2026-12-31", "micros": 1}]}
+        with patch("stock_feed.ask", return_value=reply) as ask:
+            self.assertEqual((study.closes("us", NOW), study.actions("us", "2026-01-01", "2027-01-01")), ([], []))
+            for _ in range(3):
+                study.load("us", NOW)
+            ask.assert_called_once()
+            evening = sm.stamp(FIRST, sm.CLOSE) + eodhd.POSTED
+            for _ in range(3):  # Not posted yet, so it waits an hour before asking again.
+                study.load("us", evening)
+            self.assertEqual(ask.call_count, 2)
+            study.load("us", evening + study.AGAIN)
+            self.assertEqual(ask.call_count, 3)
+        self.assertEqual(study.actions("us", "2026-12-31", "2027-01-01"), [])
 
     def test_the_server_keeps_the_accounts_apart(self):
         with oracle.OracleServer(self.home / "plain") as server:
@@ -271,10 +382,10 @@ class FeedTests(unittest.TestCase):
         with patch.object(desk, "_status", return_value={"state": "none"}), \
                 patch("connections.stock_feed.ask", return_value={"code": "saved"}) as ask:
             shown = desk.dispatch("connectionCheck", {"service": "alpaca"})
-            self.assertEqual((shown["notice"], shown["services"][1]["state"]), ("Alpaca accepted the paper key.", "saved"))
-            self.assertEqual([c.args for c in ask.call_args_list], [("verify",), ("status",)])
+            self.assertEqual((shown["notice"], shown["services"][1]["state"]), ("Alpaca accepted the key.", "saved"))
+            self.assertEqual([c.args for c in ask.call_args_list], [("alpaca", "verify"), ("alpaca", "status"), ("eodhd", "status")])
             desk.dispatch("connectionRemove", {"service": "alpaca", "confirm": "remove"})
-            self.assertIn(("remove",), [c.args for c in ask.call_args_list])
+            self.assertIn(("alpaca", "remove"), [c.args for c in ask.call_args_list])
             for bad in ({"service": "kalshi"}, {"service": "alpaca", "key": SECRET}):
                 with self.assertRaises(ValueError):
                     desk.dispatch("connectionCheck", bad)

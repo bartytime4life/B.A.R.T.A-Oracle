@@ -169,12 +169,12 @@ function managed() {
 
   function forecasts(s) {
     const { rows, scores } = s.forecasts, latest = Object.keys(s.choices.funds).map(k => rows.find(f => f.fund === k)).filter(Boolean);
-    const why = !s.ai.allowed ? "Off for this account. The AI may not read Alpaca’s prices until Alpaca confirms its terms allow it." : !s.ai.on ? "The AI is off. The guide in docs/MANAGED.md shows how to turn it on." : s.stopped ? "The account is stopped."
+    const why = !s.ai.on ? "The AI is off. The guide in docs/MANAGED.md shows how to turn it on." : s.stopped ? "The account is stopped."
       : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
     const points = v => v === null ? "—" : num(v, 1);
     return `<section class="card stack" id="maAI"><div class="split"><h2>What the AI expects</h2>
         <button type="button" id="maAsk" ${why || asking ? "disabled data-off" : ""}>Ask the AI</button></div>
-      <p id="maAsking" role="status">${esc(asking || why || "This can take a few minutes. The AI runs on this computer and never sees your account.")}</p>
+      <p id="maAsking" role="status">${esc(asking || why || `This can take a few minutes. The AI runs on this computer and never sees your account.${s.real ? " It reads EODHD’s daily closing prices, not the Alpaca prices your orders use." : ""}`)}</p>
       ${latest.map(f => opinion(s, f)).join("")}
       ${scores.length ? `<h3>Has it been right?</h3>${table(["Version", "Asked", "Gave a view", "Scored", "AI error", "Usual rate’s error", "Against the plain mix"],
         scores.map((v, i) => [`${esc(v.by.model)} <small>${esc(v.by.digest.slice(0, 8))} · ${esc(v.by.rules.slice(0, 8))}</small>${i ? "" : "<br><small>Current</small>"}`,
@@ -339,7 +339,7 @@ function managed() {
     if ($("#maPlanWrite")) $("#maPlanWrite").onclick = () => send("managedPlanOrders", { plan: proposal.id },
       () => "Orders written. Each one needs your approval.");
     $("#maAsk").onclick = () => askAI(s);
-    $("#maCheck").onclick = () => send("managedCheck", {}, d => d.open ? "Prices checked." : "Prices checked. The market is closed.");
+    $("#maCheck").onclick = () => send("managedCheck", {}, d => (d.open ? "Prices checked." : "Prices checked. The market is closed.") + (d.note ? " A forecast could not be scored yet. " + d.note : ""));
     view.querySelectorAll(".maOrder").forEach(el => {
       const id = Number(el.dataset.id);
       el.querySelector('[data-do="approve"]').onclick = () => {

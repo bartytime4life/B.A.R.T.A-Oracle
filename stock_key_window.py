@@ -1,4 +1,4 @@
-"""Native window for the Alpaca paper key. Runs outside the browser and the server.
+"""Native window for one stock price key. Runs outside the browser and the server.
 
 It prints one word, saved or cancelled. The key goes only to the desktop password store.
 """
@@ -12,22 +12,35 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.append(str(Path(__file__).resolve().parent))
 
 import alpaca  # noqa: E402
+import eodhd  # noqa: E402
 import key_store  # noqa: E402
 
-DASHBOARD = "https://app.alpaca.markets/"
+SERVICES = {
+    "alpaca": {"module": alpaca, "title": "Alpaca paper key", "site": "https://app.alpaca.markets/", "open": "Open Alpaca",
+               "about": "In Alpaca, switch to Paper Trading, then make a new key. Alpaca shows the secret once. "
+                        "Oracle uses it only to read prices. Never enter a live trading key.",
+               "fields": {"id": "Key ID, starts with PK", "key": "Secret key"}},
+    "eodhd": {"module": eodhd, "title": "EODHD key", "site": "https://eodhd.com/", "open": "Open EODHD",
+              "about": "Copy the API key from your EODHD settings. The free plan is enough. "
+                       "Oracle uses it to give the AI daily closing prices.",
+              "fields": {"key": "API key"}},
+}
 
 
-def submit(ident: str, secret: str) -> str:
+def submit(service: str, **values) -> str:
     """Save and return an empty string, or return a message that repeats nothing."""
+    module = SERVICES[service]["module"]
     try:
-        alpaca.save(ident, secret)
+        module.KEY.save(**values)
         return ""
     except Exception as error:
         code = str(error) if isinstance(error, key_store.Failure) else ""
-        return alpaca.ERRORS[code] if code in alpaca.ERRORS else "The key could not be saved. Try again."
+        return module.ERRORS[code] if code in module.ERRORS else "The key could not be saved. Try again."
 
 
-def show():
+def show(service):
+    about = SERVICES[service]
+    errors = about["module"].ERRORS
     import gi
     gi.require_version("Gtk", "4.0")
     from gi.repository import GLib, Gtk
@@ -36,7 +49,7 @@ def show():
 
     saved = []
     loop = GLib.MainLoop()
-    window = Gtk.Window(title="Alpaca paper key · B.A.R.T.A Oracle", default_width=520, resizable=False)
+    window = Gtk.Window(title=about["title"] + " · B.A.R.T.A Oracle", default_width=520, resizable=False)
     window.connect("close-request", lambda *_: loop.quit())
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     for side in ("top", "bottom", "start", "end"):
@@ -57,12 +70,11 @@ def show():
         page.append(entry)
         return entry
 
-    text("Add your Alpaca paper key", "title-2")
-    text("In Alpaca, switch to Paper Trading, then make a new key. Alpaca shows the secret once. "
-         "Oracle uses it only to read prices. Never enter a live trading key.")
-    page.append(Gtk.LinkButton(uri=DASHBOARD, label="Open Alpaca", halign=Gtk.Align.START))
-    ident = field("Key ID, starts with PK", Gtk.Entry(max_length=64))
-    secret = field("Secret key", Gtk.PasswordEntry(show_peek_icon=True))
+    text("Add your " + about["title"], "title-2")
+    text(about["about"])
+    page.append(Gtk.LinkButton(uri=about["site"], label=about["open"], halign=Gtk.Align.START))
+    entries = {name: field(label, Gtk.PasswordEntry(show_peek_icon=True) if name == "key" else Gtk.Entry(max_length=64))
+               for name, label in about["fields"].items()}
     text("Saved in your desktop password store.")
     notice = text("", "error", visible=False)
     buttons = Gtk.Box(spacing=12, halign=Gtk.Align.END)
@@ -80,22 +92,22 @@ def show():
 
     def check_store(ask=False):
         try:
-            store = key_store.PasswordStore("alpaca")
+            store = key_store.PasswordStore(service)
             store.unlock() if ask else store.ready()
             code = ""
         except key_store.Failure as failure:
             code = str(failure)
         unlock.set_visible(code == "locked")
         save.set_sensitive(not code)
-        warn(alpaca.ERRORS.get(code, alpaca.ERRORS["store"]) if code else "")
+        warn(errors.get(code, errors["store"]) if code else "")
 
     def finish(*_):
-        problem = submit(ident.get_text(), secret.get_text())
+        problem = submit(service, **{name: entry.get_text() for name, entry in entries.items()})
         if problem:
             warn(problem)
             return
-        ident.set_text("")
-        secret.set_text("")
+        for entry in entries.values():
+            entry.set_text("")
         saved.append(True)
         print("saved", flush=True)
         loop.quit()
@@ -117,7 +129,7 @@ def main() -> int:
         import resource
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         os.umask(0o077)
-        show()
+        show(sys.argv[1])
         return 0
     except Exception:
         # No details. The parent shows a fixed message.

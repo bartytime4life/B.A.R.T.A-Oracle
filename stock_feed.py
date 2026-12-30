@@ -1,4 +1,4 @@
-"""Real stock prices for the managed account, read by a helper that alone can open the key."""
+"""Real stock prices for the managed account, read by helpers that alone can open the keys."""
 from __future__ import annotations
 
 import json
@@ -8,29 +8,34 @@ import sys
 import threading
 
 import alpaca
+import eodhd
 
 ROOT = Path(__file__).resolve().parent
+HELPERS = {"alpaca": alpaca.ERRORS, "eodhd": eodhd.ERRORS}
 
 
-def ask(*command, env) -> dict:
-    """Run the helper once. Only its fixed codes come back as messages."""
+def ask(service, *command, env) -> dict:
+    """Run one helper once. Only its fixed codes come back as messages."""
+    errors = HELPERS[service]
     try:
-        done = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "alpaca.py"), *command],
+        done = subprocess.run([sys.executable, "-I", "-B", str(ROOT / f"{service}.py"), *command],
                               stdin=subprocess.DEVNULL, capture_output=True, timeout=40, check=False, env=env)
         if done.returncode:
-            raise ValueError(alpaca.ERRORS.get(done.stderr.decode("ascii", "replace").strip(), alpaca.ERRORS["failed"]))
+            raise ValueError(errors.get(done.stderr.decode("ascii", "replace").strip(), errors["failed"]))
         result = json.loads(done.stdout)
     except (subprocess.SubprocessError, OSError, json.JSONDecodeError, UnicodeDecodeError):
-        raise ValueError(alpaca.ERRORS["failed"]) from None
+        raise ValueError(errors["failed"]) from None
     if type(result) is not dict:
-        raise ValueError(alpaca.ERRORS["failed"])
+        raise ValueError(errors["failed"])
     return result
 
 
 class Alpaca:
-    """Raise the number in `id`, and start a new ledger, if the funds or the way prices are read change."""
+    """What the account pays and gets. The AI never sees these, because Alpaca's terms may not allow it.
+
+    Raise the number in `id`, and start a new ledger, if the funds or the way prices are read change.
+    """
     id, real, names = "alpaca-iex-1", True, alpaca.FUNDS
-    ai = False  # Alpaca's terms may not allow an AI tool to read or be scored on its prices.
     source = "Alpaca, from the IEX exchange"
 
     def __init__(self, env):
@@ -40,6 +45,28 @@ class Alpaca:
         if not self._busy.acquire(blocking=False):
             raise ValueError("Oracle is already reading prices. Try again in a moment.")
         try:
-            return ask("look", str(first) if first else "new", env=self._env())
+            return ask("alpaca", "look", str(first) if first else "new", env=self._env())
         finally:
             self._busy.release()
+
+
+class Eodhd:
+    """What the AI reads and is scored on. Kept in memory only, three requests per fund a day."""
+    id, source = "eodhd-eod-1", "EODHD daily closing prices"
+    AGAIN = 3600  # Seconds before asking again for a day that was not posted yet
+
+    def __init__(self, env):
+        self._env, self._busy, self._kept = env, threading.Lock(), {}
+
+    def load(self, fund, now):
+        with self._busy:
+            kept, last = self._kept.get(fund), str(eodhd.finished(now))
+            if kept and (kept["closes"][-1][0] >= last or now - kept["asked"] < self.AGAIN):
+                return
+            self._kept[fund] = {**ask("eodhd", "look", fund, env=self._env()), "asked": now}
+
+    def closes(self, fund, now) -> list:
+        return self._kept[fund]["closes"] if fund in self._kept else []
+
+    def actions(self, fund, after, through) -> list:
+        return [a for a in self._kept[fund]["actions"] if str(after) < a["day"] <= str(through)] if fund in self._kept else []

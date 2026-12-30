@@ -210,18 +210,25 @@ class ForecastTests(ForecastCase):
         first = {r["fund"]: r for r in self.status()["forecasts"]["rows"]}
         self.assertAlmostEqual(score["overMix"], sum(r["tilt"] * r["result"]["change"] / 100 for r in first.values()), 3)
 
-    def test_prices_are_read_under_the_lock_and_the_model_is_not(self):
+    def test_neither_prices_nor_the_model_hold_up_the_ledger(self):
         def free():
             with ThreadPoolExecutor(1) as pool:
                 got = pool.submit(self.desk._lock.acquire, False).result()
                 if got:
                     pool.submit(self.desk._lock.release).result()
             return got
-        seen, closes = [], self.feed.closes
-        self.feed.closes = lambda *a: seen.append(free()) or closes(*a)
+        seen = []
+        self.feed.load = lambda *_: seen.append(free())
+        self.feed.look = lambda first, now: seen.append(free()) or Fixed.look(self.feed, first, now)
         self.desk._ask = lambda *_: (seen.append("model"), seen.append(free())) and (DIGEST, reply())
         self.forecast()
-        self.assertEqual((seen[0], seen[seen.index("model") + 1]), (False, True))
+        self.assertEqual(seen, [True, "model", True, True])
+
+    def test_invented_prices_are_the_same_from_many_threads(self):
+        alone, shared = sm.Invented(), sm.Invented()
+        with ThreadPoolExecutor(8) as pool:
+            found = list(pool.map(lambda i: shared.closes(("us", "world", "bonds")[i % 3], self.now - i * 86400), range(48)))
+        self.assertEqual(found, [alone.closes(("us", "world", "bonds")[i % 3], self.now - i * 86400) for i in range(48)])
 
     def test_refused_when_off_stopped_closed_or_not_allowed(self):
         def refused(words, fund="us"):
