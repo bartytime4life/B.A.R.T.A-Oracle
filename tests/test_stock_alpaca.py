@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -203,6 +204,7 @@ class KeyTests(unittest.TestCase):
             with self.assertRaisesRegex(Failure, "key"):
                 alpaca.credentials()
 
+    @unittest.skipIf(sys.platform == "win32", "Windows has no resource module, and the helper runs only on Linux")
     def test_the_helper_prints_no_key(self):
         Store.data = json.dumps({"id": IDENT, "key": SECRET}).encode()
         for command in (["status"], ["look", "new"], ["look", "bad"], ["verify"], ["other"], []):
