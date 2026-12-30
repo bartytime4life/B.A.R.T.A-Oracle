@@ -81,7 +81,7 @@ function decisions() {
       seen = now;
       render(s);
     }
-    if (force && real && missing(s).length) look();
+    if (force && real && (missing(s).length || await modelMoved())) look();
   }
 
   // Keys and the model are only looked at while the setup is unfinished.
@@ -96,6 +96,12 @@ function decisions() {
     }
   }
 
+  // A changed or missing model would quietly leave every week to the plain mix, so check it on a finished setup too.
+  async function modelMoved() {
+    try { model = await ask("managedAI"); } catch { return false; }
+    return view.isConnected && !working && Boolean(model.problem || model.changed);
+  }
+
   const keyState = name => keys?.services.find(k => k.service === name);
   function missing(s) {
     const found = [], [test] = s.weekly.tests;
@@ -106,7 +112,7 @@ function decisions() {
     if (!test || s.weekly.changed || model?.changed) found.push("test");
     if (!s.job.on) found.push("job");
     // Once everything is on, a missing key shows up in the list of runs instead.
-    return s.setup && test && !s.weekly.changed && !model?.changed && s.job.on && !keys ? [] : found;
+    return s.setup && test && !s.weekly.changed && !model?.changed && !model?.problem && s.job.on && !keys ? [] : found;
   }
 
   function setup(s) {
@@ -201,8 +207,7 @@ function decisions() {
     const noAI = `<p>No AI answer shaped this plan.${why ? " " + esc(why[2]) : ""}</p>`, has = f && f.probability !== null;
     const caps = saved?.caps, limitNames = { order: "One order may use a quarter of the account", cash: "Cash on hand after your reserve", loss: "Your largest acceptable loss" };
     const cut = caps && Object.keys(limitNames).filter(k => caps[k] < caps.wanted);
-    const [test] = s.weekly?.tests || [], scored = s.forecasts.rows.filter(r => r.result && r.probability !== null);
-    const right = scored.filter(r => (r.probability > r.usual) === r.result.up).length;
+    const [test] = s.weekly?.tests || [], { right, wrong } = s.forecasts.record;
     const steps = [
       ["Prices used", rule, p ? table(["Fund", "Sell at", "Buy at", "Time"], Object.entries(p.quotes).map(([k, q]) =>
         [esc(s.names[k]), cash(q.bid), cash(q.ask), when(q.time)])) + `<p>${esc(s.source)}</p>` : none],
@@ -219,7 +224,7 @@ function decisions() {
       ["The order", rule, lines([["Written", when(o.written)], ["Order", `${o.side === "buy" ? "Buy" : "Sell"} ${shares(o.shares)}, limit ${cash(o.limit)}`],
         ...(o.plan?.after ? [["Replaces", `Order ${o.plan.after}, because the price moved`]] : [])]) + `<p>${esc(o.reason)}</p>`],
       ["The record so far", rule, `<p><b>${test?.state === "passed" ? "The AI passed its locked test." : "Not shown to beat the plain mix."}</b></p>
-        ${lines([["Forecasts scored", `${scored.length ? `${right} right · ${scored.length - right} wrong` : "None yet"}`],
+        ${lines([["Forecasts scored", `${right + wrong ? `${right} right · ${wrong} wrong` : "None yet"}`],
           ...(test ? [["Locked test", `${test.done} of ${test.periods} periods`]] : [])])}`],
     ];
     return `<details class="deHow" data-key="how-${o.id}"><summary>See how Oracle got here</summary><ol class="deSteps">${steps.map(([name, by, text], i) =>

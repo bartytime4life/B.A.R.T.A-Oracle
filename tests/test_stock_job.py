@@ -232,6 +232,21 @@ class WeekTests(JobCase):
         self.assertEqual({o["state"] for o in self.status()["history"]}, {"expired"})
 
 
+    def test_old_forecasts_stay_in_the_record_and_behind_their_orders(self):
+        self.answer = reply(probability=90)
+        self.job.tick()
+        first = self.status()["waiting"][0]["plan"]["forecast"]
+        self.study.after = 8_000
+        self.at(date(2027, 2, 4))
+        self.job.tick()
+        book = self.desk._read()
+        old = dict(book.forecasts.rows)
+        for n in range(70):  # Many later forecasts, none scored yet
+            book.forecasts.rows[1000 + n] = {**old[first], "id": 1000 + n, "result": None}
+        self.assertEqual((len(book.forecasts.status()["rows"]), book.forecasts.status()["record"]), (60, {"right": 0, "wrong": 3}))
+        self.assertEqual(book.status(self.now)["forecasts"]["rows"][-1]["id"], min(old))
+
+
 class PowerTests(JobCase):
     def test_it_can_only_write_its_own_kinds_of_record(self):
         self.assertFalse(sj.KINDS & {"fill", "reject", "miss", "setup", "stop", "ai", "job", "lock"})

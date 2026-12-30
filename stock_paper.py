@@ -340,7 +340,7 @@ class _Book(Holdings):
                 "realized": self.realized, "income": self.income, "fees": self.fees,
                 "waiting": [r for r in rows if r["state"] == "waiting"],
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
-                "forecasts": self.forecasts.status(),
+                "forecasts": self.forecasts.status({row["forecast"] for n in used & set(self.plans) for row in self.plans[n]["lines"]}),
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
                           and not self.forecasts.asked(f, str(today))] if self.setup and due else [],
                 "weekly": {"next": str(following), "missed": self.missed[::-1],

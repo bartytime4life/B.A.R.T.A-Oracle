@@ -562,7 +562,7 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 raise ValueError("US Treasury yields could not be loaded, so no forecast was saved.")
             return RATES, FED
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as fake, patch("oracle.BalanceReader"), patch("oracle.Job"), \
-            OracleServer(Path(tmp), kalshi_balance=True) as server, patch("analyst.version", return_value="a" * 64), \
+            OracleServer(Path(tmp), kalshi_balance=True) as server, patch("analyst.version", return_value="a" * 64) as installed, \
             patch("stock_paper._now", return_value=at(1, 4, 9, 45)) as clock:
         fake.return_value.dispatch.side_effect = add
         def desk():
@@ -682,6 +682,16 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#deActivity")).to_contain_text("Interrupted")
             expect(p.locator(".deCard").first).to_be_visible()
             decide("reject")
+
+            # Another model file needs a new test, and the page says so even after the setup was finished.
+            installed.return_value = "b" * 64
+            look()
+            expect(step("test")).to_contain_text("the old test no longer fits")
+            expect(p.locator("#deSetup [data-step]")).to_have_count(1)
+            installed.return_value = "a" * 64
+            look()
+            expect(p.locator("#deBody")).to_contain_text("Past decisions")
+            expect(p.locator("#deSetup")).to_have_count(0)
 
             # A missed week, then a stopped account that never resumes by itself.
             clock.return_value = at(1, 27)

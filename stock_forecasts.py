@@ -132,7 +132,12 @@ class Forecasts:
                           "overMix": round(sum(gains), 3) if gains else None})
         return found
 
-    def status(self) -> dict:
+    def status(self, also=()) -> dict:
+        """The newest forecasts, and any older one in `also`, because a decision on the page rests on it."""
+        newest = set(list(self.rows)[-60:]) | set(also)
+        scored = [(r["probability"] > r["usual"]) == r["result"]["up"] for r in self.rows.values()
+                  if r["result"] and r["probability"] is not None]
         return {"rows": [{**{k: v for k, v in r.items() if k != "setup"}, "note": REASONS.get(r["why"], "")}
-                         for r in list(self.rows.values())[:-61:-1]],
+                         for r in reversed(self.rows.values()) if r["id"] in newest],
+                "record": {"right": sum(scored), "wrong": len(scored) - sum(scored)},
                 "scores": self.scores()}
