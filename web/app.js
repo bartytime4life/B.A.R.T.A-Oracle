@@ -402,6 +402,31 @@ function plot(
   };
 }
 
+function bindHeatmap(grid, columns) {
+  const cells = [...grid.querySelectorAll("button")];
+  const selected = grid.querySelector(`[data-action="heat:${index},${tenor}"]`) || cells[columns - 1];
+  grid.scrollLeft = grid.scrollWidth;
+  selected.tabIndex = 0;
+  grid.onkeydown = e => {
+    const i = cells.indexOf(e.target);
+    if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    const column = i % columns;
+    const next = new Map([
+      ["ArrowLeft", column ? i - 1 : i],
+      ["ArrowRight", column + 1 < columns ? i + 1 : i],
+      ["ArrowUp", i - columns], ["ArrowDown", i + columns],
+      ["Home", i - column], ["End", i - column + columns - 1],
+    ]);
+    if (!next.has(e.key)) return;
+    e.preventDefault();
+    const target = cells[next.get(e.key)];
+    if (!target) return;
+    grid.querySelector('[tabindex="0"]').tabIndex = -1;
+    target.tabIndex = 0;
+    target.focus();
+  };
+}
+
 function overview() {
   const row = official(),
     prior = T.rows[index - 1],
@@ -431,7 +456,7 @@ function overview() {
               "heat:" + i + "," + k,
               "",
               "",
-              `aria-label="${hint}" title="${hint}" style="background:color-mix(in srgb,var(--${d < 0 ? "red" : d > 0 ? "accent" : "soft"}) ${d ? Math.min(100, 18 + Math.abs(d) * 7) : 12}%,var(--layer))"`,
+              `tabindex="-1" aria-label="${hint}" title="${hint}" style="background:color-mix(in srgb,var(--${d < 0 ? "red" : d > 0 ? "accent" : "soft"}) ${d ? Math.min(100, 18 + Math.abs(d) * 7) : 12}%,var(--layer))"`,
             );
           })
           .join(""),
@@ -482,7 +507,7 @@ function overview() {
  </div>
  <div class="columns">
  <section class="card">${heading("Daily yield changes", `<div class="row small"><span class="red">↓ Lower</span><span class="green">↑ Higher</span></div>`)}
- <div class="heatgrid" style="--n:${recent.length}">${matrix}</div>
+ <div class="heatgrid" role="group" aria-label="Daily yield changes. Use arrow keys to move and Enter to select." style="--n:${recent.length}">${matrix}</div>
  <div class="split small"><span>${date(recent[0].date)}</span><span>${date(row.date)}</span></div><hr>
  ${source("Select a cell to inspect its date and tenor · " + row.date, T.url)}</section>
  <section class="card reading">${heading("Council brief", ico("star"))}
@@ -500,6 +525,7 @@ function overview() {
    ]),
  )}
  <p>One basis point (bp) is 0.01 percentage point. Values are indicative par yields. They are unsuitable as trade prices or realized returns. Changes refer to published observations.</p></details></div>`;
+  bindHeatmap(main.querySelector(".heatgrid"), recent.length);
   redraw = () => {
     plot(
       "rates",
@@ -2018,6 +2044,7 @@ async function navigate(key, top = true) {
     try {
       s = await api("status");
     } catch (e) {
+      if (request !== version) return;
       state = null;
       main.innerHTML =
         '<section class="card stack"><h2>Ledger unavailable</h2><p>' +
@@ -2037,7 +2064,17 @@ async function navigate(key, top = true) {
   }
   if (key === "lab") await countTrials();
   if (key === "journal") {
-    const rows = connected ? (await api("events")).events : memory;
+    let rows;
+    try {
+      rows = connected ? (await api("events")).events : memory;
+      if (!Array.isArray(rows)) throw Error("Unexpected journal response");
+    } catch {
+      if (request !== version) return;
+      main.innerHTML = '<section class="card stack"><h2>Journal unavailable</h2>' +
+        '<p role="alert">Could not load the journal. Retry to read the current records.</p>' +
+        button("go:journal", "Retry journal", "primary") + "</section>";
+      return;
+    }
     if (request !== version) return;
     events = rows;
   }
@@ -2144,7 +2181,8 @@ async function action(code) {
     if (a === "range") range = Number(v);
     if (a === "tenor") tenor = Number(v);
     overview();
-    if (a === "heat" || a === "tenor") window.scrollTo(0, 0);
+    if (a === "heat") main.querySelector('.heatgrid [tabindex="0"]').focus();
+    if (a === "tenor") window.scrollTo(0, 0);
     return;
   }
   if (a === "issue") {

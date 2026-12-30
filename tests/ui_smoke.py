@@ -379,12 +379,73 @@ def check_private_view(browser):
             server.shutdown()
 
 
+def check_journal_retry(browser, url):
+    p = browser.new_page(viewport={"width": 1360, "height": 900})
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        p.goto(url)
+        def fail_events(route):
+            if route.request.post_data_json.get("action") == "events":
+                route.fulfill(status=503, json={"error": "Synthetic outage"})
+            else:
+                route.continue_()
+        p.route("**/api", fail_events)
+        p.click('nav [data-action="go:journal"]')
+        expect(p.locator("main [role=alert]")).to_contain_text("Could not load the journal")
+        expect(p.locator("#note")).to_have_count(0)
+        p.unroute("**/api", fail_events)
+        p.get_by_role("button", name="Retry journal").click()
+        expect(p.locator("#note")).to_be_visible()
+        assert not errors, errors
+        print("PASS journal retry")
+    finally:
+        p.close()
+
+
+def check_heatmap(browser, url):
+    for width in (390, 820, 1360):
+        p = browser.new_page(viewport={"width": width, "height": 900}, has_touch=True)
+        try:
+            p.goto(url)
+            grid = p.locator(".heatgrid")
+            active = grid.locator('button[tabindex="0"]')
+            expect(active).to_have_count(1)
+            cells = grid.locator("button")
+            assert cells.evaluate_all("""xs => xs.every(x => x.offsetWidth >= 24 && x.offsetHeight >= 24
+                && x.getAttribute('aria-label').split(' · ').length === 4)""")
+            assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            active.focus()
+            original = active.get_attribute("data-action")
+            p.keyboard.press("ArrowLeft")
+            previous = active.get_attribute("data-action")
+            assert previous != original
+            p.keyboard.press("ArrowUp")
+            assert active.get_attribute("data-action") != previous
+            p.keyboard.press("ArrowDown")
+            expect(active).to_have_attribute("data-action", previous)
+            p.keyboard.press("ArrowRight")
+            expect(active).to_have_attribute("data-action", original)
+            p.keyboard.press("Home")
+            p.keyboard.press("ArrowLeft")
+            selected = active.get_attribute("data-action")
+            p.keyboard.press("Enter")
+            expect(p.locator("#day")).to_have_value(selected.split(":")[1].split(",")[0])
+            expect(active).to_be_focused()
+            cells.last.tap()
+            expect(active).to_have_attribute("data-action", re.compile(",13$"))
+        finally:
+            p.close()
+    print("PASS heatmap keyboard and touch")
+
+
 def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """The second account, with a stand-in for the price helper. Nothing is requested from Alpaca."""
     quotes = {f: {"bid": 7_999, "ask": 8_001, "bidSize": 300, "askSize": 300, "time": 1799074800, "halted": False}
               for f in ("us", "world", "bonds")}
     with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as keys, patch("oracle.BalanceReader"), \
             OracleServer(Path(tmp), kalshi_balance=True) as server, \
+            patch("analyst.version", return_value="a" * 64), \
             patch("stock_paper._now", return_value=1799074800) as clock, patch("stock_feed.ask") as helper:
         keys.return_value.dispatch.return_value = {"window": False, "notice": "", "services": [
             {"service": key, "name": name, "state": "none", "message": "", "where": None, "copies": [], "movable": False}
@@ -415,17 +476,16 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#maBody")).to_contain_text("SPYM")
             expect(p.locator("#maAsking")).to_contain_text("Lock the AI’s test first")
             expect(p.locator("#maAsk")).to_be_disabled()
-            with patch("analyst.version", return_value="a" * 64):
-                p.click("#maSwitch")
-                expect(p.locator("#maAIState")).to_contain_text("Ready")
-                expect(p.locator("#maAsk")).to_be_disabled()
-                expect(p.locator("#maTest")).to_contain_text("52 separate periods")
-                if shots:
-                    p.locator("#maTest").screenshot(path=f"{shots}/test-open.png")
-                p.click("#maLock button")  # Refused by the browser until the box is ticked
-                expect(p.locator("#maLock")).to_be_visible()
-                p.check("#maLock input")
-                p.click("#maLock button")
+            p.click("#maSwitch")
+            expect(p.locator("#maAIState")).to_contain_text("Ready")
+            expect(p.locator("#maAsk")).to_be_disabled()
+            expect(p.locator("#maTest")).to_contain_text("52 separate periods")
+            if shots:
+                p.locator("#maTest").screenshot(path=f"{shots}/test-open.png")
+            p.click("#maLock button")  # Refused by the browser until the box is ticked
+            expect(p.locator("#maLock")).to_be_visible()
+            p.check("#maLock input")
+            p.click("#maLock button")
             expect(p.locator("#maNotice")).to_contain_text("cannot be changed")
             expect(p.locator("#maLock")).to_have_count(0)
             expect(p.locator("#maTest")).to_contain_text("Not shown to beat the plain mix")
@@ -1581,6 +1641,8 @@ if __name__=='__main__':
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'
             preview.write_text(build(),encoding='utf-8')
+            check_journal_retry(b, s.launch_url)
+            check_heatmap(b, preview.as_uri())
             for online,url in [(True,s.launch_url),(False,preview.as_uri())]:
                 p=b.new_page(viewport={'width':1360,'height':950})
                 exercise(p,url,online,os.getenv('ORACLE_TEST_SCREENSHOTS'))
