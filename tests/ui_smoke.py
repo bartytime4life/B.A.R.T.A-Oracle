@@ -127,6 +127,7 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#maBody")).to_contain_text("Refused by your limits")
             p.fill('#maWrite [name="shares"]', "1")
             p.click("#maWrite button")
+            expect(p.locator('.maOrder [data-do="approve"]')).to_be_enabled()  # Written before the clock moves
             clock.return_value += 7 * 3600
             p.click('.maOrder [data-do="approve"]')
             expect(p.locator("#maNotice")).to_contain_text("expired")
