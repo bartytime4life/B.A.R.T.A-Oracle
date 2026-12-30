@@ -108,6 +108,20 @@ def after(day: date, sessions: int) -> date:
     return day
 
 
+def weekly(day: date) -> date:
+    """The first trading day of that day's week."""
+    first = day - timedelta(days=day.weekday())
+    while not session(first):
+        first += timedelta(days=1)
+    return first
+
+
+def next_weekly(now: int) -> date:
+    """The first trading day of this week, or of the next week once it has closed."""
+    day = weekly(new_york_day(now))
+    return day if now < stamp(day, closing(day)) else weekly(day + timedelta(days=7))
+
+
 class Invented:
     """Made-up prices for made-up funds. The same date always gives the same price."""
     id, real, source = "invented-1", False, "Oracle's invented prices"

@@ -12,7 +12,9 @@ For a Yes outcome the squared error is (0.70 − 1)² = 0.09. A 50% baseline sco
 
 ![The analyst checks dated inputs and supporting sources before comparing probability error and portfolio impact.](art/analyst.svg)
 
-**Turn the AI on** saves the choice for this account across restarts. Check the local Ollama and qwen3:8b status. Oracle does not install them. During market hours **Ask the AI** refreshes Treasury yields and Federal Reserve announcements when the half-hour cache expires. Inference is local, but refreshing those public inputs requires a connection. A failed load saves no forecast. Leave the analyst off for offline practice.
+**Turn the AI on** saves the choice for this account across restarts. Check the local Ollama and qwen3:8b status. Oracle does not install them. For real prices, the first activation starts a weekly record. Use **Ask the AI** on the first trading day of the week between 9:30 AM and 4 PM New York time. Check **Next** if it is disabled. Open **Missed weeks** to inspect gaps by fund. A missed opportunity stays missing, even if the computer was off. Invented prices have no weekly restriction. [Timing rules](../MANAGED.md#a-fixed-day) · [Weekly tests](../../tests/test_stock_weekly.py)
+
+During eligible market hours **Ask the AI** refreshes Treasury yields and Federal Reserve announcements when the half-hour cache expires. Inference is local, but refreshing those public inputs requires a connection. A failed load saves no forecast. Leave the analyst off for offline practice.
 
 Oracle translates recognized announcement titles into fixed descriptions and dates. Unrecognized titles become “another announcement”. Keep the original source available for human review. [Evidence handling](../../stock_evidence.py)
 

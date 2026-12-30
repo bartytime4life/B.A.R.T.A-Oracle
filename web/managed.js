@@ -176,7 +176,9 @@ function managed() {
 
   function forecasts(s) {
     const { rows, scores } = s.forecasts, latest = Object.keys(s.choices.funds).map(k => rows.find(f => f.fund === k)).filter(Boolean);
+    const w = s.weekly;  // Only with real prices
     const why = !s.ai.on ? "The AI is off. Only you can turn it on." : s.stopped ? "The account is stopped."
+      : w && !s.toAsk.length ? `With real prices the AI is asked only on the first trading day of each week, so nobody can pick the good days. Next · ${date(w.next)}, 9:30 AM to 4 PM New York time.`
       : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
     const points = v => v === null ? "—" : num(v, 1);
     return `<section class="card stack" id="maAI"><div class="split"><h2>What the AI expects</h2>
@@ -184,6 +186,8 @@ function managed() {
           <button type="button" id="maAsk" ${why || asking ? "disabled data-off" : ""}>Ask the AI</button></div></div>
       <p id="maAIState" role="status" ${s.ai.on ? "" : "hidden"}></p>
       <p id="maAsking" role="status">${esc(asking || why || `This first loads current yields from the US Treasury and announcements from the Federal Reserve, then can take a few minutes. The AI runs on this computer and never sees your account.${s.real ? " It reads EODHD’s daily closing prices, not the Alpaca prices your orders use." : ""}`)}</p>
+      ${w && w.missed.length ? `<details id="maMissed"><summary>Missed weeks · ${w.missed.length}</summary>${lines(w.missed.map(m =>
+        [date(m.day), m.funds.map(k => esc(s.choices.funds[k])).join(", ")]))}<p>These are never filled in later.</p></details>` : ""}
       ${latest.map(f => opinion(s, f)).join("")}
       ${scores.length ? `<h3>Has it been right?</h3>${table(["Version", "Asked", "Gave a view", "Scored", "AI error", "Usual rate’s error", "Against the plain mix"],
         scores.map((v, i) => [`${esc(v.by.model)} <small>${esc(v.by.digest.slice(0, 8))} · ${esc(v.by.rules.slice(0, 8))}</small>${i ? "" : "<br><small>Current</small>"}`,
