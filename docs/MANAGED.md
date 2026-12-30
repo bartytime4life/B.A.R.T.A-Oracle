@@ -67,6 +67,20 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 
 With invented prices the scores only show that the counting works. They will mean something only with real prices, from then on.
 
+## Make a plan
+
+**Make a plan** turns your setup and any recent forecast into orders by fixed rules. It shows what would change, why, the cost and what could go wrong. It orders nothing.
+
+1. Start from the [plain mix](#is-it-beating-the-simple-choices).
+2. Add the AI's tilt: half a point per point of chance above the usual rate, or the same below it, 10 points at most. Only the newest forecast from the last seven days counts. "No view" means no tilt.
+3. Cut back, weakest forecast first, then the largest share, until your cash reserve and largest acceptable loss both hold.
+4. Skip changes under 2 points.
+5. Sell first. Buy only with cash on hand, at most 25% of the account per order. When that is not enough, make another plan afterwards.
+
+**Write these orders** creates separate orders. Each one waits for its own approval, and there is no button to approve them together. Oracle checks every limit when an order is written and again when it fills. A plan is good for ten minutes and one use. Finish the waiting orders before making another.
+
+If you approve only some orders, you hold a different mix from the one shown.
+
 ## Is it beating the simple choices?
 
 The page compares the account with two alternatives. Both start with the same amount at the same prices, and include dividends, fees and the gap between buying and selling prices.

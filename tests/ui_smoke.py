@@ -99,6 +99,25 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 expect(p.locator("#maAsk")).to_be_disabled()
                 expect(p.locator(".maOrder")).to_have_count(0)
                 fits("forecasts")
+                p.click("#maPlan")
+                expect(p.locator("#maNotice")).to_contain_text("Nothing is ordered")
+                for words in ("What would change", "Why", "What it costs", "What could go wrong", "Prices rose a lot already."):
+                    expect(p.locator("#maPlanCard")).to_contain_text(words)
+                expect(p.locator(".maOrder")).to_have_count(0)
+                fits("plan")
+                p.click("#maPlanWrite")
+                expect(p.locator("#maNotice")).to_contain_text("Each one needs your approval")
+                assert p.locator(".maOrder").count() > 1
+                expect(p.locator("#maPlan")).to_be_disabled()
+                # One approval fills one order.
+                count = p.locator(".maOrder").count()
+                p.locator('.maOrder [data-do="approve"]').first.click()
+                expect(p.locator("#maNotice")).to_contain_text("illed")
+                expect(p.locator(".maOrder")).to_have_count(count - 1)
+                while p.locator(".maOrder").count():
+                    count = p.locator(".maOrder").count()
+                    p.locator('.maOrder [data-do="reject"]').first.click()
+                    expect(p.locator(".maOrder")).to_have_count(count - 1)
             # A refused order keeps what was typed and is listed.
             p.fill('#maWrite [name="shares"]', "9000")
             p.fill('#maWrite [name="reason"]', "Too large on purpose")
