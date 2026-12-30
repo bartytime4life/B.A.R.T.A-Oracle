@@ -2,6 +2,8 @@
 
 This is a single-operator research workspace. It stores synthetic LAB fills, notes, experiment records and imported research files. The optional [Linux balance reader](KALSHI.md#private-balance-on-linux) runs separately and writes nothing to this ledger. [Kalshi paper orders](KALSHI-PAPER.md#records-and-backups) use their own file in the same folder. No live order route exists.
 
+The [recovery map](guide/Recovery.md) distinguishes the main database, both managed account files, Kalshi paper orders and the station journal. A successful backup of one covers only that store.
+
 ## Start and stop
 
 From the Oracle directory, run `python oracle.py` on Windows or `python3 oracle.py` on Linux or macOS. Add `--no-browser` to print a private, one-session launch link. Open it locally. Treat that link as a secret. Closing a browser tab leaves the server running. Press Ctrl+C in its terminal to stop it.

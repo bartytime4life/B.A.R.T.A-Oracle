@@ -2,6 +2,8 @@
 
 The viewer lets a Kalshi member inspect public event contracts for their own trading. Review the [Kalshi Developer Agreement](https://kalshi.com/developer-agreement), especially sections 3 and 4, before using it. The public endpoints work without a key. Keep data private. Public market queries never access private files. The optional private balance view is separate. Neither path supports real orders or transfers. [Paper orders](KALSHI-PAPER.md) use the same public prices and pretend money.
 
+[Compare all three modes](guide/Contracts.md). Refreshing the viewer and writing a paper order are separate actions. The latter saves evidence in its own local file.
+
 ## Open a market
 
 1. Run the usual Python launcher, or run `py -3 oracle.py` on Windows or `python3 oracle.py` on macOS or Linux. Use Python 3.12 or newer. The standalone HTML has no network access.
