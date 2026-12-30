@@ -266,29 +266,28 @@ function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 // The menu lists pages by purpose. A test checks that every page appears once.
+const ARCHIVE = "Research archive";
 const groups = {
-  "Markets & data": ["overview", "stocks", "regimes", "eventDesk", "news", "kalshi", "paperOrders", "discovery"],
-  "Practice": ["lab", "replay", "wealth", "forecast", "cpi", "forward", "desk"],
-  "Your records": ["forward55", "journal", "data", "health", "connections"],
-  "Company studies": [
-    "quarterly", "radar", "surveillance", "timing", "xray", "reconstruction", "proof",
-    "trajectory", "population", "chronology", "ghost", "statement16", "coverageLab", "recovery",
-    "capitalAudit", "physical",
+  "Markets": ["overview", "news", "kalshi", "paperOrders"],
+  "Forecasts": ["forward55", "forward", "eventDesk", "cpi"],
+  "Your records": ["journal", "data", "health", "connections"],
+  "Practice tools": ["wealth", "lab", "replay", "desk", "council"],
+  // Finished studies. Failed results stay here in full.
+  [ARCHIVE]: [
+    "allocation", "stocks", "regimes", "forecast", "discovery", "graph", "physical", "quarterly", "radar",
+    "surveillance", "timing", "xray", "reconstruction", "proof", "trajectory", "population", "chronology",
+    "ghost", "statement16", "coverageLab", "recovery", "capitalAudit", "policy", "macro", "economic", "payroll",
   ],
-  "Economy studies": ["policy", "macro", "economic", "payroll", "allocation"],
-  "Ideas": ["council", "graph"],
 };
 const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
 function frame() {
+  const list = (keys) =>
+    keys.map((k) => button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : "")).join("");
   $("nav").innerHTML = Object.entries(groups)
-    .map(
-      ([name, keys], i) =>
-        `<div role="group" aria-labelledby="group${i}"><div class="eyebrow" id="group${i}">${esc(name)}</div>` +
-        keys
-          .map((k) => button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : ""))
-          .join("") +
-        "</div>",
-    )
+    .map(([name, keys], i) =>
+      name === ARCHIVE
+        ? `<details ${keys.includes(page) ? "open" : ""}><summary class="eyebrow">${name} · ${keys.length}</summary>${list(keys)}</details>`
+        : `<div role="group" aria-labelledby="group${i}"><div class="eyebrow" id="group${i}">${name}</div>${list(keys)}</div>`)
     .join("");
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;

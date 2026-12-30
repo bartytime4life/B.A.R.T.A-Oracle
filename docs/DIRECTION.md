@@ -1,0 +1,74 @@
+# Where Oracle is going
+
+## The goal
+
+Oracle should be an AI-driven stock market tool. You enter an amount, a goal and your limits. Oracle joins past and present data, makes dated forecasts, and manages the investments with you.
+
+A forecast here is a probability with a date, scored after the outcome. It is never a certainty or a promised return.
+
+**Today all money is pretend and you approve every order.** Real orders are not approved. They need a strategy that passed its locked paper test and the owner's separate yes ([#96](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/96)).
+
+## The user's path
+
+| Step | What should happen | On December 30, 2026 |
+|---|---|---|
+| Add money | Enter a pretend amount | Missing. The only stock desk has a fixed $10,000 and one fictional stock. |
+| Set a goal and limits | Goal, years, largest acceptable loss, cash reserve, allowed funds | Missing. The wealth simulator takes a goal but manages nothing. |
+| Get a forecast | The AI reads dated evidence and gives a probability, its sources and the strongest opposing case, or "no view" | Missing. The AI only picks a prewritten question. |
+| See a proposed portfolio | Tested code turns forecasts into orders inside the limits, with costs and what could go wrong | Missing |
+| Approve | One order at a time | Works for Kalshi contracts only |
+| Follow results | Beside a plain mix and an S&P 500 index fund, losses included | Partly. Kalshi results have a scoreboard. |
+| Stop | One button | Works for each paper desk separately |
+
+## Who does what
+
+| | May | May not |
+|---|---|---|
+| **AI** | Read the evidence it is given, forecast, name its sources, argue the other side, say "no view" | Pick sizes, change limits, write or approve orders, resume after a stop, see keys |
+| **Tested code** | Check the evidence and the AI's reply, work out sizes, enforce limits, keep records, score | Approve an order, hide a loss |
+| **You** | Set the amount, goal and limits, approve or reject each order, stop, start over | |
+
+News, filings and posts are data. Text inside them is never an instruction to the AI.
+
+## Stages
+
+Each stage works before the next one starts.
+
+1. **Account setup.** Amount, goal, years, largest loss, cash reserve and funds. A few broad index funds and cash.
+2. **Paper ledger.** Whole shares, limit orders, regular hours, one approval per order ([#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91)). It runs on invented prices, labeled as invented, until the owner picks a price service ([#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89)).
+3. **Plain mix.** A fixed mix that rebalances by rule. The AI has to beat this.
+4. **AI analyst.** Forecasts are saved before the outcome and scored against how often the event usually happens.
+5. **Proposed plan.** Code turns forecasts into orders that wait for approval.
+6. **Real prices, still pretend money.** The count that matters starts here ([#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90), [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92)).
+7. **Real orders.** Not approved.
+
+## How success is measured
+
+- **Only forecasts made ahead of time count.** A language model may already know what past markets did, and [telling it to ignore that does not work](https://arxiv.org/html/2504.14765v2). Its backtests prove nothing about skill.
+- **Forecasts** are compared with a simple base rate. **The account** is compared with the plain mix and with an S&P 500 index fund, dividends and costs included.
+- A new model, instruction or rule starts a new count. The old count stays visible.
+- "No view" is a good answer when evidence is weak. How often it happens is shown.
+- An honest result may be that the AI adds nothing. Then the plain mix is the better product.
+
+Expect that result until shown otherwise. In [one test of six models over 91 runs](https://arxiv.org/pdf/2611.19530), none had a significant edge after market exposure was removed.
+
+## A simpler menu
+
+The menu had 43 pages in six groups, most of them finished studies. Proposed order:
+
+1. **Managed account**, once it exists
+2. **Markets**: overview, news and filings, Kalshi
+3. **Forecasts**: forecast center, journal, event intelligence, CPI
+4. **Your records**: decisions, data, health, connections
+5. **Practice tools**: wealth simulator, strategy lab, market replay, LAB paper desk, research council
+6. **Research archive**: 26 finished studies, folded away by default
+
+No page, study or failed result is removed.
+
+## Lines that do not move
+
+- Existing studies stay sealed from January 2016 onward. The managed account uses current data under its own rules and never scores or retunes an old study.
+- The [weather study](FORWARD55-PROTOCOL.md) and the [New York high rules](NYC-HIGH-PROTOCOL.md) run unchanged.
+- Kalshi data stays on this computer and never goes to a hosted AI.
+- The AI model runs on this computer and is off by default. A paid or hosted one needs the owner's yes.
+- Managing other people's money is out of scope. It can require registration as an investment adviser.

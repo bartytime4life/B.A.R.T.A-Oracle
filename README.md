@@ -1,6 +1,16 @@
-# B.A.R.T.A Oracle · Equity research preview
+# B.A.R.T.A Oracle
 
-Oracle is a local workbench for studying markets, testing ideas on historical data and practicing trades with pretend money. **It is for research and paper trading.** It cannot place a real order. The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view. Most studies here end in ABSTAIN, and failed results stay visible.
+**The goal:** an AI-driven stock market tool. You enter an amount, a goal and your limits. Oracle joins past and present data, makes dated forecasts and manages the investments, and you approve every order. [Read the direction](docs/DIRECTION.md).
+
+**What works today:** Oracle runs on your own computer and uses pretend money only. **It cannot place a real order.**
+
+- You can place [paper orders on real Kalshi contracts](docs/KALSHI-PAPER.md), one approval at a time, with limits, a stop button and a scoreboard.
+- You can lock forecasts before the outcome and score them, and read current company filings and Federal Reserve news.
+- You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
+
+**What does not work yet:** there is no managed stock account, and the AI makes no forecasts. No strategy here has shown an edge.
+
+The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view.
 
 - **Try it:** follow [Start here](#start-here), then the [five-minute evaluation](#a-five-minute-evaluation).
 - **Read a study:** pick one from [Study guides](#study-guides).
@@ -35,9 +45,9 @@ Use [Forecast operations](docs/OPERATIONS57.md) to review missed windows, season
 
 For [station checks and recovery](docs/CONTINUITY56.md), select **Check weather once**. The optional Linux weather timer stays off until confirmed. Use Health to inspect overnight gaps and verify the public journal before interpreting results.
 
-Open **Your records → [Forecast center](docs/FORWARD55.md)** to inspect scheduled events, prospective weather records, calibration, evidence, model comparisons and collection health. Collection is opt-in. The research journal is separate from the manual ledger and has its own backup command. Build a public, disconnected review with `python3 build_preview.py --forecast-center preview.html`. All research remains **ABSTAIN**.
+Open **Forecasts → [Forecast center](docs/FORWARD55.md)** to inspect scheduled events, prospective weather records, calibration, evidence, model comparisons and collection health. Collection is opt-in. The research journal is separate from the manual ledger and has its own backup command. Build a public, disconnected review with `python3 build_preview.py --forecast-center preview.html`. All research remains **ABSTAIN**.
 
-Open **Markets & data → [Event intelligence](docs/EVENT54.md)** for CPI, Fed decisions and the Central Park high. Review release clocks, historical distributions, calibration, misses, model comparisons, data gaps and hypothetical costs. The public snapshot works offline. All three studies abstain. The [paper journal](docs/PREDICTION-LAB.md) keeps model versions and cumulative results separate by cohort.
+Open **Forecasts → [Event intelligence](docs/EVENT54.md)** for CPI, Fed decisions and the Central Park high. Review release clocks, historical distributions, calibration, misses, model comparisons, data gaps and hypothetical costs. The public snapshot works offline. All three studies abstain. The [paper journal](docs/PREDICTION-LAB.md) keeps model versions and cumulative results separate by cohort.
 
 Open **[CPI forecast lab](docs/CPI53.md)** to replay 95 first releases, compare probability scores, test hypothetical costs and review a separate practice question. The result remains **ABSTAIN**.
 
