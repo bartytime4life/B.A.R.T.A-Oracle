@@ -8,7 +8,9 @@ import math
 import os
 import re
 import secrets
+import socket
 import sys
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -112,6 +114,7 @@ class Handler(BaseHTTPRequestHandler):
     """Static files contain no private data. All state access requires a session."""
     server_version = "Oracle"
     sys_version = ""
+    unread = True  # The request body has not been read yet
 
     def log_message(self, *args: Any) -> None:
         # Do not print request paths, text, tokens, or financial records.
@@ -146,6 +149,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _error(self, status: int, message: str) -> None:
         self._json(status, {"error": message})
+        if self.command == "POST" and self.unread:
+            self._drain()
+
+    def _drain(self) -> None:
+        """Take in a refused request's body, unused. Closing on unread data can make Windows drop the reply."""
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            until = time.monotonic() + 1
+            for _ in range(16):
+                self.connection.settimeout(max(.01, until - time.monotonic()))
+                if not self.connection.recv(65536):
+                    return
+        except OSError:
+            pass
 
     def _local(self) -> bool:
         if self.headers.get_all("Host") != [self.server.authority]:
@@ -205,6 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(413, "Request exceeds the 8 MiB limit.")
             return
         try:
+            self.unread = False
             data = self.rfile.read(length)
             if len(data) != length:
                 raise ValueError("Incomplete request.")
