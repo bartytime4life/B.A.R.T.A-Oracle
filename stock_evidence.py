@@ -15,6 +15,7 @@ import stock_prices as market
 SPANS = {5: "week", 21: "month", 63: "three months", 252: "year"}
 OLDEST = 45       # Days. Older rates and announcements are left out.
 NEWS = 6          # Most announcements shown to the model
+LATE = 10         # Later closes after which a day without one was a sudden market closing
 WINDOWS = 200     # Fewest past windows for a usual rate
 SPEC = [1, SPANS, OLDEST, NEWS, WINDOWS]  # Raise the first number when the wording below changes.
 
@@ -92,6 +93,8 @@ def outcome(feed, fund, start, due, now):
     today, closes = market.latest(now), feed.closes(fund, now)
     began = [r[1] for r in closes if r[0] == start]
     rows = [r for r in closes if r[0] >= due]
+    if rows and rows[0][0] != due and len(rows) < LATE:
+        return None  # The due day's close is missing. Wait for it, rather than score another day.
     actions = sorted((a for a in feed.actions(fund, date.fromisoformat(start), today)), key=lambda a: a["day"])
     if rows:
         day, close = rows[0]
