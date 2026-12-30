@@ -1,4 +1,5 @@
 """Synthetic weather only. No workstation services or provider calls."""
+from contextlib import closing
 from datetime import timedelta
 from email.utils import format_datetime
 from pathlib import Path
@@ -68,7 +69,9 @@ class Station(unittest.TestCase):
     def test_per_feed_delay_survives_restart(self):
         def limited(url):
             if url==src.BULLETINS["forecast"]:
-                raise src.HTTPError("test",429,"busy",{"Retry-After":"3600"},None)
+                error = src.HTTPError("test",429,"busy",{"Retry-After":"3600"},None)
+                self.addCleanup(error.close)
+                raise error
             return fake(url)
         self.run_once(provider=limited)
         check=Mock(side_effect=fake)
@@ -140,7 +143,7 @@ class Station(unittest.TestCase):
         with patch("field55.shutil.disk_usage",return_value=Mock(free=12)),self.assertRaises(ValueError):
             self.run_once()
         self.run_once()
-        with sqlite3.connect(f.directory(self.home)/"public.sqlite3") as db:
+        with closing(sqlite3.connect(f.directory(self.home)/"public.sqlite3")) as db, db:
             db.execute("PRAGMA user_version=900")
         with self.assertRaisesRegex(ValueError,"Unsupported research schema"):
             f.audit(self.home)
