@@ -15,7 +15,7 @@ A forecast here is a probability with a date, scored after the outcome. It is ne
 | Add money | Enter a pretend amount | [Works](MANAGED.md) |
 | Set a goal and limits | Goal, years, largest acceptable loss, cash reserve, allowed funds | [Works](MANAGED.md) |
 | Get a forecast | The AI reads dated evidence and gives a probability, its sources and the strongest opposing case, or "no view" | [Works on invented prices](MANAGED.md#ask-the-ai), with a local model, off by default |
-| See a proposed portfolio | Tested code turns forecasts into orders inside the limits, with costs and what could go wrong | Missing |
+| See a proposed portfolio | Tested code turns forecasts into orders inside the limits, with costs and what could go wrong | [Works on invented prices](MANAGED.md#make-a-plan) |
 | Approve | One order at a time | [Works](MANAGED.md#place-an-order), one at a time |
 | Follow results | Beside a plain mix and an S&P 500 index fund, losses included | [Works](MANAGED.md#is-it-beating-the-simple-choices) |
 | Stop | One button | Works for each paper desk separately |

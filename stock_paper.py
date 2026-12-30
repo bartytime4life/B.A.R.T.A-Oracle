@@ -19,6 +19,7 @@ import analyst
 import baseline
 from feeds import APP, read_snapshot
 from holdings import Holdings, sale_fees, whole as _whole
+import planner
 import stock_evidence
 from stock_forecasts import Forecasts, rules
 import stock_prices as market
@@ -37,6 +38,7 @@ RANGES = {"dollars": (1_000, 1_000_000, "an amount from $1,000 to $1,000,000, in
 MISSES = {"price": "The price moved past your limit.", "size": "Nothing was on offer at that moment."}
 QUOTE = {"bid", "ask", "bidSize", "askSize", "time", "halted"}
 MAX_SHARES = 100_000
+PLAN_AGE = 600  # Seconds a plan can be turned into orders
 
 
 def _now() -> int:
@@ -190,7 +192,10 @@ class _Book(Holdings):
             _need(self.setup is not None)
             self._mark(now, d)
         elif kind == "order":
-            _need(set(d) == {"fund", "side", "shares", "limit", "reason", "expires"})
+            _need(set(d) - {"plan"} == {"fund", "side", "shares", "limit", "reason", "expires"})
+            if "plan" in d:  # The forecast behind it, if any. It says where the order came from, not that it passed.
+                _need(set(d["plan"]) == {"forecast"} and (d["plan"]["forecast"] is None
+                                                         or d["plan"]["forecast"] in self.forecasts.rows))
             _need(d["fund"] in FUNDS and d["side"] in ("buy", "sell") and _whole(d["shares"], 1)
                   and d["shares"] <= MAX_SHARES and _whole(d["limit"], 1) and bool(self.marks))
             _words(d["reason"], "a reason", 500)
@@ -279,6 +284,7 @@ class StockPaper:
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
               "managedForecast": {"fund"},
+              "managedPlan": set(), "managedPlanOrders": {"plan"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
@@ -286,7 +292,7 @@ class StockPaper:
         self.prices = prices or market.Invented()
         _need(self.prices.id == POLICY["prices"] and not self.prices.real, "Real prices need their own ledger.")
         self.path = Path(home) / FILE
-        self._news, self._ask = news, ask
+        self._news, self._ask, self._plan = news, ask, None
         self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
         self._closed = False
@@ -436,6 +442,51 @@ class StockPaper:
             return self._write(make)
         finally:
             self._asking.release()
+
+    @staticmethod
+    def _plannable(book):
+        _need(book.setup is not None, "Set up the account first.")
+        _need(not book.stopped, "The account is stopped. Resume it first.")
+
+    def _managedPlan(self, _):
+        """Work out a plan from fresh prices. It is shown, not saved, and orders nothing."""
+        made = {}
+
+        def make(book, now):
+            self._plannable(book)
+            _need(not any(o["state"] == "waiting" and now < o["expires"] for o in book.orders.values()),
+                  "Approve or reject the waiting orders first.")
+            yield "mark", self._look(book, now)
+            blocked = ""
+            try:
+                book.ready(True)
+            except Blocked as exc:
+                blocked = str(exc)
+            made.update(planner.propose(book.setup, POLICY, book.quotes, book.held, book.cash,
+                                        list(book.forecasts.rows.values())[::-1], book.marks[-1]["day"], blocked),
+                        id=secrets.token_hex(8), time=now, orders_before=len(book.orders), started=book.started)
+        with self._lock:
+            shown = self._write(make)
+            self._plan = made
+        return {**shown, "plan": {k: v for k, v in made.items() if k not in ("orders_before", "started")}}
+
+    def _managedPlanOrders(self, p):
+        """Write the shown plan as separate orders. Each one still waits for its own approval."""
+        def make(book, now):
+            self._plannable(book)
+            plan = self._plan
+            _need(plan is not None and p["plan"] == plan["id"] and plan["orders"]
+                  and 0 <= now - plan["time"] <= PLAN_AGE and plan["orders_before"] == len(book.orders)
+                  and plan["started"] == book.started, "This plan is out of date. Make a new one.")
+            yield "mark", self._look(book, now)
+            lines = {row["fund"]: row for row in plan["lines"]}
+            for o in plan["orders"]:
+                row = lines[o["fund"]]
+                why = f"Plan: from {row['now']}% toward {row['target']}% of the account. Plain mix {row['plain']}%"
+                yield "order", {**{k: o[k] for k in ("fund", "side", "shares", "limit")},
+                                "reason": why + (f", AI forecast {row['tilt']:+d}." if row["tilt"] else "."),
+                                "expires": market.next_close(now), "plan": {"forecast": o["forecast"]}}
+        return self._write(make)
 
     def _managedOrder(self, p):
         fund, side, shares, limit = p["fund"], p["side"], p["shares"], p["limit"]

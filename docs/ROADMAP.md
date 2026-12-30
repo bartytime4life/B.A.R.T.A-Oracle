@@ -6,7 +6,7 @@ Oracle is heading for an [AI-managed investment account](DIRECTION.md), on prete
 
 | Stage | Issue | State |
 |---|---|---|
-| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Next |
+| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Built on invented prices. A live model is not tried yet. |
 | Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Waits for the owner |
 | Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | Needs #89 |
 | Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Needs current prices and the owner's numbers |
@@ -132,6 +132,7 @@ The [Shake & Bake overview](https://github.com/bartytime4life/Shake-Bake-LLM) in
 | core.py | SQLite raw versions, event receipts, accounting, atomic approvals, independent replay and offline recovery | The paper book is isolated from the historical simulation and all imports. |
 | adapters.py | Read-only snapshot protocol, explicit modes and second accounting check | Local paper is the sole enabled adapter. A failed reconciliation latches a stop. |
 | analyst.py | Optional chance per fund from dated public evidence, by a local model | It sees no account and cannot write an order, size or limit. Doubtful replies become "no view". |
+| planner.py | Order sizes from the plain mix, saved forecasts and limits | Cannot write or approve an order. The ledger checks every limit again. |
 | council.py | Optional choice of a prewritten challenge using public evidence | A model cannot produce an operation, change a rule or set a balance. |
 
 The adapter defines historical, observation, paper, account-read, live and automated modes. The separate historical engine runs only on research bars. Local paper accepts a manual preview and an exact approval. A second calculation checks that cash plus fixed mark value equals equity, that equity plus costs equals original cash, and that realized plus unrealized P&L equals negative fees. A mismatched response can follow a committed fill. Inspect the receipts before any subsequent action. A locked adapter requests an emergency stop and requires independent verification before restart.

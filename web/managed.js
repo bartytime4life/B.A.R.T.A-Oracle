@@ -24,7 +24,7 @@ function managed() {
     minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = seconds => minute.format(new Date(seconds * 1000));
   const side = value => value === "buy" ? "Buy" : "Sell";
-  let working = false, again = false, draft = null, typed = null, asking = "";
+  let working = false, again = false, draft = null, typed = null, asking = "", proposal = null;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -41,6 +41,7 @@ function managed() {
       const data = await api(action, payload);
       if (!view.isConnected) return null;
       working = false;
+      proposal = data.plan || null;  // Any other change makes the shown plan out of date.
       if (action === "managedSetup") {
         again = false;
         draft = null;
@@ -197,6 +198,33 @@ function managed() {
     if (view.isConnected) say(failed || "Forecasts saved. They will be scored when their day comes.", Boolean(failed));
   }
 
+  function plan(s) {
+    const p = proposal, held = s.waiting.length > 0;
+    const head = `<div class="split"><h2>Proposed plan</h2><button type="button" id="maPlan" ${s.stopped || held ? "disabled data-off" : ""}>${p ? "Update plan" : "Make a plan"}</button></div>`;
+    if (!p) return `<section class="card stack" id="maPlanCard">${head}
+      <p>${held ? "Approve or reject the waiting orders first." : "Fixed rules turn your goal, limits and any recent AI forecast into orders. You see the reason, cost and risk first."}</p></section>`;
+    const views = p.lines.map(l => s.forecasts.rows.find(f => f.id === l.forecast)).filter(f => f && f.tilt);
+    return `<section class="card stack" id="maPlanCard">${head}
+      <h3>What would change</h3>
+      ${p.orders.length ? table(["Order", "Shares", "About", "Limit each", "Cost of trading"], p.orders.map(o =>
+        [`${side(o.side)} ${fund(s, o.fund)}`, num(o.shares, 0), cash(o.amount), cash(o.limit), cash(o.cost)]))
+        : `<p>${p.notes.length ? "No order can be written now." : `Nothing. Every fund is within ${p.small} points of its target.`}</p>`}
+      <h3>Why</h3>
+      ${table(["Fund", "Now", "Plain mix", "AI", "Target", "After this plan"], p.lines.map(l => [fund(s, l.fund), num(l.now, 1) + "%", l.plain + "%",
+        l.tilt ? `${l.tilt > 0 ? "+" : ""}${l.tilt}` : "—", l.target + "%", num(l.after, 1) + "%"]))}
+      <p>${p.tilted ? "The AI’s chance moved the plain mix by a fixed rule, 10 points at most. Other funds make room, and your limits can reduce it."
+        : "No recent AI forecast changes anything, so this follows the plain mix."}</p>
+      <h3>What it costs</h3><p>About ${cash(p.cost)} in fees and the gap between buying and selling prices.</p>
+      <h3>What could go wrong</h3>
+      <ul><li>In a very bad market this could lose ${cash(p.bad)}. You accepted ${cash(p.badMost)}. A real fall could be worse.</li>
+        ${views.map(f => `<li>${esc(s.choices.funds[f.fund])} · the AI’s own case against: ${esc(f.reply.opposing)}</li>`).join("")}
+        ${p.tilted ? "<li>The AI has not been shown to beat the plain mix.</li>" : ""}
+        <li>You can approve one order and reject another. Then the result is a different mix.</li></ul>
+      ${p.notes.map(n => `<div class="note">${esc(n)}</div>`).join("")}
+      ${p.orders.length ? `<div><button type="button" class="primary" id="maPlanWrite">${p.orders.length === 1 ? "Write this order" : `Write these ${p.orders.length} orders`}</button></div>
+        <p>This buys and sells nothing. Each order then waits for your own approval.</p>` : ""}</section>`;
+  }
+
   function order(s, o) {
     const total = o.shares * o.limit;
     return `<section class="card stack maOrder" data-id="${o.id}"><div class="split"><div><div class="eyebrow">Order ${o.id}</div>
@@ -263,6 +291,7 @@ function managed() {
         ${metric("Result", cash(s.equity - s.setup.dollars * 100), "After costs, with dividends", tone(s.equity - s.setup.dollars * 100))}
         ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
       ${s.waiting.map(o => order(s, o)).join("")}
+      ${plan(s)}
       ${forecasts(s)}
       ${compare(s)}
       <div class="columns equal">${holdings(s)}${prices(s)}</div>
@@ -296,6 +325,9 @@ function managed() {
   function connect(s) {
     $("#maStop").onclick = () => send("managedStop", { stopped: !s.stopped },
       d => d.stopped ? "Account stopped." : "Account resumed.");
+    $("#maPlan").onclick = () => send("managedPlan", {}, () => "Plan ready. Nothing is ordered.");
+    if ($("#maPlanWrite")) $("#maPlanWrite").onclick = () => send("managedPlanOrders", { plan: proposal.id },
+      () => "Orders written. Each one needs your approval.");
     $("#maAsk").onclick = () => askAI(s);
     $("#maCheck").onclick = () => send("managedCheck", {}, d => d.open ? "Prices checked." : "Prices checked. The market is closed.");
     view.querySelectorAll(".maOrder").forEach(el => {
