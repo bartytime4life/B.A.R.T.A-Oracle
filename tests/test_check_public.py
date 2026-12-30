@@ -48,6 +48,15 @@ class RuleTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 check.scan("notes.md", sample.encode())
 
+    def test_browser_downloads_and_renamed_copies(self):
+        data = b'{"view":"journal","researchOnly":true,"generatedAt":"demo","oracle":"0.1","events":[]}'
+        for name, content in (("downloads/Oracle-journal.json", b"{}"),
+                              ("copy.txt", data), ("unknown", b"\xef\xbb\xbf" + data)):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "private Oracle export"):
+                check.scan(name, content)
+        check.scan("evidence/sample.json", b'{"view":"research","researchOnly":true}')
+        check.scan("snippet.txt", b'{invalid')
+
     def test_export_names(self):
         for name in ("a/bank-statement.csv", "1099-DIV 2025.pdf", "w2.pdf", "x.qfx",
                      "Portfolio_Positions_Jan.csv", "tax return.xlsx"):
