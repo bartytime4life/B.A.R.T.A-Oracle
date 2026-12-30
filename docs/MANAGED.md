@@ -156,7 +156,7 @@ On the real price account, Oracle can do the routine itself. It is off until you
 
 - **You still decide.** The job cannot approve or reject an order, change a limit, lock a test, resume the account or turn anything on. A [test](../tests/test_stock_job.py) checks this.
 - **Once a week.** A finished week is not repeated, even if Oracle closes halfway or you start over. After a restart it picks up only what is left.
-- **If something fails**, it tries again after half an hour. If the evidence or the AI fails three times, the plan follows the plain mix and says so. If prices never load, the week is listed as missed and is never filled in.
+- **If something fails**, it tries again after half an hour. If the evidence or the AI fails three times, even for one fund, the plan follows the plain mix and says so. A score that cannot be made is tried three times that day, then again the next. If prices never load, the week is listed as missed and is never filled in.
 - **If orders are already waiting**, it makes no new plan and leaves them alone.
 - **If the price moves past an order's limit** before you approve, nothing is bought. A planned order then gets a fresh card with the new price, checked against every limit again. An order you wrote yourself does not, because you chose its limit.
 - **It starts nothing heavy** from 5 to 14 and 35 to 44 minutes past the hour, when the weather study checks its sources.

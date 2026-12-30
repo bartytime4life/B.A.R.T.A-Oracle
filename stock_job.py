@@ -15,7 +15,7 @@ import stock_prices as market
 KINDS = frozenset({"run", "ran", "mark", "outcome", "forecast", "plan", "order"})
 START = (10, 0)   # New York time. Half an hour after the open, prices have settled.
 RETRY = 1800      # Seconds between tries on the same day
-AI_TRIES = 3      # Then the plan follows the plain mix. This also protects EODHD's 20 requests a day.
+TRIES = 3         # For the AI and for scoring. Then the plan follows the plain mix. This also protects EODHD's 20 requests a day.
 STATES = ("done", "retry", "stopped")
 STEPS = ("prices", "scores", "evidence", "ai", "plan", "orders")
 RESULTS = ("done", "failed", "skipped")
@@ -121,6 +121,11 @@ class Job:
     def _show(self, step, detail=""):
         self.desk.live = {"step": step, "detail": detail}
 
+    def _halted(self) -> bool:
+        """The owner's stop, or turning the job off, ends the work at the next step."""
+        book = self.desk._read()
+        return book.stopped or not book.job.on or not market.is_open(self.desk.now())
+
     def _run(self, day):
         desk, steps = self.desk, []
         self._show("prices")
@@ -132,35 +137,30 @@ class Job:
         def end(state):
             desk.job_end(run, state, steps)
 
-        def halted():
-            """The owner's stop, or turning the job off, ends the work at the next step."""
-            book = desk._read()
-            return book.stopped or not book.job.on or not market.is_open(desk.now())
-
         try:
             scored, problem = desk.job_check()
         except ValueError as failed:
             note("prices", "failed", str(failed))
-            return end("stopped" if halted() else "retry")
+            return end("stopped" if self._halted() else "retry")
         note("prices", "done")
         note("scores", "failed" if problem else "done", problem or str(scored))
         if kind(market.latest(desk.now())) == "day":
-            return end("done")
-        if halted():
+            return end("retry" if problem and len(desk._read().job.of(day)) < TRIES else "done")
+        if self._halted():
             return end("stopped")
 
         failed = self._ask(note)
-        if halted():
+        if self._halted():
             return end("stopped")
         now, last = desk.now(), market.next_close(desk.now())
-        if failed and desk._read().job.ai_failures(day) + 1 < AI_TRIES and now + RETRY < last:
+        if failed and desk._read().job.ai_failures(day) + 1 < TRIES and now + RETRY < last:
             return end("retry")
         self._show("plan")
         try:
-            count = desk.job_plan(run, steps)
+            count = desk.job_plan(run, steps, plain=steps[-1][:2] != ["ai", "done"])
         except ValueError as problem:
             note("plan", "failed", str(problem))
-            return end("stopped" if halted() else "retry")
+            return end("stopped" if self._halted() else "retry")
         if count:
             self.tell(count)
 
@@ -186,6 +186,8 @@ class Job:
                 self._show("ai", "wait")
                 if self._stop.wait(self.WAKE):
                     raise RuntimeError("Oracle is closing.")
+            if self._halted():
+                return False
             self._show("ai", fund)
             try:
                 desk.job_forecast(fund)

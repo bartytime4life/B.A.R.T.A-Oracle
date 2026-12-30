@@ -112,6 +112,45 @@ class WeekTests(JobCase):
         self.assertFalse(self.status()["plans"][self.found()["runs"][0]["plan"]]["tilted"])
         self.assertEqual(self.found()["missed"], [])
 
+    def test_a_half_finished_ai_week_uses_only_the_plain_mix(self):
+        self.answer = reply(probability=90)
+        def ask(*seen):
+            if len(self.asks) == 1:
+                raise ValueError("The local AI model did not finish.")
+            return self.ask(*seen)
+        self.desk._ask = ask
+        for clock in ((10, 0), (10, 30), (11, 0)):
+            self.at(MONDAY, clock)
+            self.job.tick()
+        run = self.found()["runs"][0]
+        self.assertEqual((run["state"], len(self.status()["forecasts"]["rows"])), ("done", 1))
+        self.assertFalse(self.status()["plans"][run["plan"]]["tilted"])
+
+    def test_turning_the_job_off_ends_it_before_the_next_question(self):
+        def ask(*seen):
+            self.desk.dispatch("managedJob", {"on": False})
+            return self.ask(*seen)
+        self.desk._ask = ask
+        self.job.tick()
+        self.assertEqual((len(self.asks), self.found()["runs"][0]["state"]), (1, "stopped"))
+
+    def test_a_daily_score_is_tried_again(self):
+        self.answer = reply(probability=90)
+        self.job.tick()
+        with patch.object(self.study, "load", side_effect=ValueError("Down")), patch.object(self.study, "closes", return_value=[]):
+            self.at(date(2027, 2, 4))
+            self.job.tick()
+            self.assertEqual(self.found()["runs"][0]["state"], "retry")
+        self.at(date(2027, 2, 4), (10, 30))
+        self.assertTrue(self.job.tick())
+        self.assertEqual(self.steps()["scores"], ("done", "3"))
+
+    def test_a_saved_plan_keeps_the_prices_it_was_made_with(self):
+        plan = self.desk.dispatch("managedPlan", {})["plan"]
+        self.feed.price["us"] = (9_991, 10_001)
+        order = self.desk.dispatch("managedPlanOrders", {"plan": plan["id"]})["waiting"][0]
+        self.assertEqual(self.status()["plans"][order["plan"]["saved"]]["quotes"]["us"]["ask"], 10_000)
+
     def test_a_source_that_recovers_is_used(self):
         self.answer = reply(probability=90)
         with patch.object(self.study, "load", side_effect=ValueError("Down")):

@@ -229,11 +229,11 @@ class _Book(Holdings):
                 _need(step in stock_job.STEPS and result in stock_job.RESULTS and type(words) is str and len(words) <= 500)
             self.job.end(now, d)
         elif kind == "plan":
-            _need(set(d) == planner.FIELDS | {"run"} and bool(self.marks) and self.marks[-1]["time"] == now)
+            _need(set(d) == planner.FIELDS | {"run", "quotes"} and set(d["quotes"]) <= set(FUNDS) and bool(self.marks) and self.marks[-1]["time"] == now)
             _need(d["run"] is None or d["run"] in self.job.rows and self.job.rows[d["run"]]["state"] == "running")
             _need(all(row["fund"] in FUNDS and (row["forecast"] is None or row["forecast"] in self.forecasts.rows)
                       for row in d["lines"]))
-            self.plans[seq] = {**d, "id": seq, "time": now, "quotes": self.quotes}
+            self.plans[seq] = {**d, "id": seq, "time": now}
         elif kind == "lock":
             _need(self.weekly and set(d) == {*ai_test.terms(1, {}, 0)} and set(d["by"]) == {"model", "digest", "rules", "prices"})
             _need(d["tries"] == len(self.tests) + 1 and _whole(d["periods"], 20) and 50 <= d["sure"] < 100)
@@ -604,19 +604,21 @@ class StockPaper:
         return any(o["state"] == "waiting" and now < o["expires"] for o in book.orders.values())
 
     @staticmethod
-    def _propose(book) -> dict:
+    def _propose(book, plain=False) -> dict:
+        """`plain` leaves out every forecast, for a week in which the AI did not finish."""
         blocked = ""
         try:
             book.ready(True)
         except Blocked as exc:
             blocked = str(exc)
-        return planner.propose(book.setup, POLICY, book.quotes, book.held, book.cash,
-                               list(book.forecasts.rows.values())[::-1], book.marks[-1]["day"], blocked)
+        rows = [] if plain else list(book.forecasts.rows.values())[::-1]
+        return {**planner.propose(book.setup, POLICY, book.quotes, book.held, book.cash, rows, book.marks[-1]["day"], blocked),
+                "quotes": book.quotes}  # Orders may be written minutes later, at other prices.
 
     @staticmethod
     def _save_plan(book, now, plan, run=None):
         """The plan as it was worked out, then its orders. Each one still waits for its own approval."""
-        yield "plan", {**{k: plan[k] for k in planner.FIELDS}, "run": run}
+        yield "plan", {**{k: plan[k] for k in planner.FIELDS | {"quotes"}}, "run": run}
         saved, lines = max(book.plans), {row["fund"]: row for row in plan["lines"]}
         for o in plan["orders"]:
             row = lines[o["fund"]]
@@ -726,7 +728,7 @@ class StockPaper:
     def job_forecast(self, fund):
         self._managedForecast({"fund": fund}, job=True)
 
-    def job_plan(self, run, steps) -> int:
+    def job_plan(self, run, steps, plain) -> int:
         """Plan and orders in one step with the end of the run, so a restart cannot write them twice."""
         found, count = self._fetch(), 0
 
@@ -738,7 +740,7 @@ class StockPaper:
             yield "mark", self._look(book, now, found)
             saved, said = None, [["plan", "skipped", "Orders were already waiting, so no new plan was made."], ["orders", "skipped", ""]]
             if not self._busy(book, now):
-                plan = self._propose(book)
+                plan = self._propose(book, plain)
                 yield from self._save_plan(book, now, plan, run)
                 saved, count = max(book.plans), len(plan["orders"])
                 said = [["plan", "done", ""], ["orders", "done", str(count)]]
