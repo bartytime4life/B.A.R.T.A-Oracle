@@ -9,6 +9,7 @@ import threading
 
 import alpaca
 import eodhd
+from stock_evidence import LONG_RUN
 
 ROOT = Path(__file__).resolve().parent
 HELPERS = {"alpaca": alpaca.ERRORS, "eodhd": eodhd.ERRORS}
@@ -53,6 +54,7 @@ class Alpaca:
 class Eodhd:
     """What the AI reads and is scored on. Kept in memory only, three requests per fund a day."""
     id, source = "eodhd-eod-1", "EODHD daily closing prices"
+    usual_rates = LONG_RUN
     AGAIN = 3600  # Seconds before asking again for a day that was not posted yet
 
     def __init__(self, env):

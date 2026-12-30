@@ -46,7 +46,8 @@ Each stage works before the next one starts.
 
 - **Only forecasts made ahead of time count.** A language model may already know what past markets did, and [telling it to ignore that does not work](https://arxiv.org/html/2504.14765v2). Its backtests prove nothing about skill.
 - **Forecasts** are compared with a simple base rate. **The account** is compared with the plain mix and with an S&P 500 index fund, dividends and costs included.
-- A new model, instruction or rule starts a new count. The old count stays visible.
+- **The AI's test is locked before its first real forecast**: [52 separate periods, about five years](MANAGED.md#ask-the-ai). Passing approves no real order.
+- A new model, instruction or rule starts a new count, and a stricter test. The old count stays visible.
 - "No view" is a good answer when evidence is weak. How often it happens is shown.
 - An honest result may be that the AI adds nothing. Then the plain mix is the better product.
 

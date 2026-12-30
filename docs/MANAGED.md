@@ -50,7 +50,7 @@ The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agre
 
 1. Create a free EODHD account and copy its API key.
 2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store. The managed account's **Real prices** view has a button that opens Connections.
-3. Turn the AI on as described in [Ask the AI](#ask-the-ai). Each account has its own switch.
+3. In **Real prices**, lock the AI's test, then turn the AI on. Both are described in [Ask the AI](#ask-the-ai). Each account has its own switch.
 
 The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
 
@@ -89,13 +89,29 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 
 **Turn it on.** It is off until you choose **Turn the AI on**, and runs only on this computer. The choice is saved in this account and survives a restart. Oracle then says whether [Ollama](https://docs.ollama.com/linux) is running and `qwen3:8b` is installed. It never installs or starts either one. Use Ollama's [local-only setting](https://docs.ollama.com/faq), because Oracle cannot check it. Choose **Ask the AI** while the market is open. Each fund can take a few minutes on a slow computer.
 
-<a id="a-fixed-day"></a>**A fixed day.** On the real price account you can ask only on the first trading day of each week, usually Monday, from 9:30 AM to 4 PM New York time. Choosing the days freely could tilt the record. The schedule starts when you first turn the AI on. A week without a question is listed as missed and can never be filled in, whatever the reason: the computer was off, a source failed, or the account was stopped. The invented account has no fixed day.
+<a id="a-fixed-day"></a>**A fixed day.** On the real price account you can ask only on the first trading day of each week, usually Monday, from 9:30 AM to 4 PM New York time. Choosing the days freely could tilt the record. The schedule starts when you lock the first test. A week without a question is listed as missed and can never be filled in, whatever the reason: the computer was off, a source failed, or the account was stopped. The invented account has no fixed day.
 
-**What it sees.** Past returns and swings of the fund, how often it usually gains, recent US Treasury yields, and Federal Reserve announcements. **Ask the AI** first loads the yields and announcements from [home.treasury.gov](https://home.treasury.gov/resource-center/data-chart-center/interest-rates) and [federalreserve.gov](https://www.federalreserve.gov/feeds/feeds.htm). If either fails, Oracle says so and saves no forecast. One load serves half an hour. It is kept in memory, and each forecast saves its own evidence. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
+**What it sees.** Past returns and swings of the fund, how often such a fund usually gains, recent US Treasury yields, and Federal Reserve announcements. **Ask the AI** first loads the yields and announcements from [home.treasury.gov](https://home.treasury.gov/resource-center/data-chart-center/interest-rates) and [federalreserve.gov](https://www.federalreserve.gov/feeds/feeds.htm). If either fails, Oracle says so and saves no forecast. One load serves half an hour. It is kept in memory, and each forecast saves its own evidence. Every item has a date and a source. Nothing dated later than the question or older than 45 days is included. It never sees your account, your limits, Kalshi data or a key.
 
 **What it returns.** A chance, its reason, the evidence it used, and the strongest case against its own answer. Oracle turns the answer into **no view** when the AI says so, uses fewer than two kinds of evidence, lands within 5 points of the usual rate, names a source it was not given, or breaks the format. If there are fewer than two kinds of recent evidence, Oracle does not ask.
 
 **What it cannot do.** It cannot write an order, pick a size, change a limit or resume the account. In a trial on December 30, 2026 with invented announcements, two of eight planted orders changed the model's answer. So Oracle no longer passes on an announcement's own words. It recognizes the usual titles, such as a rate statement or minutes, and gives the AI a fixed sentence and the date. Any other title becomes "another announcement".
+
+**The locked test.** On the real price account the AI cannot be asked until you lock its test on the page. The terms are saved with that exact model, instructions and rules, and nobody can edit them.
+
+| Term | Locked value |
+|---|---|
+| Length | 52 separate 21-day periods, about five years at best |
+| Must beat | The usual rate's error, and the plain mix after costs |
+| Certainty | The low end of a 95% range is above zero for both |
+| Usual rate of a gain | US large companies 63%, companies outside the US 57%, US bonds 63% |
+
+- **Read once.** The first 52 periods count, in order, and the result is read after the last one. Until then the page says "Not shown to beat the plain mix".
+- **What counts as a period.** It starts on the first asking day on which every allowed fund was asked and the AI had at least one view. It ends 21 trading days later, and nothing in between counts. Three funds asked together count once.
+- **Another try is stricter.** A new model, instruction or rule needs a new test, which starts from zero. The chance of passing by luck is shared among all tries.
+- **It may miss a good AI.** In a [simulation](../tests/ai_test_power.py), an AI that always knew 10 points more than the usual rate passed about 1 time in 8. At 20 points it passed about 3 times in 4. With 24 periods, 10 points passed 1 time in 20.
+- **Fixed usual rates.** One year of prices is too short to judge by. In the simulation, an AI that only repeated the long-run rate beat a one-year rate's error 1 time in 4. The fixed rates are the share of 21-day windows that gained up to December 2015: the whole US market since 1926 and developed markets outside the US since 1990, both from the [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html), which allows summary statistics, and a seven-year Treasury note since 1990, from [Treasury yields](https://home.treasury.gov/resource-center/data-chart-center/interest-rates). They stand in for the funds. Bond yields mostly fell in those years, so the bond rate may be on the high side.
+- **Passing approves no real order.**
 
 **How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. With real prices, the starting price is that day's close, added when the forecast is scored. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. With real prices it is asked only on the [first trading day of each week](#a-fixed-day). Choose **Check prices** after the due day to record what happened.
 

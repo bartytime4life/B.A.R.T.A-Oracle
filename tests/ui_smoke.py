@@ -405,12 +405,26 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             helper.return_value = {"quotes": quotes, "actions": []}
             p.click("#maForm button.primary")
             expect(p.locator("#maBody")).to_contain_text("SPYM")
-            expect(p.locator("#maAsking")).to_contain_text("The AI is off")
+            expect(p.locator("#maAsking")).to_contain_text("Lock the AI’s test first")
             expect(p.locator("#maAsk")).to_be_disabled()
             with patch("analyst.version", return_value="a" * 64):
                 p.click("#maSwitch")
                 expect(p.locator("#maAIState")).to_contain_text("Ready")
+                expect(p.locator("#maAsk")).to_be_disabled()
+                expect(p.locator("#maTest")).to_contain_text("52 separate periods")
+                if shots:
+                    p.locator("#maTest").screenshot(path=f"{shots}/test-open.png")
+                p.click("#maLock button")  # Refused by the browser until the box is ticked
+                expect(p.locator("#maLock")).to_be_visible()
+                p.check("#maLock input")
+                p.click("#maLock button")
+            expect(p.locator("#maNotice")).to_contain_text("cannot be changed")
+            expect(p.locator("#maLock")).to_have_count(0)
+            expect(p.locator("#maTest")).to_contain_text("Not shown to beat the plain mix")
+            expect(p.locator("#maTest")).to_contain_text("0 of 52")
             expect(p.locator("#maAsk")).to_be_enabled()
+            if shots:
+                p.locator("#maTest").screenshot(path=f"{shots}/test-locked.png")
             clock.return_value += 9 * 86400
             for q in quotes.values():
                 q["time"] = clock.return_value
