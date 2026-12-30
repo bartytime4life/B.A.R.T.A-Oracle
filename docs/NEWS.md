@@ -1,6 +1,6 @@
 # News and filings
 
-Open **News & filings** under *Markets & data* to read current company filings, insider trades, fund holdings and Federal Reserve announcements. It also links to ten outside sources.
+Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings and Federal Reserve announcements. It also links to ten outside sources.
 
 This page is for reading. Nothing on it is evidence, advice or a signal. It never feeds a study, model, forecast, paper trade or the ledger, and the studies keep January 2016 onward sealed.
 

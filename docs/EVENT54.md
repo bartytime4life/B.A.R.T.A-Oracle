@@ -1,6 +1,6 @@
 # Event intelligence · Phase 54
 
-**ABSTAIN on every family.** Open **Markets & data → Event intelligence** in the local app or offline reader. The snapshot is dated 28 December 2026. The clock shows how long remains to the stated release or research cutoff and flags old snapshots. It cannot refresh a schedule. Check the linked primary source, station, comparison operator, release vintage, corrections and expiration. The questions here are research examples. Never assume a listed contract has identical terms.
+**ABSTAIN on every family.** Open **Forecasts → Event intelligence** in the local app or offline reader. The snapshot is dated 28 December 2026. The clock shows how long remains to the stated release or research cutoff and flags old snapshots. It cannot refresh a schedule. Check the linked primary source, station, comparison operator, release vintage, corrections and expiration. The questions here are research examples. Never assume a listed contract has identical terms.
 
 ## What the comparison found
 

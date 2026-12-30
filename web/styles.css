@@ -1325,3 +1325,5 @@ dialog::backdrop {
 #kalshiPaper details p {white-space:pre-line}
 .kpTicket {border-color:var(--amber)}
 @media print {#kalshiPaper {display:none}}
+
+nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }

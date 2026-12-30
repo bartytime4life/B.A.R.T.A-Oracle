@@ -632,7 +632,10 @@ def exercise(p, url, online, screenshots=None):
         ready()
         if p.viewport_size['width']<=990:
             click('menu')
-        p.locator('nav [data-action="go:'+a+'"]').click()
+        item=p.locator('nav [data-action="go:'+a+'"]')
+        if not item.is_visible():
+            p.locator('nav details:not([open]) > summary').click()
+        item.click()
         p.locator('main h1').wait_for()
     def snap(name):
         if screenshots and online:
@@ -1285,6 +1288,10 @@ def exercise(p, url, online, screenshots=None):
     listed=p.evaluate("Object.values(groups).flat()")
     assert sorted(listed)==sorted(p.evaluate("Object.keys(pages)")),listed
     assert p.locator('nav button').count()==len(listed)
+    go('radar')
+    assert p.locator('nav details').evaluate('d => d.open'), 'The archive stays open on its own pages'
+    go('overview')
+    assert not p.locator('nav details').evaluate('d => d.open'), 'Finished studies are folded away'
     go('radar')
     for slider in p.locator('#radarLab input[type=range]').all():
         expect(slider).to_have_accessible_name(re.compile(r'[A-Za-z]{3}'))

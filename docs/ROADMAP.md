@@ -1,5 +1,19 @@
 # Oracle architecture and living roadmap
 
+## The goal comes first
+
+Oracle is heading for an [AI-managed investment account](DIRECTION.md), on pretend money until a strategy proves itself and the owner separately says yes. Work in this order:
+
+| Stage | Issue | State |
+|---|---|---|
+| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Next |
+| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Waits for the owner |
+| Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | Needs #89 |
+| Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Needs current prices and the owner's numbers |
+| Real orders | [#96](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/96) | Not approved |
+
+The studies below stay as a research archive. New studies come after this work unless they feed it.
+
 ## News and filings
 
 [News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It is for reading only and feeds no study, forecast or paper trade. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. Next: press headlines, if a publisher's terms clearly allow them.
