@@ -472,6 +472,11 @@ function overview() {
       "U.S. Treasury rates · Historical observations",
       `<div class="datebox">${icon("day:-1", "left", "Previous observation", index === 0 ? "disabled" : "")}${ico("calendar")}<select aria-label="Observation date" id="day">${choose(T.rows.map((r, i) => [i, date(r.date, true)]).reverse(), index)}</select>${icon("day:1", "right", "Next observation", index === T.rows.length - 1 ? "disabled" : "")}</div>`,
     ) +
+    `<section class="review-strip" aria-label="Review context">
+      <div><strong>HOLD · ABSTAIN</strong> · ${connected ? "Local practice" : "Offline preview"}
+      <div class="small">Treasury observation · ${date(row.date, true)} · Historical data only. No trade signal.</div></div>
+      <div>${connected ? button("go:desk", "Paper desk") + button("go:health", "System health") : button("go:data", "Data sources")}</div>
+    </section>` +
     `<div class="gridy"><div class="metrics">${[3, 7, 11, 13]
       .map((k, i) =>
         button(
