@@ -32,3 +32,6 @@ key-id.txt
 *.key-id.txt~
 *.key~
 *.pem~
+
+# Browser downloads may contain local journal entries.
+Oracle-*.json

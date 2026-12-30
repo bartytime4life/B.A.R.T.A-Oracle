@@ -80,6 +80,17 @@ def personal(data):
 def scan(path,data):
     if path in REVIEWED and hashlib.sha256(data).hexdigest()==REVIEWED[path]:
         return
+    # Download names can change. Also recognize the envelope written by web/app.js.
+    if re.search(r"(?i)(?:^|/)oracle-[^/]+\.json$", path):
+        raise ValueError("private Oracle export filename")
+    if data.removeprefix(b"\xef\xbb\xbf").lstrip().startswith(b"{"):
+        try:
+            obj = json.loads(data)
+        except (ValueError, RecursionError):
+            pass  # Other checks still apply to non-JSON text.
+        else:
+            if isinstance(obj, dict) and {"oracle", "view", "generatedAt", "researchOnly"} <= obj.keys():
+                raise ValueError("private Oracle export content")
     if EXPORT_NAME.search(path):
         raise ValueError("file name looks like a personal financial record")
     if re.search(r"(?i)(?:^|/)(?:\.barta-oracle-kalshi|\.oracle-local)/|"
