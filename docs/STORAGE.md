@@ -109,3 +109,48 @@ The database has an append-only `events` table and a versioned `datasets` table.
 Each request replays the chain, recomputes the accounting and checks stored text digests. Startup, explicit verify, backup and offline validation also run SQLite quick_check and reparse each dataset. These checks detect many accidental changes. They cannot independently detect replacement of the entire database by a different internally consistent history or truncation at a valid checkpoint. Keep external receipts. An error or failed verification blocks normal access pending recovery.
 
 The implementation favors small research sets, with read cost increasing with journal length and total raw bytes. A disposable run on Linux, Python 3.12.16 and SQLite 3.55.0 used 25,000 constant synthetic rows, 1,075,032 CSV bytes and 100 journal notes. Median in-process status took 2.84 ms across 50 calls. Median deep verification took 405 ms across five calls. Median backup took 602 ms across three calls. One restore took 816 ms and retained the same chain head. These timings describe one development environment. Repeat on the target storage prior to scaling. No background polling is required by the ledger.
+
+## Isolated release slots
+
+Run `ORACLE_PYTHON=/usr/bin/python3 bash scripts/manage-oracle.sh "$HOME/oracle-review"`
+from a trusted checkout with Git and Python 3.12+. Use a private, local filesystem.
+The menu performs one action per invocation. Check reads the remote main SHA without installing.
+Fetch reviewed commits separately. Install accepts a full locally available commit ID.
+Compare it against the approved source independently. A local digest detects drift but does
+not authenticate a publisher. Diagnose shows nearby checkout revisions and the selection.
+
+```mermaid
+flowchart TD
+  A[Reviewed commit] --> B[New private slot]
+  B --> C{Files and temporary ledger pass?}
+  C -->|Yes| D[Replace sandbox pointer]
+  C -->|No| E[Keep selection]
+  D --> F[Verify again]
+  F --> G[Rollback checks previous slot]
+  G --> C
+```
+
+Selection requires the current SHA for replacement. Review ancestry before selecting an older
+commit. Run one manager at a time. Rollback exchanges the two selections after health checks.
+A failed stage leaves its directory for inspection. Retry with a fresh root. For an already
+staged revision use `python3 scripts/release_desk.py select --root ROOT --revision SHA --current OLD`.
+Verify reruns the probe. Launch discards its temporary ledger on exit. Guide prints the selected
+README. No action changes a desktop launcher, migrates data or approves a production upgrade.
+
+### Closed-ledger recovery on Linux
+
+1. Stop application and collector writers. Resolve any SQLite sidecars using normal shutdown.
+   Never discard a journal. Select the original private ledger directory for backup.
+2. Choose an unused timestamped destination outside the source. Keep the returned manifest
+   digest independently. Audit checks bytes, SQLite integrity, supported schema and event replay.
+   Compare the listed files in manifest.json against your inventory. The main file is required.
+   The two stock books, Kalshi paper book and forward55 public station are optional.
+3. Keep multiple generations. Repeat on independently identified physical media, then audit
+   each copy against its saved receipt. Never use a directory label alone to identify a disk.
+4. Restore to a new private location. An incomplete marker means quarantine the output.
+   Verify the restored state before use. Preserve the original and its matching code revision.
+
+This covers only the five named application files. Inventory archives, other databases,
+configuration, receipts, launchers and model references separately. Keep secrets outside
+reports. Require separate verified backups of all necessary material, an isolated compatibility
+rehearsal and explicit operator approval before any production switch.

@@ -73,3 +73,8 @@ Keep personal records, sessions, keys and exports out of Git. Run `python3 scrip
 ### [Capital preservation experiment](docs/guide/Reference.md#capital-preservation-experiment)
 
 ### [Financial distress timing](docs/guide/Reference.md#financial-distress-timing)
+
+### Isolated Linux review
+
+Use Python 3.12+ and Git. See [release slots and closed-ledger recovery](docs/STORAGE.md#isolated-release-slots)
+before using the optional review menu. Its launch action uses disposable data. Keep the installed launcher unchanged.
