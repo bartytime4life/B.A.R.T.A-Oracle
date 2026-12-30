@@ -2,7 +2,7 @@
 
 Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings and Federal Reserve announcements. It also links to ten outside sources.
 
-This page is for reading. Nothing on it is evidence, advice or a signal. It never feeds a study, model, forecast, paper trade or the ledger, and the studies keep January 2016 onward sealed.
+This page is for reading. Nothing on it is evidence, advice or a signal. One part has a second use: Federal Reserve announcements you have loaded can be read by the [AI analyst](MANAGED.md#ask-the-ai) as dated evidence. Nothing here feeds a study or an order, and the studies keep January 2016 onward sealed.
 
 ## SEC contact
 

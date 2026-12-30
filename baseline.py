@@ -14,6 +14,7 @@ GOAL = {"grow": 90, "balance": 60, "protect": 30}  # Most that may go into stock
 US_SHARE = 70                                      # Of the stock part, when both kinds are allowed
 SPARE = 1                                          # Percent left for rounding and price moves
 DRIFT = 5                                          # Rebalance when a fund is this many points off
+TILT = (2, 10)                                     # Half a point per point of extra chance, 10 at most
 
 
 def mix(setup, falls) -> dict:
@@ -37,6 +38,12 @@ def mix(setup, falls) -> dict:
         else:
             bonds -= 1
     return {f: w for f, w in split(stock, bonds).items() if f in allowed}
+
+
+def tilt(probability, usual) -> int:
+    """Points to add to or take from a fund's share. This rule sets the size, never the AI."""
+    per, most = TILT
+    return max(-most, min(most, int((probability - usual) / per)))
 
 
 def _index(account, mark, _weights):

@@ -387,6 +387,11 @@ class NewsDesk:
             self._reports[key] = read()
         return self._reports[key]
 
+    def announced(self) -> list:
+        """Fed announcements already loaded on the page. This never sends a request."""
+        seen = self._recent.get(("newsFed", None))
+        return list(seen[1]["rows"]) if seen else []
+
     # Actions
 
     def dispatch(self, action: str, payload: dict) -> dict:

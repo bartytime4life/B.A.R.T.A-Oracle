@@ -24,7 +24,7 @@ function managed() {
     minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = seconds => minute.format(new Date(seconds * 1000));
   const side = value => value === "buy" ? "Buy" : "Sell";
-  let working = false, again = false, draft = null, typed = null;
+  let working = false, again = false, draft = null, typed = null, asking = "";
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -144,6 +144,59 @@ function managed() {
       label: k === "index" ? "Index fund" : yardsticks[k], data: c.rows[k].line.map(v => v / 100), c: lineColors[k] })), v => usd(v, 0));
   }
 
+  // The AI wrote part of this. It is shown as plain text and labeled as the AI's.
+  function opinion(s, f) {
+    const has = f.probability !== null, said = f.reply;
+    return `<article class="stack maForecast"><div class="split"><h3>${fund(s, f.fund)}</h3>
+        ${tag(has ? `${f.probability}% chance of a gain` : "No view", has ? "glow" : "")}</div>
+      <p>${has ? `By ${date(f.due)}, dividends included. It usually gains ${f.usual}% of the time.` : esc(f.note)}</p>
+      ${said ? `${said.reason ? `<p><b>The AI’s reason</b> · ${esc(said.reason)}</p>` : ""}
+        ${said.opposing ? `<p><b>The case against</b> · ${esc(said.opposing)}</p>` : ""}` : ""}
+      <details><summary>Evidence it was given · ${f.evidence.length}</summary>${lines(f.evidence.map(e =>
+        [`${date(e.date)} · ${esc(e.source)}${said?.sources.includes(e.id) ? " · used" : ""}`, esc(e.text)]))}</details></article>`;
+  }
+
+  function forecasts(s) {
+    const { rows, scores } = s.forecasts, latest = Object.keys(s.choices.funds).map(k => rows.find(f => f.fund === k)).filter(Boolean);
+    const why = !s.ai.on ? "The AI is off. The guide in docs/MANAGED.md shows how to turn it on." : s.stopped ? "The account is stopped."
+      : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
+    const points = v => v === null ? "—" : num(v, 1);
+    return `<section class="card stack" id="maAI"><div class="split"><h2>What the AI expects</h2>
+        <button type="button" id="maAsk" ${why || asking ? "disabled data-off" : ""}>Ask the AI</button></div>
+      <p id="maAsking" role="status">${esc(asking || why || "This can take a few minutes. The AI runs on this computer and never sees your account.")}</p>
+      ${latest.map(f => opinion(s, f)).join("")}
+      ${scores.length ? `<h3>Has it been right?</h3>${table(["Version", "Asked", "Gave a view", "Scored", "AI error", "Usual rate’s error", "Against the plain mix"],
+        scores.map((v, i) => [`${esc(v.by.model)} <small>${esc(v.by.digest.slice(0, 8))} · ${esc(v.by.rules.slice(0, 8))}</small>${i ? "" : "<br><small>Current</small>"}`,
+          v.asked, v.views, `${v.scored}<br><small>${v.separate} separate</small>`, points(v.error), points(v.usualError),
+          v.overMix === null ? "—" : `<b class="${tone(v.overMix)}">${v.overMix > 0 ? "+" : ""}${num(v.overMix, 2)}%</b>`]))}
+        <p>Lower error is better, and 25 is a coin flip. The last column is what following the AI would have added to the plain mix, before costs.
+          Forecasts with overlapping dates count as one separate test. ${s.real ? "" : "Prices are invented, so this proves nothing about the AI."}</p>` : ""}
+      ${rows.length > latest.length || rows.some(f => f.result) ? `<details><summary>Every forecast · ${rows.length}</summary>${table(["Asked", "Fund", "Chance", "Usual", "Outcome"],
+        rows.map(f => [date(f.day), fund(s, f.fund), f.probability === null ? "No view" : f.probability + "%", f.usual + "%",
+          f.result ? `${f.result.up ? "Gained" : "Did not gain"} <small>${num(f.result.change, 1)}% by ${date(f.result.day)}</small>` : "Due " + date(f.due)]))}</details>` : ""}</section>`;
+  }
+
+  // The AI is slow, so the rest of the page, and the stop button, keep working meanwhile.
+  async function askAI(s) {
+    let failed = "";
+    for (const [i, key] of s.toAsk.entries()) {
+      asking = `The AI is reading about ${s.choices.funds[key]} · ${i + 1} of ${s.toAsk.length}`;
+      if ($("#maAsking")) $("#maAsking").textContent = asking;
+      if ($("#maAsk")) $("#maAsk").disabled = true;
+      try {
+        await api("managedForecast", { fund: key });
+      } catch (err) {
+        failed = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+        break;
+      }
+      if (!view.isConnected) return;
+    }
+    asking = "";
+    if (!view.isConnected) return;
+    await send("managedStatus");
+    if (view.isConnected) say(failed || "Forecasts saved. They will be scored when their day comes.", Boolean(failed));
+  }
+
   function order(s, o) {
     const total = o.shares * o.limit;
     return `<section class="card stack maOrder" data-id="${o.id}"><div class="split"><div><div class="eyebrow">Order ${o.id}</div>
@@ -210,6 +263,7 @@ function managed() {
         ${metric("Result", cash(s.equity - s.setup.dollars * 100), "After costs, with dividends", tone(s.equity - s.setup.dollars * 100))}
         ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
       ${s.waiting.map(o => order(s, o)).join("")}
+      ${forecasts(s)}
       ${compare(s)}
       <div class="columns equal">${holdings(s)}${prices(s)}</div>
       <div class="columns equal">${rules(s)}${limits(s)}</div>
@@ -242,6 +296,7 @@ function managed() {
   function connect(s) {
     $("#maStop").onclick = () => send("managedStop", { stopped: !s.stopped },
       d => d.stopped ? "Account stopped." : "Account resumed.");
+    $("#maAsk").onclick = () => askAI(s);
     $("#maCheck").onclick = () => send("managedCheck", {}, d => d.open ? "Prices checked." : "Prices checked. The market is closed.");
     view.querySelectorAll(".maOrder").forEach(el => {
       const id = Number(el.dataset.id);

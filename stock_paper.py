@@ -15,8 +15,12 @@ import threading
 import time
 
 from kalshi_paper import SCHEMA, ZERO, Blocked, _allow, _encode, _need, _receipt, _words
+import analyst
 import baseline
+from feeds import APP, read_snapshot
 from holdings import Holdings, sale_fees, whole as _whole
+import stock_evidence
+from stock_forecasts import Forecasts, rules
 import stock_prices as market
 
 FILE = "stock-practice.sqlite3"
@@ -57,6 +61,7 @@ class _Book(Holdings):
     def __init__(self):
         self.time, self.setup, self.started, self.stopped = 0, None, None, False
         self.past, self.denied = [], []
+        self.forecasts = Forecasts()  # Kept across Start over, so a bad record cannot be cleared.
         self._clear(0)
 
     def _clear(self, cash):
@@ -200,6 +205,12 @@ class _Book(Holdings):
             self.waiting(d["order"], now).update(state="missed", note=MISSES[d["why"]])
         elif kind == "fill":
             self._fill(now, d)
+        elif kind == "forecast":
+            _need(self.setup is not None and not self.stopped and bool(self.marks) and self.marks[-1]["time"] == now)
+            _need(d["fund"] in self.setup["funds"] and d["fund"] in self.quotes and market.is_open(now))
+            self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]], d)
+        elif kind == "outcome":
+            self.forecasts.settle(d)
         elif kind == "deny":
             _need(set(d) == {"reason"} and isinstance(d["reason"], str))
             self.denied.append({"time": now, **d})
@@ -234,6 +245,9 @@ class _Book(Holdings):
                 "realized": self.realized, "income": self.income, "fees": self.fees,
                 "waiting": [r for r in rows if r["state"] == "waiting"],
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
+                "forecasts": self.forecasts.status(),
+                "toAsk": [f for f in self.setup["funds"] if f not in self.gone
+                          and not self.forecasts.asked(f, str(market.latest(now)))] if self.setup else [],
                 "prices": POLICY["prices"], "choices": {"funds": FUNDS, "goals": GOALS},
                 "setup": self.setup, "started": self.started, "stopped": self.stopped,
                 "cash": self.cash, "equity": self.equity(), "past": self.past[::-1],
@@ -264,14 +278,16 @@ class StockPaper:
     """One operator, one ledger. Nothing here can reach a broker."""
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
+              "managedForecast": {"fund"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
-    def __init__(self, home, prices=None):
+    def __init__(self, home, prices=None, news=list, ask=analyst.ask):
         self.prices = prices or market.Invented()
         _need(self.prices.id == POLICY["prices"] and not self.prices.real, "Real prices need their own ledger.")
         self.path = Path(home) / FILE
-        self._lock = threading.RLock()
+        self._news, self._ask = news, ask
+        self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
         self._closed = False
 
@@ -354,7 +370,8 @@ class StockPaper:
             raise ValueError("The managed account ledger is unavailable. Check storage and try again.") from None
 
     def _show(self, book, now):
-        return {**book.status(now), "real": self.prices.real, "names": self.prices.names}
+        return {**book.status(now), "real": self.prices.real, "names": self.prices.names,
+                "ai": {"on": analyst.on(), "model": analyst.MODEL}}
 
     def _look(self, book, now) -> dict:
         """Current prices, plus every dividend, split or closure not yet in the ledger."""
@@ -375,7 +392,50 @@ class StockPaper:
         def make(book, now):
             _need(book.setup is not None, "Set up the account first.")
             yield "mark", self._look(book, now)
+            yield from book.forecasts.due(self.prices, now)
         return self._write(make)
+
+    def _fit(self, book, fund, now):
+        """A forecast starts from a price the owner could have had, so the market must be open."""
+        _need(book.setup is not None, "Set up the account first.")
+        _need(not book.stopped, "The account is stopped. Resume it first.")
+        _need(fund in book.setup["funds"] and fund not in book.gone, "Your setup does not allow this fund.")
+        _need(market.is_open(now), "Ask between 9:30 AM and 4 PM New York time on a trading day.")
+        _need(not book.forecasts.asked(fund, str(market.latest(now))), "The AI already looked at this fund today.")
+
+    def _managedForecast(self, p):
+        """Ask the AI about one fund. It sees only the evidence. The ledger is free while it thinks."""
+        fund = p["fund"]
+        _need(isinstance(fund, str) and fund in FUNDS, "Choose a fund.")
+        _need(analyst.on(), "The AI analyst is off. The guide shows how to turn it on.")
+        _need(self._asking.acquire(blocking=False), "The AI is still working on another forecast.")
+        try:
+            began = _now()
+            self._fit(self._read(), fund, began)
+            rates = read_snapshot(APP, datetime.fromtimestamp(began, timezone.utc).date())
+            seen, usual = stock_evidence.gather(self.prices, fund, began, rates, self._news(), analyst.HORIZON)
+            _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence. "
+                  "Load the Federal Reserve announcements in News & filings, then ask again.")
+            digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)
+            found = analyst.judge(raw, seen, usual)
+
+            def make(book, now):
+                self._fit(book, fund, now)
+                _need(market.latest(now) == market.latest(began), "The day changed while the AI was working. Ask again.")
+                yield "mark", self._look(book, now)
+                quote = book.quotes.get(fund)
+                _need(quote and not quote["halted"] and now - quote["time"] <= market.FRESH,
+                      "There is no current price for this fund. Nothing was saved.")
+                yield from book.forecasts.due(self.prices, now)
+                chance = found["probability"]
+                yield "forecast", {
+                    "fund": fund, "due": str(market.after(market.latest(now), analyst.HORIZON)),
+                    "by": {"model": analyst.MODEL, "digest": digest, "rules": rules(), "prices": self.prices.id},
+                    "usual": usual, "evidence": seen, **found,
+                    "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
+            return self._write(make)
+        finally:
+            self._asking.release()
 
     def _managedOrder(self, p):
         fund, side, shares, limit = p["fund"], p["side"], p["shares"], p["limit"]

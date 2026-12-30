@@ -87,6 +87,14 @@ def next_close(now: int) -> int:
     return stamp(day, closing(day))
 
 
+def after(day: date, sessions: int) -> date:
+    """The session this many trading days later."""
+    while sessions:
+        day += timedelta(days=1)
+        sessions -= session(day)
+    return day
+
+
 class Invented:
     """Made-up prices for made-up funds. The same date always gives the same price."""
     id, real = "invented-1", False
