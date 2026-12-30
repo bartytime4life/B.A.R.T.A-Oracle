@@ -120,6 +120,30 @@ function managed() {
       <p>Dividends received ${cash(s.income)} · Fees paid ${cash(s.fees)} · Result from sales ${cash(s.realized)}</p></section>`;
   }
 
+  const lineColors = { account: "accent", mix: "blue", index: "amber" };
+  const yardsticks = { account: "This account", mix: "Plain mix", index: "S&P 500 style index fund" };
+
+  function compare(s) {
+    const c = s.compare, start = s.setup.dollars * 100;
+    const has = Object.keys(yardsticks).filter(k => c.rows[k]);
+    return `<section class="card stack" id="maCompare"><h2>Is it beating the simple choices?</h2>
+      ${table(["", "Worth now", "Result", "Largest drop"], has.map(k => [esc(yardsticks[k]), cash(c.rows[k].end),
+        `<b class="${tone(c.rows[k].end - start)}">${cash(c.rows[k].end - start)}</b>`, num(c.rows[k].drop, 1) + "%"]))}
+      ${has.length < 3 ? "<p>One comparison is missing, because a share split was reported late.</p>" : ""}
+      ${c.days.length > 1 ? chart("maChart", "Account, plain mix and index fund") + legend(has.map(k => [esc(yardsticks[k]), lineColors[k]])) : ""}
+      <p>All start with ${cash(start)} at the same prices, and include dividends, fees and the gap between buying and selling prices.
+        ${c.span < 365 ? `This covers ${c.span} ${c.span === 1 ? "day" : "days"}. Under a year says very little.` : ""}</p>
+      <p>Your plain mix · ${Object.entries(s.choices.funds).filter(([k]) => c.weights[k]).map(([k, name]) => `${esc(name)} ${c.weights[k]}%`).join(" · ")}
+        · cash ${100 - Object.values(c.weights).reduce((a, b) => a + b, 0)}%. It rebalances when a fund is ${c.drift} points off.</p></section>`;
+  }
+
+  function draw(s) {
+    const c = s.compare;
+    if (c.days.length < 2) return;
+    plot("maChart", c.days.map(d => date(d)), Object.keys(yardsticks).filter(k => c.rows[k]).map(k => ({
+      label: k === "index" ? "Index fund" : yardsticks[k], data: c.rows[k].line.map(v => v / 100), c: lineColors[k] })), v => usd(v, 0));
+  }
+
   function order(s, o) {
     const total = o.shares * o.limit;
     return `<section class="card stack maOrder" data-id="${o.id}"><div class="split"><div><div class="eyebrow">Order ${o.id}</div>
@@ -186,6 +210,7 @@ function managed() {
         ${metric("Result", cash(s.equity - s.setup.dollars * 100), "After costs, with dividends", tone(s.equity - s.setup.dollars * 100))}
         ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
       ${s.waiting.map(o => order(s, o)).join("")}
+      ${compare(s)}
       <div class="columns equal">${holdings(s)}${prices(s)}</div>
       <div class="columns equal">${rules(s)}${limits(s)}</div>
       ${write(s)}
@@ -195,6 +220,8 @@ function managed() {
         <button type="button" id="maAgain">Start over</button></div>
         <p>Saved only on this computer. Oracle cannot place a real order.</p></section>`;
     connect(s);
+    draw(s);
+    redraw = () => { if (view.isConnected && $("#maChart")) draw(s); };
   }
 
   function connectForm(s) {

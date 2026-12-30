@@ -95,6 +95,13 @@ def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#maNotice")).to_contain_text("expired")
             p.click("#maCheck")
             expect(p.locator("#maNotice")).to_contain_text("market is closed")
+            for _ in range(8):
+                clock.return_value += 7 * 86400
+                p.click("#maCheck")
+                expect(p.locator("#maNotice")).to_contain_text("Prices checked")
+            expect(p.locator("#maCompare tbody tr")).to_have_count(3)
+            expect(p.locator("#maCompare")).to_contain_text("Under a year says very little")
+            expect(p.locator("#maChart svg")).to_be_visible()
             fits("ready")
             p.click("#maStop")
             expect(p.locator("#maStopped")).to_be_visible()

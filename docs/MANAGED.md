@@ -46,6 +46,22 @@ Borrowing, short selling, part shares and orders outside regular hours are not a
 
 Loss limits compare the prices saved when you opened, checked or traded. If you do not check for a while, a loss from that time counts on the day you return. They never block a sale. **Stop account** cancels waiting orders and blocks everything. Refused orders are recorded with the reason.
 
+## Is it beating the simple choices?
+
+The page compares the account with two alternatives. Both start with the same amount at the same prices, and include dividends, fees and the gap between buying and selling prices.
+
+**Plain mix.** A fixed rule, and what the AI has to beat.
+
+1. Stock funds get up to 90% for growth, 60% for balanced or 30% for safety first. With few years left the cap is lower: 10% plus 10 points a year.
+2. If both stock funds are allowed, 70% of that part goes to US companies.
+3. Bonds get the rest, after your cash reserve and 1% for rounding.
+4. The stock part shrinks until the assumed very bad market costs no more than your largest acceptable loss.
+5. It rebalances only when a fund is 5 points away from its share.
+
+**S&P 500 style index fund.** Everything goes into the US fund and stays there. It ignores your loss limit, so it can fall further than you said you could accept.
+
+Both trade only at prices saved while the market was open, so check prices regularly. They are not held to the quantity on offer. The percentages are Oracle's own choices, not advice.
+
 ## Dividends, splits and closed funds
 
 **Check prices** also records these. A dividend goes to the shares held before the day the price drops for it. Oracle credits it that day, while a real broker pays days or weeks later. In a split, part shares are paid in cash. If a fund closes, its payout is recorded, even when it is zero.

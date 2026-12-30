@@ -15,6 +15,8 @@ import threading
 import time
 
 from kalshi_paper import SCHEMA, ZERO, Blocked, _allow, _encode, _need, _receipt, _words
+import baseline
+from holdings import Holdings, sale_fees, whole as _whole
 import stock_prices as market
 
 FILE = "stock-practice.sqlite3"
@@ -49,24 +51,7 @@ def check_setup(d) -> dict:
     return {**d, "funds": [f for f in FUNDS if f in funds]}
 
 
-def sale_fees(shares, amount) -> int:
-    """What a broker passes on for a sale, each rounded up to a cent. Buying is free here.
-
-    SEC: $20.60 per million dollars since April 4, 2026. FINRA: $0.000195 a share, at most $9.79.
-    """
-    return -(-amount * 2060 // 100_000_000) + min(979, -(-shares * 195 // 10_000))
-
-
-def _whole(value, low=0) -> bool:
-    return type(value) is int and value >= low
-
-
-def _pay(shares, micros) -> int:
-    """Shares times an amount per share, to the nearest cent."""
-    return (shares * micros + 5_000) // 10_000
-
-
-class _Book:
+class _Book(Holdings):
     """Everything is rebuilt from the records, and every record is checked again on the way."""
 
     def __init__(self):
@@ -75,10 +60,7 @@ class _Book:
         self._clear(0)
 
     def _clear(self, cash):
-        self.cash, self.realized, self.income, self.fees = cash, 0, 0, 0
-        self.held = {}    # Fund to [shares, what they cost]
-        self.moves = {}   # Fund to [day, shares after it], to work out who gets a dividend
-        self.gone, self.used = set(), set()
+        Holdings.__init__(self, cash)
         self.marks, self.orders = [], {}
 
     @property
@@ -90,7 +72,7 @@ class _Book:
 
     def equity(self) -> int:
         """Cash plus what the shares would sell for at the last prices saved."""
-        return self.cash + sum(map(self.value, self.held))
+        return self.worth(self.quotes)
 
     def losses(self) -> dict:
         """Loss since the last prices saved before today, and since a week ago or the start."""
@@ -149,48 +131,6 @@ class _Book:
             if order["state"] == "waiting" and fund in (None, order["fund"]):
                 order.update(state="cancelled", note=note)
 
-    def _move(self, fund, day, shares, cost):
-        if shares:
-            self.held[fund] = [shares, cost]
-        else:
-            self.held.pop(fund, None)
-        self.moves.setdefault(fund, []).append([day, shares])
-
-    def _action(self, a, day):
-        fund, kind, when = a["fund"], a["kind"], a["day"]
-        _need(fund in FUNDS and fund not in self.gone and (fund, kind, when) not in self.used)
-        _need(date.fromisoformat(when).isoformat() == when <= day)
-        self.used.add((fund, kind, when))
-        # Only shares owned before the day it takes effect count.
-        before = [shares for moved, shares in self.moves.get(fund, []) if moved < when]
-        owned, (shares, cost) = before[-1] if before else 0, self.held.get(fund, [0, 0])
-        if kind == "dividend":
-            _need(set(a) == {"fund", "kind", "day", "micros"} and _whole(a["micros"], 1))
-            paid = _pay(owned, a["micros"])
-            self.cash += paid
-            self.income += paid
-            return
-        _need(owned == shares, "A split or closure arrived after a later order. Review it before trading this fund.")
-        if kind == "split":
-            _need(set(a) == {"fund", "kind", "day", "new", "old"} and _whole(a["new"], 1) and _whole(a["old"], 1))
-            whole, part = divmod(shares * a["new"], a["old"])
-            paid = part * self.quotes[fund]["bid"] // a["old"]  # Part shares are paid in cash.
-            self.cash += paid
-            self.income += paid
-            if shares:
-                self.realized -= 0 if whole else cost
-                self._move(fund, when, whole, cost)
-            self._cancel("The fund split its shares. Write a new order.", fund)
-        else:
-            _need(kind == "closed" and set(a) == {"fund", "kind", "day", "micros"} and _whole(a["micros"]))
-            paid = _pay(shares, a["micros"])
-            self.cash += paid
-            self.realized += paid - cost
-            if shares:
-                self._move(fund, when, 0, 0)
-            self.gone.add(fund)
-            self._cancel("The fund closed.", fund)
-
     def _mark(self, now, d):
         _need(set(d) == {"day", "quotes", "actions"} and date.fromisoformat(d["day"]).isoformat() == d["day"])
         _need(not self.marks or self.marks[-1]["day"] <= d["day"], "Prices arrived out of order. Try again.")
@@ -204,7 +144,12 @@ class _Book:
         _need(all(self.marks and a["day"] > self.marks[0]["day"] for a in d["actions"]))
         self.marks.append({**d, "time": now, "equity": 0})
         for action in d["actions"]:
-            self._action(action, d["day"])
+            _need(action["fund"] in FUNDS and action["day"] <= d["day"])
+            self.act(action, d["quotes"])
+            if action["kind"] == "split":
+                self._cancel("The fund split its shares. Write a new order.", action["fund"])
+            elif action["kind"] == "closed":
+                self._cancel("The fund closed.", action["fund"])
         self.marks[-1]["equity"] = self.equity()
 
     def _fill(self, now, d):
@@ -218,16 +163,7 @@ class _Book:
         self.room(fund, side, shares, price)
         amount = shares * price
         _need(d["fees"] == (0 if buying else sale_fees(shares, amount)))
-        had, cost = self.held.get(fund, [0, 0])
-        if buying:
-            self.cash -= amount
-            self._move(fund, self.marks[-1]["day"], had + shares, cost + amount)
-        else:
-            part = cost if shares == had else cost * shares // had
-            self.cash += amount - d["fees"]
-            self.realized += amount - d["fees"] - part
-            self._move(fund, self.marks[-1]["day"], had - shares, cost - part)
-        self.fees += d["fees"]
+        self.trade(fund, side, shares, price, self.marks[-1]["day"])
         order.update(state="filled", filled=shares, price=price, fees=d["fees"], approved=now)
 
     def apply(self, seq, now, kind, d):
@@ -271,8 +207,7 @@ class _Book:
             _need(False)
         if self.setup is not None:
             # Second calculation: every cent is the starting amount, a result or a dividend.
-            _need(self.cash >= 0 and self.cash + sum(cost for _, cost in self.held.values())
-                  == self.setup["dollars"] * 100 + self.realized + self.income)
+            self.check(self.setup["dollars"] * 100)
         self.time = now
 
     def _limits(self) -> dict:
@@ -295,6 +230,7 @@ class _Book:
                 "limits": self._limits() if self.setup else None,
                 "positions": [{"fund": f, "shares": n, "cost": cost, "value": self.value(f)}
                               for f, (n, cost) in self.held.items()],
+                "compare": baseline.compare(self.marks, self.setup, POLICY["falls"]) if self.setup else None,
                 "realized": self.realized, "income": self.income, "fees": self.fees,
                 "waiting": [r for r in rows if r["state"] == "waiting"],
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
