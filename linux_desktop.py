@@ -48,6 +48,19 @@ def open_dashboard(url: str) -> bool:
         return webbrowser.open(url)
 
 
+def notify(count: int):
+    """A desktop note that decisions wait. No amounts, because others may see the screen."""
+    try:
+        from gi.repository import Gio, GLib
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
+            "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+            GLib.Variant("(susssasa{sv}i)", ("B.A.R.T.A Oracle", 0, "", f"Oracle has {count} decision{'s' * (count != 1)} for you",
+                                             "Open Oracle to approve or reject.", [], {}, -1)),
+            None, Gio.DBusCallFlags.NONE, 5000, None)
+    except Exception:  # The cards still wait on the page.
+        print("The desktop note could not be shown.", file=sys.stderr)
+
+
 def alert(message: str) -> int:
     print(message, file=sys.stderr)
     if not sys.stderr.isatty() and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):

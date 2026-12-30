@@ -43,7 +43,7 @@ These were picked because they are broad and a share costs under about $100, so 
 - **Market closed.** Oracle shows the last closing price from all US exchanges, about 20 minutes after the close. Nothing can fill on it.
 - **Refused prices.** Oracle saves nothing if a price is missing, over a minute old, ahead of your clock, or has a gap over 1%. The free plan does not say outright that a fund is halted. Oracle relies on these checks instead.
 - **Dividends and splits** come from Alpaca too, which [does not promise when they appear](https://docs.alpaca.markets/us/reference/corporateactions-1). A dividend reported after another one for the same fund and day is missed. A merger into another fund or a new ticker stops price checks until Oracle is updated.
-- **Requests.** Oracle asks only when you press a button. It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account.
+- **Requests.** Oracle asks when you press a button, and once a day if you turned on the [weekly work](#weekly-work). It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account.
 - **What is saved.** Only the prices each check used, in `stock-real-prices.sqlite3` and any backups you make. Alpaca's [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) and [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) limit prices to personal use. Do not publish or share them.
 
 ### Prices for the AI
@@ -138,6 +138,33 @@ This shows that it reads the evidence and ignores orders. It does not show that 
 - A new model file, instruction or rule starts a new row. Old rows stay.
 
 With invented prices the scores only show that the counting works. They will mean something only with real prices, from then on.
+
+## Weekly work
+
+On the real price account, Oracle can do the routine itself. It is off until you turn it on, and one switch turns it off again. Turning it on also turns on the AI, which still needs its [locked test](#ask-the-ai).
+
+**On the first trading day of each week**, from 10:00 AM New York time, it runs these steps:
+
+1. Load current prices, dividends and splits.
+2. Score every forecast whose day has come.
+3. Load Treasury yields and Federal Reserve announcements.
+4. Ask the AI about each allowed fund.
+5. Make a plan by the [fixed rules](#make-a-plan).
+6. Write the orders. Each one waits for you and expires at the next close.
+
+**On other trading days** it does only the first two steps, once.
+
+- **You still decide.** The job cannot approve or reject an order, change a limit, lock a test, resume the account or turn anything on. A [test](../tests/test_stock_job.py) checks this.
+- **Once a week.** A finished week is not repeated, even if Oracle closes halfway or you start over. After a restart it picks up only what is left.
+- **If something fails**, it tries again after half an hour. If the evidence or the AI fails three times, even for one fund, the plan follows the plain mix and says so. A score that cannot be made is tried three times that day, then again the next. If prices never load, the week is listed as missed and is never filled in.
+- **If orders are already waiting**, it makes no new plan and leaves them alone.
+- **If the price moves past an order's limit** before you approve, nothing is bought. A planned order then gets a fresh card with the new price, checked against every limit again. An order you wrote yourself does not, because you chose its limit.
+- **It starts nothing heavy** from 5 to 14 and 35 to 44 minutes past the hour, when the weather study checks its sources.
+- **Oracle must be running.** Closing the browser tab is fine. Shutting Oracle down is not.
+
+Because one buy order can use at most a quarter of the account, and only cash on hand, a new account takes a few weeks to reach its mix.
+
+EODHD's free plan allows [20 calls a day](https://eodhd.com/financial-apis/api-limits), and the job normally uses nine a week, plus three for each fund on days when a forecast is scored. Its [terms](https://eodhd.com/financial-apis/terms-conditions) allow private, non-commercial use and say nothing about scheduled requests. Alpaca allows [200 requests a minute](https://alpaca.markets/support/usage-limit-api-calls).
 
 ## Make a plan
 

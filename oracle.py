@@ -27,6 +27,7 @@ from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
 from stock_feed import Alpaca, Eodhd
+from stock_job import Job
 from stock_paper import StockPaper
 from stock_public import Public
 
@@ -334,6 +335,7 @@ class OracleServer(ThreadingHTTPServer):
             self.managed = StockPaper(self.fleet_home, public=public)
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
+            self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True
@@ -345,7 +347,16 @@ class OracleServer(ThreadingHTTPServer):
             self.server_close()
             raise
 
+    def serve_forever(self, poll_interval=0.5) -> None:
+        if self.market is not None:
+            from linux_desktop import notify
+            self.job = Job(self.market, notify)
+            self.job.start()
+        super().serve_forever(poll_interval)
+
     def server_close(self) -> None:
+        if getattr(self, "job", None) is not None:
+            self.job.close()
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()

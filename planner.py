@@ -13,6 +13,11 @@ from holdings import sale_fees
 RECENT = 7   # Days a forecast may shape a plan
 SMALL = 2    # Points. Smaller changes are not worth their cost.
 SLACK = 5    # Tenths of a percent a limit price allows past the current one
+FIELDS = {"lines", "orders", "notes", "cost", "bad", "badMost", "tilted", "small"}  # What a saved plan holds
+
+
+def limit(side, q) -> int:
+    return -(-q["ask"] * (1000 + SLACK) // 1000) if side == "buy" else max(1, q["bid"] * (1000 - SLACK) // 1000)
 
 
 def views(rows, funds, today) -> dict:
@@ -65,22 +70,23 @@ def propose(setup, policy, quotes, held, cash, rows, today, blocked="") -> dict:
     trimmed = False
     for fund, q, have, change in sorted(wanted, key=lambda w: w[3] > 0):  # Sales first
         buying = change > 0
-        limit = -(-q["ask"] * (1000 + SLACK) // 1000) if buying else max(1, q["bid"] * (1000 - SLACK) // 1000)
-        shares = abs(change)
+        most, shares = limit("buy" if buying else "sell", q), abs(change)
+        caps = {"wanted": shares}  # What each limit allowed, so the owner can see what cut the order
         if buying:
             # Only cash on hand counts. Money from a sale in this plan is used by the next plan.
-            room = min(equity * policy["orderPct"] // 100 // limit,
-                       (left - -(-equity * setup["reservePct"] // 100)) // limit,
-                       (equity * setup["maxLossPct"] - risk) // (limit * falls[fund]))
+            caps |= {"order": equity * policy["orderPct"] // 100 // most,
+                     "cash": (left - -(-equity * setup["reservePct"] // 100)) // most,
+                     "loss": (equity * setup["maxLossPct"] - risk) // (most * falls[fund])}
+            room = min(caps["order"], caps["cash"], caps["loss"])
             room = 0 if blocked else max(0, room)
             trimmed |= room < shares and not blocked
             shares = min(shares, room)
-            left -= shares * limit
-            risk += shares * limit * falls[fund]
+            left -= shares * most
+            risk += shares * most * falls[fund]
         if not shares:
             continue
         fees = 0 if buying else sale_fees(shares, shares * q["bid"])
-        orders.append({"fund": fund, "side": "buy" if buying else "sell", "shares": shares, "limit": limit,
+        orders.append({"fund": fund, "side": "buy" if buying else "sell", "shares": shares, "limit": most, "caps": caps,
                        "amount": shares * q["ask" if buying else "bid"],
                        # Shares count at the selling price, so a purchase loses the whole gap at once.
                        "cost": shares * (q["ask"] - q["bid"]) if buying else fees,
