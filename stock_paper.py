@@ -63,6 +63,7 @@ class _Book(Holdings):
     def __init__(self):
         self.time, self.setup, self.started, self.stopped = 0, None, None, False
         self.past, self.denied = [], []
+        self.live = False  # True once the saved records are read, so new ones are being written.
         self.forecasts = Forecasts()  # Kept across Start over, so a bad record cannot be cleared.
         self._clear(0)
 
@@ -101,6 +102,8 @@ class _Book(Holdings):
         _allow(not self.stopped, "The account is stopped. Resume it before placing orders.")
         if not buying:
             return  # Selling lowers risk, so loss limits never block it.
+        if not self.live:
+            return  # A saved purchase met the loss limits of its day. A later, stricter rule must not void it.
         lost, start = self.losses(), self.setup["dollars"] * 100
         _allow(not lost["dayHit"],
                "Daily loss limit reached. Buying is off until the next trading day.")
@@ -278,6 +281,7 @@ def _replay(db) -> tuple[_Book, int, str]:
             book.apply(number, stamp, kind, data)
             seq, head = number, receipt
         _need(seq > 0)
+        book.live = True
         return book, seq, head
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError, sqlite3.Error):
         raise ValueError("The managed account ledger did not pass its checks. Use a verified backup.") from None
