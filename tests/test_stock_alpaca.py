@@ -329,6 +329,8 @@ class FeedTests(unittest.TestCase):
                 patch("stock_feed.ask", helper):
             desk.dispatch("managedSetup", {"setup": setup, "restart": False})
             desk.dispatch("managedAISwitch", {"on": True})
+            with patch("analyst.version", return_value="a" * 64):
+                desk.dispatch("managedLock", {"confirm": "lock"})
             made = desk.dispatch("managedForecast", {"fund": "us"})["forecasts"]["rows"][0]
             self.assertIn("EODHD", shown[0])
             for word in ("77.7", "777", "Alpaca"):

@@ -27,7 +27,10 @@ TITLES = [(r"Federal Reserve issues FOMC statement", "The Federal Reserve's rate
           (rf"Federal Reserve Board and Federal Open Market Committee release economic projections from the {WHEN} FOMC meeting",
            "The Federal Reserve released new economic projections.")]
 OTHER = "The Federal Reserve made another announcement about monetary policy. Its wording is not shown here."
-SPEC = [2, SPANS, OLDEST, NEWS, WINDOWS, TITLES, OTHER]  # Raise the first number when the wording below changes.
+# How often each kind of fund gained over 21 trading days, in percent, up to December 2015. One year of
+# prices is too short: a single good or bad year would set the bar. scripts/usual_rates.py shows the sums.
+LONG_RUN = {"us": 63, "world": 57, "bonds": 63}
+SPEC = [2, SPANS, OLDEST, NEWS, WINDOWS, TITLES, OTHER, LONG_RUN]  # Raise the first number when the wording below changes.
 
 
 def _step(units, paid, a):
@@ -77,7 +80,7 @@ def announcement(title) -> str:
 def gather(feed, fund, now, rates, news, horizon) -> tuple:
     """The evidence, oldest first, and the usual rate."""
     line = history(feed, fund, now)
-    rate, today = usual(line, horizon), date.fromisoformat(str(market.latest(now)))
+    rate, today = getattr(feed, "usual_rates", {}).get(fund) or usual(line, horizon), date.fromisoformat(str(market.latest(now)))
     source = feed.source
     moves = ", ".join(f"{100 * (line[-1][1] / line[-1 - n][1] - 1):+.1f}% over the past {name}"
                       for n, name in SPANS.items() if len(line) > n)

@@ -177,7 +177,7 @@ function managed() {
   function forecasts(s) {
     const { rows, scores } = s.forecasts, latest = Object.keys(s.choices.funds).map(k => rows.find(f => f.fund === k)).filter(Boolean);
     const w = s.weekly;  // Only with real prices
-    const why = !s.ai.on ? "The AI is off. Only you can turn it on." : s.stopped ? "The account is stopped."
+    const why = w && !w.tests.length ? "Lock the AI’s test first. Then turn the AI on." : !s.ai.on ? "The AI is off. Only you can turn it on." : s.stopped ? "The account is stopped."
       : w && !s.toAsk.length ? `With real prices the AI is asked only on the first trading day of each week, so nobody can pick the good days. Next · ${date(w.next)}, 9:30 AM to 4 PM New York time.`
       : !s.toAsk.length ? "The AI has looked at every fund today." : !s.open ? "Ask from 9:30 AM to 4 PM New York time on a trading day." : "";
     const points = v => v === null ? "—" : num(v, 1);
@@ -198,6 +198,34 @@ function managed() {
       ${rows.length > latest.length || rows.some(f => f.result) ? `<details><summary>Every forecast · ${rows.length}</summary>${table(["Asked", "Fund", "Chance", "Usual", "Outcome"],
         rows.map(f => [date(f.day), fund(s, f.fund), f.probability === null ? "No view" : f.probability + "%", f.usual + "%",
           f.result ? `${f.result.up ? "Gained" : "Did not gain"} <small>${num(f.result.change, 1)}% by ${date(f.result.day)}</small>` : "Due " + date(f.due)]))}</details>` : ""}</section>`;
+  }
+
+  // The AI's test, with real prices only. Its terms come from the saved record once it is locked.
+  function test(s) {
+    const w = s.weekly;
+    if (!w) return "";
+    const states = { running: ["Running", "gold"], passed: ["Passed", "glow"], failed: ["Not passed", "red"] };
+    const terms = t => lines([["Length", `${t.periods} separate periods of ${t.horizon} trading days`],
+      ["To pass, both must be better than luck", `Smaller error than the usual rate<br>More than the plain mix, after costs of ${t.costPct}% each way`],
+      ["How sure", `${t.sure}%${t.tries > 1 ? `, shared by ${t.tries} tries, so this one is stricter` : ""}`],
+      ["Usual rate of a gain", Object.entries(t.usual).map(([k, v]) => `${esc(s.choices.funds[k])} ${v}%`).join("<br>")]]);
+    const [now, ...old] = w.tests, again = now && (w.changed || now.state !== "running");
+    const version = t => `${esc(t.by.model)} ${esc(t.by.digest.slice(0, 8))} · ${esc(t.by.rules.slice(0, 8))}`;
+    const lock = `<form id="maLock" class="stack"><label class="labCheck"><input type="checkbox" required> I understand that this test cannot be changed afterwards.</label>
+      <div><button class="primary">Lock ${now ? "a new" : "this"} test</button></div></form>
+      <p>If a period starts at every chance, it could end on ${date(w.earliest, true)} at the earliest. Weeks without a view make it longer.</p>`;
+    return `<section class="card stack" id="maTest"><div class="split"><h2>The AI’s test</h2>${now ? tag(...states[now.state]) : ""}</div>
+      ${now ? `<p><b>${now.state === "passed" ? "Passed. It beat the usual rate and the plain mix by more than luck." : "Not shown to beat the plain mix."}</b>
+        ${now.state === "passed" ? "" : now.state === "failed" ? "The test is over." : "The result is read once, after the last period."}</p>
+        <div>${lines([["Periods finished", `${now.done} of ${now.periods}`], ["Locked", day(now.time)], ["Version", version(now)],
+          ...(now.earliest ? [["Earliest end", date(now.earliest, true)]] : []),
+          ...(now.done ? [["Average so far", `Error ${num(Math.abs(now.edge), 1)} ${now.edge > 0 ? "smaller" : "larger"} than the usual rate’s<br>${now.gain > 0 ? "+" : ""}${num(now.gain, 2)}% against the plain mix`]] : [])])}</div>
+        <details><summary>What was locked</summary>${terms(now)}</details>
+        ${again ? `<div class="note">${w.changed ? "Oracle’s rules for the AI changed, so this test no longer fits." : "You can start another try."} A new test starts from zero and is stricter.</div>${lock}` : ""}`
+      : `<p>Lock what counts as success before the first forecast, so nobody can move the goal later.</p>${terms(w.terms)}${lock}`}
+      ${old.length ? `<details><summary>Earlier tests · ${old.length}</summary>${lines(old.map(t => [version(t),
+        `${t.state === "running" ? "Replaced" : states[t.state][0]} · ${t.done} of ${t.periods}`]))}</details>` : ""}
+      <p>Passing approves no real order.</p></section>`;
   }
 
   // Says whether the model is installed and running. Asked once after each change, not on every redraw.
@@ -334,6 +362,7 @@ function managed() {
         ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
       ${s.waiting.map(o => order(s, o)).join("")}
       ${plan(s)}
+      ${test(s)}
       ${forecasts(s)}
       ${compare(s)}
       <div class="columns equal">${holdings(s)}${prices(s)}</div>
@@ -374,6 +403,11 @@ function managed() {
     $("#maSwitch").onclick = () => {
       aiProblem = null;
       send("managedAISwitch", { on: !s.ai.on }, d => d.ai.on ? "The AI is on. It answers only when you ask." : "The AI is off.");
+    };
+    if ($("#maLock")) $("#maLock").onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      send("managedLock", { confirm: "lock" }, () => "Test locked. It cannot be changed.");
     };
     checkAI(s);
     $("#maCheck").onclick = () => send("managedCheck", {}, d => (d.open ? "Prices checked." : "Prices checked. The market is closed.") + (d.note ? " A forecast could not be scored yet. " + d.note : ""));

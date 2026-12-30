@@ -6,6 +6,21 @@ Explore a forecast before its outcome, compare it with a simple baseline and pra
 
 **[Open the guide](docs/guide/Home.md)** · [All documents](docs/guide/Directory.md) · [Current checks](docs/VERIFICATION.md) · [Roadmap](docs/ROADMAP.md)
 
+- You can place [paper orders on real Kalshi contracts](docs/KALSHI-PAPER.md), one approval at a time, with limits, a stop button and a scoreboard.
+- You can lock forecasts before the outcome and score them, and read current company filings and Federal Reserve news.
+- You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
+- You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits, get a proposed plan, approve practice orders one at a time on invented prices, or on [real ones](docs/MANAGED.md#real-prices) in the Linux desktop app, and compare the result with a plain mix and an index fund.
+
+**What does not work yet:** the managed account has not been used with a real price key, and the AI analyst has made no real forecast. In its first trial it had no view on any honest question. No strategy here has shown an edge.
+
+The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view.
+
+- **Try it:** follow [Start here](#start-here), then the [five-minute evaluation](#a-five-minute-evaluation).
+- **Read a study:** pick one from [Study guides](#study-guides).
+- **Change the code:** run the checks in [Rebuild and test](#rebuild-and-test).
+
+Historical data includes daily ECB exchange rates, Treasury yields and selected Apple and NVIDIA corporate-action windows. LAB is a fictional price path. The separate paper ledger uses a fixed mark to test accounting.
+
 ## Start here
 
 Extract the full checkout. With Python 3.12+ and SQLite, run `python3 oracle.py` from this folder, or `py -3 oracle.py` on Windows. Keep the private launch link on this computer. Press Ctrl+C in the terminal to stop the standard server. For a fresh practice directory, launchers and recovery see [Start](docs/guide/Start.md).
