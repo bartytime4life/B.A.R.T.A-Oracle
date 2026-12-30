@@ -15,6 +15,7 @@ US_SHARE = 70                                      # Of the stock part, when bot
 SPARE = 1                                          # Percent left for rounding and price moves
 DRIFT = 5                                          # Rebalance when a fund is this many points off
 TILT = (2, 10)                                     # Half a point per point of extra chance, 10 at most
+COST = 0.05                                        # Percent of any amount bought or sold, for scoring the AI
 
 
 def mix(setup, falls) -> dict:

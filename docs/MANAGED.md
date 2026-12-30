@@ -98,8 +98,8 @@ The AI analyst answers one question for each fund you allow: what is the chance 
 **How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. With real prices, the starting price is that day's close, added when the forecast is scored. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. Choose **Check prices** after the due day to record what happened.
 
 - **Error** is the average squared miss, from 0 to 100. The AI has to be below the usual rate's error.
-- **Against the plain mix** is what following the AI would have added to the plain mix, before costs. It holds one forecast per fund at a time and skips those that overlap. Each point of extra chance moves the fund's share by half a point, 10 points at most.
-- Forecasts with overlapping dates count as one **separate** test. A month of daily forecasts is close to one test, not twenty.
+- **Against the plain mix** is what following the AI would have added to the plain mix, as a percentage of the account, after costs. It uses the shares a [plan](#make-a-plan) would aim for, so more in one fund usually means less in another, and your limits apply. Oracle charges 0.05% of every amount moved, once in and once out. That is its own round number, not a quote. A separate test is left out if a fund whose share would move was not asked that day.
+- Funds asked on the same day count as one **separate** test, and so do forecasts with overlapping dates. A month of daily forecasts is close to one test, not twenty.
 - A new model file, instruction or rule starts a new row. Old rows stay.
 
 With invented prices the scores only show that the counting works. They will mean something only with real prices, from then on.
