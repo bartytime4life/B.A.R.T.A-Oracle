@@ -34,6 +34,57 @@ def check_cpi_lock(browser):
             server.shutdown()
 
 
+def check_managed(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """Set up, stop, resume and start over with a pretend account."""
+    with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(5000)
+        errors = []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+
+        def fits(name):
+            for width in (390, 820, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+                if shots:
+                    p.evaluate("scrollTo(0, 0)")
+                    p.screenshot(path=f"{shots}/managed-{name}-{width}.png", full_page=True)
+        try:
+            p.goto(server.launch_url)
+            p.click('nav [data-action="go:managed"]')
+            expect(p.locator("#maForm")).to_be_visible()
+            fits("setup")
+            # A refused setup keeps what was typed.
+            p.fill('#maForm [name="dollars"]', "25000")
+            for box in p.locator('#maForm [name="funds"]').all():
+                box.uncheck()
+            p.click("#maForm button.primary")
+            expect(p.locator("#maNotice")).to_contain_text("at least one kind of fund")
+            expect(p.locator('#maForm [name="dollars"]')).to_have_value("25000")
+            for box in p.locator('#maForm [name="funds"]').all():
+                box.check()
+            p.click("#maForm button.primary")
+            expect(p.locator("#maNotice")).to_contain_text("Account ready")
+            expect(p.locator("#maBody")).to_contain_text("$25,000.00")
+            fits("ready")
+            p.click("#maStop")
+            expect(p.locator("#maStopped")).to_be_visible()
+            p.click("#maStop")
+            expect(p.locator("#maStopped")).to_have_count(0)
+            p.click("#maBackup")
+            expect(p.locator("#maNotice")).to_contain_text("Backup saved")
+            p.click("#maAgain")
+            p.fill('#maForm [name="dollars"]', "5000")
+            p.click("#maForm button.primary")
+            expect(p.locator("#maBody")).to_contain_text("Closed accounts")
+            assert not errors, errors
+            print("PASS managed account")
+        finally:
+            p.close()
+            server.shutdown()
+
+
 def check_paper_orders(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """Write, approve, settle and stop paper orders on a synthetic contract."""
     final = {}
@@ -1316,6 +1367,7 @@ if __name__=='__main__':
             check_private_view(b)
             check_connections(b)
             check_cpi_lock(b)
+            check_managed(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'

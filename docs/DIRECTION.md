@@ -10,10 +10,10 @@ A forecast here is a probability with a date, scored after the outcome. It is ne
 
 ## The user's path
 
-| Step | What should happen | On December 30, 2026 |
+| Step | What should happen | Today |
 |---|---|---|
-| Add money | Enter a pretend amount | Missing. The only stock desk has a fixed $10,000 and one fictional stock. |
-| Set a goal and limits | Goal, years, largest acceptable loss, cash reserve, allowed funds | Missing. The wealth simulator takes a goal but manages nothing. |
+| Add money | Enter a pretend amount | [Works](MANAGED.md) |
+| Set a goal and limits | Goal, years, largest acceptable loss, cash reserve, allowed funds | [Works](MANAGED.md) |
 | Get a forecast | The AI reads dated evidence and gives a probability, its sources and the strongest opposing case, or "no view" | Missing. The AI only picks a prewritten question. |
 | See a proposed portfolio | Tested code turns forecasts into orders inside the limits, with costs and what could go wrong | Missing |
 | Approve | One order at a time | Works for Kalshi contracts only |
@@ -56,7 +56,7 @@ Expect that result until shown otherwise. In [one test of six models over 91 run
 
 The menu had 43 pages in six groups, most of them finished studies. Proposed order:
 
-1. **Managed account**, once it exists
+1. **Managed account**
 2. **Markets**: overview, news and filings, Kalshi
 3. **Forecasts**: forecast center, journal, event intelligence, CPI
 4. **Your records**: decisions, data, health, connections

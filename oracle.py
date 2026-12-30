@@ -24,6 +24,7 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
+from stock_paper import StockPaper
 
 WEB = Path(__file__).resolve().parent / "web"
 LAB_PRICE = 131.35  # Quant.demo(42), synthetic close on 2025-06-13
@@ -39,6 +40,7 @@ STATIC = {
     "/research.js": "research.js",
     "/kalshi.js": "kalshi.js",
     "/kalshi_paper.js": "kalshi_paper.js",
+    "/managed.js": "managed.js",
     "/connections.js": "connections.js",
     "/news.js": "news.js",
     "/physical.js": "physical.js",
@@ -210,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.kalshi.read(payload)
             elif action in PaperOrders.ACTIONS:
                 result = self.server.orders.dispatch(action, payload)
+            elif action in StockPaper.ACTIONS:
+                result = self.server.managed.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
                 result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
@@ -300,6 +304,7 @@ class OracleServer(ThreadingHTTPServer):
             self.orders = PaperOrders(
                 self.fleet_home, self.kalshi,
                 Forecasts(self.fleet_home, lambda: self.core.dispatch("forwardReport", {})["rows"]))
+            self.managed = StockPaper(self.fleet_home)
             self.news = NewsDesk(self.fleet_home)
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
@@ -318,6 +323,8 @@ class OracleServer(ThreadingHTTPServer):
             self.connections.close()
         if hasattr(self, "orders"):
             self.orders.close()
+        if hasattr(self, "managed"):
+            self.managed.close()
         try:
             if hasattr(self, "core"):
                 self.core.close()

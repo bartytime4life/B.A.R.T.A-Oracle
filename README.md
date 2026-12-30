@@ -7,8 +7,9 @@
 - You can place [paper orders on real Kalshi contracts](docs/KALSHI-PAPER.md), one approval at a time, with limits, a stop button and a scoreboard.
 - You can lock forecasts before the outcome and score them, and read current company filings and Federal Reserve news.
 - You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
+- You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits.
 
-**What does not work yet:** there is no managed stock account, and the AI makes no forecasts. No strategy here has shown an edge.
+**What does not work yet:** the managed account cannot invest, and the AI makes no forecasts. No strategy here has shown an edge.
 
 The default app runs without account access. Linux users can opt in to a separate, read-only Kalshi balance view.
 
@@ -78,6 +79,7 @@ Use Ctrl+K or Command+K for local evidence lookup. The sun or moon changes theme
 | Company filings | [Financial X-Ray](docs/XRAY.md) · [Quarter bridge](docs/RECONSTRUCTION.md) · [Accounting proof](docs/ACCOUNTING.md) · [Trajectories](docs/TRAJECTORIES.md) · [Population lab](docs/POPULATION.md) · [Recovery replay](docs/CHRONOLOGY.md) · [Ghost registry](docs/GHOST.md) · [Bankruptcy evidence](docs/BANKRUPTCY.md) · [Statement lab](docs/STATEMENT16.md) · [Coverage lab](docs/COVERAGE.md) · [Recovery lab](docs/RECOVERY.md) · [Capital review](docs/ROLLOVER.md) · [Quarterly watch](docs/QUARTERLY.md) |
 | Credit and distress | [Distress radar](docs/LIQUIDITY.md) · [Lender distress](docs/DISTRESS.md) · [Secured parties and forecasting](docs/CREDIT-STUDY.md) · [After-cost return study](docs/CREDIT-RETURNS.md) · [Disclosure lab](docs/SURVEILLANCE.md) · [Capital preservation](docs/CAPITAL-REVIEW.md) · [Event timing](docs/TIMING.md) |
 | Economy | [Fed and refinancing](docs/POLICY.md) · [Inflation and rates](docs/INFLATION-RATES.md) · [Economic vintages](docs/ECONOMIC-VINTAGES.md) · [Payroll replay](docs/PAYROLL.md) · [Allocation lab](docs/ALLOCATION.md) |
+| Managed account | [Setup, limits and records](docs/MANAGED.md) · [Direction](docs/DIRECTION.md) |
 | Current reading | [News and filings](docs/NEWS.md) · [Expansion signals](docs/NEWS.md#expansion-signals) · [Investment study, both signals failed](docs/INVESTMENT.md) |
 | Forecasting | [Contract lab, forecast journal and system health](docs/PREDICTION-LAB.md) · [Kalshi markets](docs/KALSHI.md) · [Kalshi paper orders](docs/KALSHI-PAPER.md) |
 | Freight and equipment | [Physical economy](docs/PHYSICAL-ECONOMY.md) · [Fleet monitoring](docs/FLEET.md) |
@@ -102,6 +104,7 @@ node --test tests/*.cjs
 node --check web/app.js
 node --check web/kalshi.js
 node --check web/kalshi_paper.js
+node --check web/managed.js
 node --check web/connections.js
 node --check web/news.js
 python3 build_preview.py ../Oracle-Preview.html

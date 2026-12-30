@@ -62,9 +62,11 @@ paths.cpi = paths.calendar;
 paths.forward = paths.calendar;
 paths.health = paths.shield;
 paths.paperOrders = paths.desk;
+paths.managed = paths.allocation;
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
 const pages = {
+  managed: "Managed account",
   overview: "Overview",
   stocks: "Equity history",
   lab: "Strategy lab",
@@ -268,6 +270,7 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const ARCHIVE = "Research archive";
 const groups = {
+  "Your money": ["managed"],
   "Markets": ["overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections"],
@@ -292,7 +295,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["managed", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -2048,6 +2051,7 @@ async function navigate(key, top = true) {
     replay: machine,
     kalshi: kalshiMarkets,
     paperOrders,
+    managed,
     news: newsPage,
     forward: forwardLab,
     health: systemHealth,
