@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 import build  # noqa: E402
 import desktop_app  # noqa: E402
+import prepare  # noqa: E402
 import versions  # noqa: E402
 from versions import Problem, Versions  # noqa: E402
 
@@ -49,7 +50,7 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "x.tar.gz"
             path.write_bytes(packed(files, **changes).getvalue())
-            return versions.read_package(path)
+            return versions.read_package(path.read_bytes())
 
     def test_good_and_bad_downloads(self):
         self.assertEqual({n: d for n, (d, _) in self.read(self.GOOD).items()}, self.GOOD)
@@ -69,14 +70,27 @@ class PackageTests(unittest.TestCase):
         for data in (b"", b"not a package", whole[:len(whole) // 2], whole[:60] + b"\0\0\0" + whole[63:]):
             with tempfile.TemporaryDirectory() as tmp, self.assertRaises(Problem):
                 (Path(tmp) / "x").write_bytes(data)
-                versions.read_package(Path(tmp) / "x")
+                versions.read_package((Path(tmp) / "x").read_bytes())
+
+    def test_a_version_needs_every_check(self):
+        runs = [{"id": i, "event": "push", "head_branch": "main", "name": name, "conclusion": "success"}
+                for i, name in enumerate(sorted(prepare.CHECKS))]
+        self.assertTrue(prepare.passed(runs))
+        self.assertFalse(prepare.passed(runs[1:]))
+        self.assertFalse(prepare.passed([{**runs[0], "event": "pull_request"}, *runs[1:]]))
+        for conclusion in (None, "failure", "cancelled", "skipped"):
+            self.assertFalse(prepare.passed([*runs, {**runs[0], "id": 9, "conclusion": conclusion}]))
+        self.assertTrue(prepare.passed([{**runs[0], "id": -1, "conclusion": "failure"}, *runs]))
+        names = {line.removeprefix("name: ") for path in (ROOT / ".github/workflows").glob("*.yml")
+                 for line in path.read_text().splitlines() if line.startswith("name: ")}
+        self.assertLessEqual(prepare.CHECKS, names)
 
     @unittest.skipUnless(LINUX and shutil.which("dpkg-deb"), "Needs dpkg-deb")
     def test_the_build_is_the_commit(self):
         with tempfile.TemporaryDirectory() as tmp:
             made = build.main(7, "HEAD", Path(tmp) / "out")
             again = Path(tmp) / "again.tar.gz"
-            build.archive(versions.read_package(made[0]), again)
+            build.archive(versions.read_package(made[0].read_bytes()), again)
             self.assertEqual(made[0].read_bytes(), again.read_bytes())
             listed = subprocess.check_output(["dpkg-deb", "--contents", str(made[1])]).decode()
             self.assertIn("root/root", listed)
@@ -112,6 +126,36 @@ class EntryTests(unittest.TestCase):
                 entries = desktop_app.old_entries()
         self.assertEqual(len(entries), 2)
         self.assertEqual(desktop_app.candidates(Versions(), entries), [records.resolve()])
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_records_are_found_again_after_a_first_opening_that_stopped_halfway(self):
+        records = self.home / "elsewhere"
+        records.mkdir()
+        (records / "oracle.sqlite3").touch()
+        with patch.dict(os.environ, {"ORACLE_HOME": str(records)}):
+            self.assertEqual(desktop_app.candidates(Versions(), {}), [records.resolve()])
+        entry = self.home / "d/applications/BARTA-Oracle.desktop"
+        entry.parent.mkdir(parents=True)
+        entry.write_text(f"[Desktop Entry]\n{desktop_app.MARKER}\nExec=/x/oracle.py --home {records}\n")
+        bundle = self.home / "bundle"
+        (bundle / "app").mkdir(parents=True)
+        (bundle / "app/oracle.py").touch()
+        (bundle / "version.json").write_text('{"version": 1, "commit": ""}')
+        with patch.object(desktop_app, "ROOT", bundle / "app"), patch.object(desktop_app, "running", return_value=False), \
+                patch.object(desktop_app, "inspect"), patch.object(desktop_app, "window", return_value=""), \
+                patch.object(desktop_app.sys, "platform", "linux"), patch.object(os, "geteuid", return_value=1, create=True):
+            with patch.object(Versions, "save", side_effect=OSError), self.assertRaises(OSError):
+                desktop_app.first()
+            self.assertFalse(entry.exists())
+            self.assertEqual(desktop_app.first(), {"start": 1})
+            self.assertEqual(Versions().state()["home"], str(records.resolve()))
+            # The package can put lost program files back, but not older ones.
+            shutil.rmtree(Versions().slot(1))
+            self.assertEqual(desktop_app.repair(), {"start": 1})
+            self.assertTrue((Versions().slot(1) / "oracle.py").exists())
+            Versions().save(current=2)
+            with self.assertRaisesRegex(Problem, "newest package"):
+                desktop_app.repair()
 
     def test_other_programs_entries_are_left_alone(self):
         folder = self.home / "d/applications"
@@ -168,6 +212,17 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual(self.versions.recover(), 1)  # It never came up.
         self.assertEqual(self.versions.state()["last"]["what"], "returned")
         self.assertEqual(versions.inspect(self.home), before)
+
+    def test_a_newer_package_replaces_a_version_that_is_gone(self):
+        bundle = self.home.parent / "bundle"
+        bundle.mkdir()
+        shutil.copytree(self.versions.slot(1), bundle / "app")
+        (bundle / "version.json").write_text('{"version": 2, "commit": ""}')
+        shutil.rmtree(self.versions.slot(1))
+        with patch.object(desktop_app, "ROOT", bundle / "app"), patch.object(desktop_app, "Versions", lambda: self.versions):
+            self.assertEqual(desktop_app.repair(), {"start": 2})
+        state = self.versions.state()
+        self.assertEqual((state["current"], state["previous"], state["home"]), (2, None, str(self.home)))
 
     def test_nothing_goes_back_once_something_new_is_saved(self):
         self.second()

@@ -71,9 +71,14 @@ def main():
     while True:
         now = state()
         if not (slot(now["current"]) / "oracle.py").is_file():
-            return "Oracle's program files are missing. Install Oracle again. Your records are safe."
+            found = step(BUNDLED, "repair")
+            if "problem" in found:
+                return found["problem"]
+            now = state()
         code = run(now, options)
         if code and not state().get("proven", True):  # The new version closed before it opened the records.
+            if state()["previous"] is None:
+                return "Oracle could not open. Your records are safe. Install the newest package again."
             found = step(slot(state()["previous"]), "recover")
             if "problem" in found:
                 return found["problem"]

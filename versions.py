@@ -15,6 +15,7 @@ from __future__ import annotations
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -25,6 +26,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 SWITCH = 75               # Oracle closes with this code when another version should start
@@ -95,17 +97,17 @@ def safe_name(name) -> bool:
             and str(path) == name and ".." not in path.parts)
 
 
-def read_package(source) -> dict:
+def read_package(data) -> dict:
     """{name: (bytes, runnable)}. Only plain files with plain names, and no more than expected."""
     found, size = {}, 0
     try:
-        with tarfile.open(source, "r:gz") as tar:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
             for item in tar:
                 size += item.size
                 need(item.isreg() and safe_name(item.name) and item.name not in found and included(item.name)
                      and size <= LARGEST and len(found) < MOST, "The download holds something unexpected. Nothing was installed.")
                 found[item.name] = tar.extractfile(item).read(), bool(item.mode & 0o100)
-    except (tarfile.TarError, OSError, EOFError, UnicodeError):
+    except (tarfile.TarError, OSError, EOFError, UnicodeError, zlib.error):
         raise Problem("The download is damaged. Nothing was installed.") from None
     need("oracle.py" in found and "desktop_app.py" in found, "The download is not a complete Oracle. Nothing was installed.")
     return found

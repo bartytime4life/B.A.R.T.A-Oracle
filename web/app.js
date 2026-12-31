@@ -65,6 +65,7 @@ paths.paperOrders = paths.desk;
 paths.managed = paths.allocation;
 paths.decisions = paths.shield;
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
+paths.settings = "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
 const pages = {
   decisions: "Decisions",
@@ -83,6 +84,7 @@ const pages = {
   forward: "Forecast journal",
   health: "System health",
   connections: "Connections",
+  settings: "Settings",
   wealth: "Wealth simulator",
   physical: "Physical economy",
   radar: "Distress radar",
@@ -275,7 +277,7 @@ const groups = {
   "Your money": ["decisions", "managed"],
   "Markets": ["overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["forward55", "forward", "eventDesk", "cpi"],
-  "Your records": ["journal", "data", "health", "connections"],
+  "Your records": ["journal", "data", "health", "connections", "settings"],
   "Practice tools": ["wealth", "lab", "replay", "desk", "council"],
   // Finished studies. Failed results stay here in full.
   [ARCHIVE]: [
@@ -297,7 +299,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -2105,6 +2107,7 @@ async function navigate(key, top = true) {
     forward: forwardLab,
     health: systemHealth,
     connections: connectionsPage,
+    settings: settingsPage,
     wealth: planner,
     graph: map,
     forecast: forecasts,

@@ -23,7 +23,7 @@ CONTROL = """Package: barta-oracle
 Version: {version}
 Architecture: all
 Maintainer: bartytime4life on GitHub
-Depends: python3 (>= 3.12), python3-gi, gir1.2-secret-1, zenity, libglib2.0-bin
+Depends: python3 (>= 3.12), python3-gi, gir1.2-gtk-4.0, gir1.2-secret-1, zenity, libglib2.0-bin
 Recommends: python3-cryptography
 Section: misc
 Priority: optional
