@@ -37,6 +37,7 @@ jobs:
       - run: node --check web/managed.js
       - run: node --check web/decisions.js
       - run: node --check web/arena.js
+      - run: node --check web/letter.js
       - run: node --check web/connections.js
       - run: node --check web/news.js
       - run: node --check web/research.js

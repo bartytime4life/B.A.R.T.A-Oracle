@@ -31,6 +31,8 @@
 - [Phase 30C-2B · inflation and interest rates](../INFLATION-RATES.md)
 - [Does heavy investment come before sales growth?](../INVESTMENT.md)
 - [Practice arena](../ARENA.md)
+- [Ask Oracle, the Sunday letter and looking back](../ASK-AND-LOOK-BACK.md)
+- [Later ideas](../IDEAS.md)
 - [Kalshi paper orders](../KALSHI-PAPER.md)
 - [New York high contracts and the weather forecast](../KALSHI-WEATHER.md)
 - [Kalshi markets in Oracle](../KALSHI.md)

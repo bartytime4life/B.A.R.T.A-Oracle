@@ -1373,6 +1373,10 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .arRules dt {font-weight:700}
 .arRules dd {margin:0 0 10px;color:var(--muted)}
 @media print {#arena {display:none}}
+#letter, #leBody, #letter .stack, #lbShown {grid-template-columns:minmax(0,1fr)}
+#letter ul {margin:0;padding-left:20px;display:grid;gap:6px}
+#lePage {max-width:760px;line-height:1.6}
+@media print {#leBody > label {display:none}}
 
 .review-strip,
 .review-strip > div:last-child {
