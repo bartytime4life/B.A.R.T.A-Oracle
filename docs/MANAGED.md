@@ -268,7 +268,7 @@ Use this after a lost or damaged disk, or on a new computer.
 4. Oracle checks each copy from its first entry and brings back the newest good one of each record. The window lists what came back and from when. What was there before is moved to a folder beside it, and nothing is deleted.
 5. Open Oracle again and look at **Decisions**. Choose the folder for second copies again, because that choice is not in the copies. Keys are not in them either, so add those under **Connections**.
 
-Entries made after the last copy are lost. The weather checks stay off until you turn them on.
+Entries made after the last copy are lost. On a new disk or computer, the weather checks stay off until you turn them on. If they were on, they go on with the records that came back. If they run in a terminal window, stop them there first.
 
 Without a desktop, stop Oracle and run this in its folder. The first path is where the records belong, `~/.barta-oracle` unless you chose another.
 
