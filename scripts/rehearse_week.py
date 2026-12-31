@@ -98,6 +98,9 @@ with tempfile.TemporaryDirectory(prefix="oracle-rehearsal-") as home:
             except ValueError as problem:
                 results[str(problem)] += 1
         print("LIVE ", dict(results), flush=True)
+        worked = sum(n for words, n in results.items() if words.startswith("ok"))
+        if worked < tries:
+            bad.append(f"{tries - worked} of {tries} live reads")
 
     if "evidence" in want:
         def official():
