@@ -118,6 +118,18 @@ class SwitchTests(ArenaCase):
         self.tick()
         self.assertEqual(len(self.asked), 3)
 
+    def test_turning_it_off_stops_the_remaining_work(self):
+        self.begin()
+        self.reply = lambda q: self.arena.dispatch("arenaSwitch", {"on": False}) and 60
+        self.tick()
+        self.assertEqual(len(self.asked), 3, "the question in hand is finished, no other is started")
+        self.arena.dispatch("arenaSwitch", {"on": True})
+        load = self.world.load
+        self.world.load = lambda *a, **k: self.arena.dispatch("arenaSwitch", {"on": False}) and load(*a, **k)
+        self.world.reads.clear()
+        self.tick(TUESDAY + timedelta(days=1))
+        self.assertEqual(len(self.world.reads), 1)
+
     def test_the_same_rules_are_locked_once_and_a_new_model_starts_a_new_count(self):
         self.begin()
         self.tick()
@@ -202,6 +214,9 @@ class QuestionTests(ArenaCase):
         rows = [{"date": d, **dict.fromkeys(aq.TENORS, v)} for d, v in (("2027-12-23", 4.0), ("2027-12-30", 4.2), ("2028-01-03", 9.0))]
         q = {"id": "rates-10Y-2027-12-31", "family": "rates", "day": "2027-12-31"}
         self.assertEqual(aq.result(q, {"rows": rows}), 4.2)
+        self.assertIsNone(aq.result(q, {"rows": rows[:2]}), "a late Friday is not a holiday until the next day is out")
+        friday = rows[:2] + [{"date": "2027-12-31", **dict.fromkeys(aq.TENORS, 4.5)}]
+        self.assertEqual(aq.result(q, {"rows": friday}), 4.5)
         self.assertEqual(aq.settles(q), market.stamp(date(2028, 1, 3), (12, 0)))
 
 
@@ -287,6 +302,13 @@ class SettleTests(ArenaCase):
         c = self.arena.status()["counts"][0]
         self.assertEqual((c["voids"], c["void"][0]["why"]), (8, "No usable report could be read in time."))
 
+    def test_a_result_read_after_the_time_limit_does_not_count(self):
+        self.live(1)
+        self.live(1, TUESDAY + timedelta(days=9))
+        rows = [q for q in self.rows().values() if q["day"] == "2027-01-06"]
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(q["won"] is None and q["void"] for q in rows))
+
     def test_evenings_without_oracle_are_shown_as_missed(self):
         self.live(1)
         self.live(1, TUESDAY + timedelta(days=4))
@@ -312,6 +334,13 @@ class QuarterTests(ArenaCase):
         self.assertEqual((c["state"], c["judgedAt"]), ("ahead", 13))
         for band in c["bands"]:
             self.assertLess(abs(band["said"] - band["won"]), 12, band)
+
+    def test_a_later_version_keeps_the_verdict(self):
+        self.quarter(lambda q: round(100 * self.truth(q)))
+        self.arena.close()
+        with patch.object(arena, "THIN", 999), patch.object(arena_score, "LOOKS", (90,)), patch.object(arena_score, "PASS", 99):
+            c = self.open().status()["counts"][0]
+        self.assertEqual((c["state"], c["judgedAt"], c["looks"]), ("ahead", 13, [13, 26, 52]))
 
     def test_an_unskilled_forecaster(self):
         dice = Random(5)
@@ -343,8 +372,9 @@ class ScoreTests(unittest.TestCase):
         rng = Random(1)
         weeks = [{"counts": True, "gains": [0.02 + rng.gauss(0, 0.01)] * 2} for _ in range(13)]
         weeks += [{"counts": True, "gains": [-0.05, -0.05]}] * 5
-        self.assertEqual(arena.Count.verdict(None, weeks[:12]), ("early", None))
-        self.assertEqual(arena.Count.verdict(None, weeks), ("ahead", 13))
+        count = arena.Count(1, 2, 0, {"rules": "", "digest": "", "judging": arena.judging()})
+        self.assertEqual(count.verdict(weeks[:12]), ("early", None))
+        self.assertEqual(count.verdict(weeks), ("ahead", 13))
 
 
 class GuessTests(ArenaCase):

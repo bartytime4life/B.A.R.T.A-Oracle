@@ -71,6 +71,11 @@ def fingerprint() -> str:
     return hashlib.sha256(_encode(json.loads(json.dumps(parts))).encode()).hexdigest()
 
 
+def judging() -> dict:
+    """How a count is judged. It is saved with the lock, so a later version can't change an earlier verdict."""
+    return {"thin": THIN, "looks": list(score.LOOKS), "mark": score.PASS}
+
+
 def week(day) -> str:
     year, number, _ = date.fromisoformat(day).isocalendar()
     return f"{year}-{number:02}"
@@ -82,6 +87,7 @@ class Count:
     def __init__(self, number, seq, now, d):
         self.number, self.seq, self.time = number, seq, now
         self.rules, self.digest = d["rules"], d["digest"]
+        self.thin, self.looks, self.mark = (d["judging"][k] for k in ("thin", "looks", "mark"))
         self.rows = {}
 
     def settled(self) -> list:
@@ -108,15 +114,15 @@ class Count:
             done = [q for q in asked if q["won"] is not None]
             gains = [fmean(score.brier(q[rule], q["won"]) - score.brier(self.said(q, "ai"), q["won"]) for q in done) if done else 0
                      for rule in ("simple", "usual")]
-            rows.append({"week": name, "scored": len(done), "gains": gains, "counts": len(done) >= THIN})
+            rows.append({"week": name, "scored": len(done), "gains": gains, "counts": len(done) >= self.thin})
         return rows
 
     def verdict(self, weeks) -> tuple:
         """(state, weeks it was judged at). Only the fixed looks count, and being ahead at one of them stands."""
         gains, state, at = [w["gains"] for w in weeks if w["counts"]], "early", None
-        for look in score.LOOKS:
+        for look in self.looks:
             if len(gains) >= look and state != "ahead":
-                state, at = score.verdict(gains[:look]), look
+                state, at = score.verdict(gains[:look], self.looks[0], self.mark), look
         return state, at
 
 
@@ -140,7 +146,10 @@ class _Book:
         if kind == "init":
             _need(seq == 1 and d == {"version": 1})
         elif kind == "lock":
-            _need(set(d) == {"rules", "digest"} and all(type(v) is str and len(v) == 64 for v in d.values()))
+            _need(set(d) == {"rules", "digest", "judging"} and all(type(d[k]) is str and len(d[k]) == 64 for k in ("rules", "digest")))
+            j = d["judging"]
+            _need(set(j) == {"thin", "looks", "mark"} and j["looks"] and j["looks"] == sorted(set(j["looks"])) and j["looks"][0] > 1
+                  and all(type(n) is int for n in [j["thin"], *j["looks"]]) and j["mark"] > 0)
             for old in self.counts[-1:]:
                 for q in old.rows.values():
                     if q["won"] is None and not q["void"]:
@@ -300,7 +309,8 @@ class Arena:
     # The evening's work
 
     def _may(self) -> bool:
-        return not (self._stop.is_set() or quiet(_now()) or self.busy())
+        """Asked before every piece of work, so turning the arena off stops the rest."""
+        return not (self._stop.is_set() or quiet(_now()) or self.busy()) and self.read().on
 
     def tick(self) -> bool:
         """One round: look up answers, write new questions, then ask the AI until something else needs the computer."""
@@ -308,8 +318,6 @@ class Arena:
             return False
         try:
             book = self.read()
-            if not book.on:
-                return False
             self._settle(book)
             now = _now()
             day = market.new_york_day(now)
@@ -343,14 +351,14 @@ class Arena:
         for source, rows in due.items():
             if not self._may():
                 return
-            data = self._load(source, lambda source=source: self.sources.load(source, now))
-            entries = []
+            # The time limit comes first, so a report read after it never counts.
+            late = [q for q in rows if now >= questions.settles(q) + questions.PATIENCE]
+            entries = [("void", {"q": q["id"], "why": "No usable report could be read in time."}) for q in late]
+            data = self._load(source, lambda source=source: self.sources.load(source, now)) if len(late) < len(rows) else None
             for q in rows:
-                found = questions.result(q, data) if data else None
+                found = questions.result(q, data) if data and q not in late else None
                 if found is not None:
                     entries.append(("settle", {"q": q["id"], "value": found, "source": source, "hash": data["hash"]}))
-                elif now >= questions.settles(q) + questions.PATIENCE:
-                    entries.append(("void", {"q": q["id"], "why": "No usable report could be read in time."}))
             if entries:
                 self._write(*entries)
             if len(entries) < len(rows):
@@ -364,7 +372,7 @@ class Arena:
                 continue
             data = self._load("new:" + source, lambda source=source: self.sources.load(source, now, ahead=True))
             fresh = [q for q in questions.write(source, data, now) if q["id"] in wanted] if data else []
-            if fresh:
+            if fresh and self.read().on:
                 self._write(*(("ask", q) for q in fresh))
             if data and len(fresh) < len(wanted):
                 self._wait["new:" + source] = now + RETRY
@@ -404,7 +412,7 @@ class Arena:
                 digest, count = self.model(), self.read().count
                 _need(count is None or (count.rules, count.digest) != (fingerprint(), digest),
                       "These rules are already locked. A new count starts only when the model or a rule changes.")
-                self._write(("lock", {"rules": fingerprint(), "digest": digest}))
+                self._write(("lock", {"rules": fingerprint(), "digest": digest, "judging": judging()}))
             elif action == "arenaSwitch" and set(payload) == {"on"} and type(payload["on"]) is bool:
                 _need(self.path.exists() and self.read().counts, "Lock the rules first.")
                 self._write(("switch", payload))
@@ -429,7 +437,7 @@ class Arena:
     def status(self) -> dict:
         now, book = _now(), self.read()
         shown = {"now": now, "on": book.on, "rules": RULES, "counts": [report(c, now) for c in reversed(book.counts)],
-                 "changed": bool(book.count) and book.count.rules != fingerprint(), "looks": score.LOOKS,
+                 "changed": bool(book.count) and book.count.rules != fingerprint(),
                  "problems": sorted({name.removeprefix("new:") for name in self.problems}), "offers": [], "open": []}
         if book.count:
             keep = ("id", "text", "facts", "closes", "day", "family", "guess")
@@ -472,7 +480,7 @@ def report(count, now) -> dict:
         if q["answer"]:
             day = str(market.new_york_day(q["answer"]["at"]))
             evening[day] = evening.get(day, 0) + q["answer"]["seconds"]
-    return {"number": count.number, "since": count.time, "settled": len(done), "answered": len(answered), "state": state, "judgedAt": at,
+    return {"number": count.number, "since": count.time, "settled": len(done), "answered": len(answered), "state": state, "judgedAt": at, "looks": count.looks,
             "weeks": len([w for w in weeks if w["counts"]]), "thin": len([w for w in weeks if not w["counts"]]),
             "score": table(done), "families": {f: {"n": len(rows), **table(rows)} for f in questions.FAMILIES if (rows := [q for q in done if q["family"] == f])},
             "bands": bands, "best": call(ranked[0]) if ranked else None, "worst": call(ranked[-1]) if ranked else None, "you": you,

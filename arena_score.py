@@ -18,14 +18,14 @@ def error(values) -> float:
     return stdev(values) / sqrt(len(values))
 
 
-def verdict(weeks) -> str:
+def verdict(weeks, least=LOOKS[0], mark=PASS) -> str:
     """Judge (gain over the simple rule, gain over the usual rate) of each week. A week counts once, however many
     questions it had, because questions of one week go right or wrong together."""
-    if len(weeks) < LOOKS[0]:
+    if len(weeks) < least:
         return "early"
     sides = [[w[i] for w in weeks] for i in (0, 1)]
-    if all(fmean(s) > PASS * error(s) for s in sides):
+    if all(fmean(s) > mark * error(s) for s in sides):
         return "ahead"
-    if any(fmean(s) < -PASS * error(s) for s in sides):
+    if any(fmean(s) < -mark * error(s) for s in sides):
         return "behind"
     return "level"

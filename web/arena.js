@@ -6,14 +6,14 @@ const arenaNames = { ai: "The AI", ways: "The AI, three ways", usual: "Usual rat
 const arenaFamilies = { weather: "Weather", rates: "Interest rates" };
 
 // One plain sentence. It says "ahead" only where the locked rules allow it.
-function arenaSentence(c, looks) {
+function arenaSentence(c) {
   if (!c || !c.settled) return "No question has settled yet.";
   const after = `After ${num(c.settled, 0)} ${c.settled === 1 ? "question" : "questions"}, `;
   if (c.state === "ahead") return `${after}the AI is better than both the usual rate and the simple rule. It passed at week ${c.judgedAt}.`;
   if (c.state === "behind") return `${after}the AI is worse than guessing by a fixed rule.`;
   const gap = Math.min(c.score.usual, c.score.simple) - c.score.ai;
   const far = Math.abs(gap) < 0.005 ? "about as good as the best fixed rule" : gap > 0 ? "a little ahead of the fixed rules" : "a little behind the best fixed rule";
-  return c.state === "early" ? `${after}the AI is ${far}. That can still be luck. The first judgment comes after ${looks[0]} full weeks, and ${c.weeks} ${c.weeks === 1 ? "is" : "are"} done.`
+  return c.state === "early" ? `${after}the AI is ${far}. That can still be luck. The first judgment comes after ${c.looks[0]} full weeks, and ${c.weeks} ${c.weeks === 1 ? "is" : "are"} done.`
     : `${after}the AI is ${far}. No skill was shown at week ${c.judgedAt}.`;
 }
 
@@ -93,7 +93,7 @@ function arena() {
       ${q.reason ? `<p><small>The AI’s reason · ${esc(q.reason)}</small></p>` : ""}</div>` : "";
   }
 
-  function count(c, now, looks) {
+  function count(c, now) {
     const who = Object.keys(arenaNames).filter(k => k in c.score || Object.values(c.families).some(f => k in f)), next = now.open[0];
     return `<section class="card stack"><h2>Scores</h2>${c.settled ? table(["", "Questions", ...who.map(k => arenaNames[k])],
         [...Object.entries(c.families).map(([f, r]) => [arenaFamilies[f], num(r.n, 0), ...who.map(k => points(r[k]))]), ["All", num(c.settled, 0), ...who.map(k => `<b>${points(c.score[k])}</b>`)]])
@@ -113,13 +113,13 @@ function arena() {
     seen = mark;
     body.querySelectorAll("details[data-key]").forEach(el => { known.add(el.dataset.key); open[el.open ? "add" : "delete"](el.dataset.key); });
     const c = s.counts[0], locked = c && !s.changed;
-    body.innerHTML = `${c ? `<section class="card stack" id="arTop"><div class="split"><h2>${esc(arenaSentence(c, s.looks))}</h2>${tag(s.on ? "On" : "Off", s.on ? "glow" : "")}</div>
+    body.innerHTML = `${c ? `<section class="card stack" id="arTop"><div class="split"><h2>${esc(arenaSentence(c))}</h2>${tag(s.on ? "On" : "Off", s.on ? "glow" : "")}</div>
         <p>Doing well here is not proof of skill with investments.</p>
         ${s.problems.length ? `<p class="gold">${s.problems.includes("ai") ? "The local AI is not available or has changed. If you replaced it, lock the rules again. " : ""}${s.problems.some(p => p !== "ai") ? "A public source could not be read. Oracle tries again in half an hour." : ""}</p>` : ""}
         <div class="row"><button type="button" id="arSwitch" class="${s.on ? "" : "primary"}" ${locked ? "" : "disabled"}>${s.on ? "Turn off" : "Turn on"}</button>${s.problems.includes("ai") ? '<button type="button" id="arAgain">Lock again for the new model</button>' : ""}
           <small>${s.on ? "Oracle works on this between 6:00 and 11:30 PM New York time." : "Off. Nothing is read or asked."}</small></div></section>` : ""}
       ${locked ? "" : lock(s)}${locked ? you(s, c) + count(c, s) : ""}
-      ${s.counts.slice(locked ? 1 : 0).map(o => `<details class="card" data-key="count-${o.number}"><summary>Earlier count ${o.number}, from ${when(o.since)}</summary><p>${esc(arenaSentence(o, s.looks))}</p></details>`).join("")}
+      ${s.counts.slice(locked ? 1 : 0).map(o => `<details class="card" data-key="count-${o.number}"><summary>Earlier count ${o.number}, from ${when(o.since)}</summary><p>${esc(arenaSentence(o))}</p></details>`).join("")}
       ${locked ? `<section class="card">${rules(s)}</section>` : ""}`;
     body.querySelectorAll("details[data-key]").forEach(el => { if (known.has(el.dataset.key)) el.open = open.has(el.dataset.key); });
     connect(s);
