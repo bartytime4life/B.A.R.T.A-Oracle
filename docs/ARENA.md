@@ -20,7 +20,7 @@ The arena stays quiet while the weekly account work or a weather check may be ru
 
 New York is left out because the [weather study](FORWARD55-PROTOCOL.md) uses it. The usual rate of each city and the weather rule come from NOAA's daily records for 2018 to 2025. The rule was fitted on 2018 to 2022 and checked on 2023 to 2025, where, with one usual rate of 52% for all cities, its squared error was 0.232 against 0.249 without the last report. In weekly Treasury data from 2020 to 2026 the yields rose in 50% to 51% of weeks, and the last change did not help.
 
-A page with a changed layout, another station's name or an impossible number is refused. A question without a usable report within five days is void and stays in view. Later corrections change nothing.
+A missing Friday yield counts as a holiday only once the next day is out. A page with a changed layout, another station's name or an impossible number is refused. A question without a usable report within five days is void and stays in view. Later corrections change nothing.
 
 **Not included:** fuel prices and unemployment claims. Both agencies' sites refused the computer this was built on, so their pages could not be read or tested. Adding them later starts a new count.
 

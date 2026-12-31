@@ -132,6 +132,8 @@ def result(q, data):
     """The measured value, or None if it is not out."""
     if q["family"] == "weather":
         return next((r["high"] for r in data["reports"] if r["day"] == q["day"]), None)
+    if not data["rows"] or data["rows"][-1]["date"] < q["day"]:
+        return None  # A late Friday looks like a holiday until the next day is out.
     first = str(date.fromisoformat(q["day"]) - timedelta(days=4))
     return next((r[q["id"].split("-")[1]] for r in reversed(data["rows"]) if first <= r["date"] <= q["day"]), None)
 
