@@ -86,7 +86,7 @@ class Runs:
 class Job:
     """One thread. It wakes a few times a minute and starts the day's work when it is due."""
     WAKE = 15
-    _copy_wait = 0
+    _copy_wait, _sender = 0, None
 
     def __init__(self, desk, tell=lambda count: None):
         self.desk, self.tell = desk, tell
@@ -114,7 +114,16 @@ class Job:
         if now < self._copy_wait or quiet(now) or not self.desk.path.exists():
             return False
         self._copy_wait = now + RETRY
-        return desk.job_copy()
+        try:
+            return desk.job_copy()
+        finally:
+            self._send()
+
+    def _send(self):
+        """The second copy has its own thread, because a share that is gone can hang for a long time."""
+        if self._sender is None or not self._sender.is_alive():
+            self._sender = threading.Thread(target=self.desk.job_second, name="oracle-second-copy", daemon=True)
+            self._sender.start()
 
     def tick(self) -> bool:
         now = self.desk.now()

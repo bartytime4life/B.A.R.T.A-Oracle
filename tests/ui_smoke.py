@@ -646,6 +646,24 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#deActivity")).to_contain_text("Weekly work · Done")
             expect(p.locator("#deActivity")).to_contain_text("No automatic copy of this record yet.")
 
+            # A second copy. The other drive is a stand-in, because the test has one disk.
+            p.click('[data-key="second"] summary')
+            p.fill('#deSecond [name="folder"]', tmp)
+            p.click('#deSecond [type="submit"]')
+            expect(p.locator("#deNotice")).to_contain_text("on the same disk as Oracle")
+            with tempfile.TemporaryDirectory() as drive, patch.object(server.market.second, "_put", return_value=at(1, 4)):
+                p.fill('#deSecond [name="folder"]', drive)
+                p.click('#deSecond [type="submit"]')
+                expect(p.locator("#deNotice")).to_contain_text("Second copy saved and checked")
+                expect(p.locator("#deActivity")).to_contain_text("Newest second copy: Jan 4, 10:00 AM")
+            server.market.job_second()
+            look()
+            expect(p.locator("#deActivity .red")).to_contain_text("could not be reached")
+            p.click('[data-key="second"] summary')
+            fits("second")
+            p.click("#deSecondOff")
+            expect(p.locator("#deActivity")).to_contain_text("Second copy · not set up")
+
             # A week without a view. The price moves before one approval, and one order expires.
             clock.return_value = at(1, 5)
             run()
