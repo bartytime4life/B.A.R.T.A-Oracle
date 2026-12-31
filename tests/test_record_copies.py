@@ -272,6 +272,25 @@ class CopyTests(CopyCase):
         self.choose(new)
         self.assertEqual({self.copies.second(key).status()["folder"] for key in LEDGERS}, {str(new)})
 
+    def test_ending_the_copies_wins_over_a_copy_on_its_way(self):
+        self.choose()
+        for name, begin in (("new record", self.copies.tick), ("new choice", lambda: self.assertRaisesRegex(ValueError, "turned off", self.choose))):
+            with self.subTest(name):
+                self.choose()
+                self.copies.second(PAPER).forget()
+                self.at(date(2027, 1, 5), (12, 0))
+                self.copies._wait, put, seen = 0, ss.Second._put, []
+
+                def slow(second, folder, found):
+                    if second is self.copies.second(PAPER) and not seen:
+                        seen.append(True)
+                        self.choose("")  # The owner ends it while this record is being sent.
+                    return put(second, folder, found)
+                with patch.object(ss.Second, "_put", slow):
+                    begin()
+                self.assertTrue(seen)
+                self.assertEqual([self.copies.second(key).status() for key in LEDGERS], [None] * 5)
+
     def test_the_owner_can_end_it_and_a_bad_folder_is_not_saved(self):
         for folder, words in (("drive/oracle", "full path"), (self.drive / "none", "could not be reached"), (self.home, "same disk")):
             with self.subTest(folder=folder), self.assertRaisesRegex(ValueError, words):
@@ -363,6 +382,18 @@ class RestoreTests(CopyCase):
             rc.restore(self.drive, self.home)
         self.assertEqual(self.heads(), before)
         self.assertEqual(list(self.home.parent.glob(f".{self.home.name}-restoring-*")), [])
+
+    def test_it_refuses_while_the_weather_checks_run_in_a_terminal(self):
+        self.choose()
+        self.close()
+        before, worker = self.heads(), self.home / "forward55" / "watch"
+        worker.mkdir(mode=0o700)
+        with field55.guard(worker), self.assertRaisesRegex(ValueError, "terminal"):
+            rc.restore(self.drive, self.home)
+        self.assertEqual(self.heads(), before)
+        done = rc.restore(self.drive, self.home)
+        self.addCleanup(shutil.rmtree, done["aside"], True)
+        self.assertEqual(self.heads(), before)
 
     def test_wrong_folders_are_refused(self):
         with self.assertRaisesRegex(ValueError, "no copies"):
