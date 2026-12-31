@@ -235,6 +235,8 @@ Records are saved in `stock-practice.sqlite3`, or `stock-real-prices.sqlite3` fo
 
 **Back up this account** saves a checked copy in the `backups` folder. To restore, stop Oracle, move the current file aside, and copy the backup into its place under the same name. Backups of the real price account start with `Managed-real`.
 
+**Automatic copies.** While weekly work is on, Oracle also saves a checked copy by itself, at most every six hours and only when something changed. An evening copy holds the day's decisions if Oracle is still running then. It keeps the newest 20, named `Managed-real-auto`, and never deletes your own backups. **Decisions** shows the time of the last one under **What Oracle did**. These copies are on the same disk as the record, so they do not help if that disk fails. Include Oracle's folder in a backup to another disk or computer.
+
 ## Test it
 
 ```sh

@@ -367,7 +367,7 @@ class PowerTests(JobCase):
         used = {n.attr for n in ast.walk(ast.parse(Path(sj.__file__).read_text(encoding="utf-8")))
                 if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "desk"}
         self.assertEqual(used, {"job_begin", "job_end", "job_check", "job_evidence", "job_forecast", "job_plan",
-                                "to_ask", "_read", "now"})
+                                "job_copy", "to_ask", "_read", "now"})
         with patch.object(self.desk, "_write", wraps=self.desk._write) as write:
             self.job.tick()
         self.assertGreater(write.call_count, 5)
@@ -430,3 +430,71 @@ class FreshCardTests(JobCase):
         s = self.status()
         for o in s["plans"][s["job"]["runs"][0]["plan"]]["orders"]:
             self.assertEqual(o["shares"], min(o["caps"].values()))
+
+
+class CopyTests(JobCase):
+    def names(self):
+        return sorted(p.name for p in (self.home / "backups").glob("*"))
+
+    def test_a_copy_is_made_when_something_changed_and_restores(self):
+        self.assertIsNone(self.found()["copied"])
+        self.assertTrue(self.job.copy())
+        self.assertEqual(self.found()["copied"], self.now)
+        self.assertFalse(self.job.copy())
+        self.at(MONDAY, (10, 45))
+        self.job.tick()
+        self.assertFalse(self.job.copy())  # Too soon after the last one
+        self.at(MONDAY, (16, 30))
+        self.assertTrue(self.job.copy())
+        self.at(date(2027, 1, 5), (9, 0))
+        self.assertFalse(self.job.copy())  # Nothing new
+        self.assertEqual(len(self.names()), 2)
+        self.at(MONDAY, (16, 31))
+        before = self.status()
+        self.desk.close()
+        (self.home / "backups" / self.names()[-1]).replace(self.desk.path)
+        self.reopen()
+        self.assertEqual({**self.status(), "job": 0}, {**before, "job": 0})
+        self.assertEqual(self.found()["runs"], before["job"]["runs"])
+
+    def test_a_change_in_the_same_second_as_a_copy_is_copied_later(self):
+        self.at(MONDAY, (10, 45))
+        self.assertTrue(self.job.copy())
+        self.desk.dispatch("managedStop", {"stopped": True})
+        self.at(MONDAY, (17, 45))
+        self.assertTrue(self.job.copy())
+        self.at(date(2027, 1, 5), (9, 0))
+        self.assertFalse(self.job.copy())  # One more copy settles it.
+
+    def test_only_old_automatic_copies_are_dropped(self):
+        own = self.desk.dispatch("managedBackup", {})["name"]
+        with patch.object(sp, "COPIES", 2):
+            day, made = MONDAY, []
+            for _ in range(4):
+                self.at(day)
+                self.job.tick()
+                self.assertTrue(self.job.copy())
+                made += [n for n in self.names() if n not in made and n != own]
+                day = sm.after(day, 1)
+        self.assertEqual(self.names(), sorted([own, *made[-2:]]))
+
+    def test_a_failed_copy_leaves_the_old_ones(self):
+        self.job.copy()
+        kept = self.names()
+        self.at(NEXT)
+        self.job.tick()
+        check = sp._replay
+
+        def damaged(db, rules):
+            if "backups" in db.execute("PRAGMA database_list").fetchone()[2]:
+                raise ValueError("The copy did not pass its checks.")
+            return check(db, rules)
+        with patch.object(sp, "COPIES", 1), patch.object(sp, "_replay", side_effect=damaged):
+            with self.assertRaisesRegex(ValueError, "did not pass"):
+                self.job.copy()
+        self.assertEqual((self.names(), self.job.copy()), (kept, False))  # It waits before another try.
+
+    def test_no_copy_while_the_weekly_work_is_off(self):
+        self.desk.dispatch("managedJob", {"on": False})
+        self.assertFalse(self.job.copy())
+        self.assertEqual(self.names(), [])

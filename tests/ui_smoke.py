@@ -644,6 +644,7 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             assert len(presses) == told[0], (presses, told)  # One press for each decision
             expect(p.locator("#dePast")).to_contain_text("Filled")
             expect(p.locator("#deActivity")).to_contain_text("Weekly work · Done")
+            expect(p.locator("#deActivity")).to_contain_text("No automatic copy of this record yet.")
 
             # A week without a view. The price moves before one approval, and one order expires.
             clock.return_value = at(1, 5)

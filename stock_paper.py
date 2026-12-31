@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sqlite3
 import threading
@@ -47,6 +48,8 @@ MISSES = {"price": "The price moved past your limit.", "size": "Nothing was on o
 QUOTE = {"bid", "ask", "bidSize", "askSize", "time", "halted"}
 MAX_SHARES = 100_000
 PLAN_AGE = 600  # Seconds a plan can be turned into orders
+COPIES = 20             # Automatic copies kept. Each one holds the whole record since the first day.
+COPY_AFTER = 6 * 3600   # Seconds between automatic copies, so an evening copy has the day's decisions
 
 
 def _now() -> int:
@@ -480,7 +483,10 @@ class StockPaper:
             raise ValueError("The managed account ledger is unavailable. Check storage and try again.") from None
 
     def _show(self, book, now):
-        return {**book.status(now), "live": self.live, "real": self.prices.real, "names": self.prices.names,
+        shown = book.status(now)
+        if shown["job"]:
+            shown["job"]["copied"] = max((at for at, _ in self._copies()), default=None)
+        return {**shown, "live": self.live, "real": self.prices.real, "names": self.prices.names,
                 "source": self.prices.source,
                 "ai": {"on": book.ai, "source": self.study.source, "model": analyst.MODEL}}
 
@@ -800,23 +806,50 @@ class StockPaper:
             yield "stop", {"stopped": p["stopped"]}
         return self._write(make)
 
-    def _managedBackup(self, _):
+    def _copies(self) -> list:
+        """(time, path) of every automatic copy, oldest first. The owner's own backups have another name."""
+        found = []
+        for path in (self.path.parent / "backups").glob("Managed-real-auto-*.sqlite3"):
+            made = re.fullmatch(r"Managed-real-auto-(\d{8}T\d{6}Z)-[0-9a-f]{8}\.sqlite3", path.name)
+            if made and path.is_file() and not path.is_symlink():
+                try:
+                    at = datetime.strptime(made[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+                except ValueError:
+                    continue  # Not a name Oracle made
+                found.append((int(at.timestamp()), path))
+        return sorted(found)
+
+    def job_copy(self) -> bool:
+        """Save a checked copy if there is something new, then drop the oldest automatic ones."""
+        book, now = self._read(), _now()
+        last = max((at for at, _ in self._copies() if at <= now), default=0)
+        # A record from the same second as the copy may have come just after it, so it counts as new.
+        if not self.prices.real or not book.job.on or book.time < last or now - last < COPY_AFTER:
+            return False
+        self._managedBackup({}, auto=True)
+        for _, path in self._copies()[:-COPIES]:
+            path.unlink(missing_ok=True)
+        return True
+
+    def _managedBackup(self, _, auto=False):
         with self._lock:
             db = self._open()
             _, count, head = _replay(db, self.rules)
             folder = self.path.parent / "backups"
             folder.mkdir(mode=0o700, exist_ok=True)
             stamp = datetime.fromtimestamp(_now(), timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            path = folder / f"Managed-{"real" if self.prices.real else "paper"}-{stamp}-{secrets.token_hex(4)}.sqlite3"
-            os.close(os.open(path, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600))
+            path = folder / f"Managed-{"real" if self.prices.real else "paper"}-{"auto-" * auto}{stamp}-{secrets.token_hex(4)}.sqlite3"
+            part = path.with_suffix(".part")  # It gets its real name only once it passed the check.
+            os.close(os.open(part, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600))
             try:
-                copy = sqlite3.connect(path)
+                copy = sqlite3.connect(part)
                 try:
                     db.backup(copy)
                     _need(_replay(copy, self.rules)[1:] == (count, head))
                 finally:
                     copy.close()
+                os.replace(part, path)
             except BaseException:
-                path.unlink(missing_ok=True)
+                part.unlink(missing_ok=True)
                 raise
             return {"name": path.name, "events": count}
