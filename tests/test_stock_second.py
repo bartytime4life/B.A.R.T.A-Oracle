@@ -78,6 +78,19 @@ class SecondTests(JobCase):
         self.assertTrue(self.desk.job_second())
         self.assertEqual((len(self.names()), self.found()["second"]["problem"]), (2, ""))
 
+    def test_a_folder_without_the_earlier_copies_is_not_the_chosen_drive(self):
+        """Oracle's home can be on its own partition. Then a missing drive leaves a folder on a third file system."""
+        self.choose()
+        self.later(date(2027, 1, 5))
+        away = self.drive.with_name(self.drive.name + "-away")
+        self.addCleanup(shutil.rmtree, away, True)
+        self.drive.rename(away)
+        self.drive.mkdir()
+        self.assertFalse(self.desk.job_second())
+        self.assertEqual((self.names(), self.found()["second"]["problem"]), ([], ss.EMPTY))
+        self.choose()  # The owner can still say that this is the place.
+        self.assertEqual((len(self.names()), self.found()["second"]["problem"]), (1, ""))
+
     def test_a_folder_that_does_not_work_is_not_saved(self):
         for folder, words in (("drive/oracle", "full path"), (self.drive / "none", "could not be reached"),
                               (self.home, "same disk"), ("x" * 1001, "Enter a folder"), ("/a\0b", "Enter a folder")):

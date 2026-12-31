@@ -2,7 +2,8 @@
 
 Only copies that already passed their check are sent, byte for byte. The folder must be on another file
 system than Oracle's own, and that is checked again every time: without its drive, the folder of a USB
-drive can be an ordinary empty folder on the main disk. The setting stays on this computer.
+drive can be an ordinary empty folder on the main disk. For the same reason, later copies go only where an
+earlier one already is. The setting stays on this computer.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ SETTING = "managed-second-copy.json"
 AWAY = "The folder for the second copy could not be reached. Connect its drive or share. Oracle tries again every half hour."
 FULL = "The folder for the second copy has no space left."
 SAME = "The folder for the second copy is on the same disk as Oracle. If it belongs to a USB drive or a share, connect that first."
+EMPTY = "The folder for the second copy no longer holds the earlier copies, so its drive may be away. If this is the right place, save the folder again."
 
 
 class Second:
@@ -47,6 +49,7 @@ class Second:
         if not folder.is_absolute():
             raise ValueError("Enter the full path of a folder, such as /media/you/drive/oracle.")
         try:
+            self._check(folder, known=False)
             at = self._put(folder, copies)
         except OSError as problem:
             raise ValueError("The folder was not saved. " + self._words(problem)) from None
@@ -65,6 +68,7 @@ class Second:
             return False
         at, problem = now["at"], ""
         try:
+            self._check(Path(now["folder"]), known=True)
             at = self._put(Path(now["folder"]), copies)
         except OSError as failed:
             problem = self._words(failed)
@@ -80,10 +84,14 @@ class Second:
     def _words(problem) -> str:
         return FULL if problem.errno in (errno.ENOSPC, errno.EDQUOT) else AWAY
 
-    def _put(self, folder, copies) -> int:
-        at, source = copies[-1]
+    def _check(self, folder, known):
         if folder.stat().st_dev == self.home.stat().st_dev:
             raise ValueError(SAME)
+        if known and not self._ours(folder):
+            raise ValueError(EMPTY)
+
+    def _put(self, folder, copies) -> int:
+        at, source = copies[-1]
         data, target = source.read_bytes(), folder / source.name
         if not target.is_file() or target.read_bytes() != data:
             part = folder / (source.name + ".part")

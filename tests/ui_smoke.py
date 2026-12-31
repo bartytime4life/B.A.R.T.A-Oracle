@@ -651,7 +651,7 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.fill('#deSecond [name="folder"]', tmp)
             p.click('#deSecond [type="submit"]')
             expect(p.locator("#deNotice")).to_contain_text("on the same disk as Oracle")
-            with tempfile.TemporaryDirectory() as drive, patch.object(server.market.second, "_put", return_value=at(1, 4)):
+            with tempfile.TemporaryDirectory() as drive, patch.multiple(server.market.second, _check=lambda *_, **_k: None, _put=lambda *_: at(1, 4)):
                 p.fill('#deSecond [name="folder"]', drive)
                 p.click('#deSecond [type="submit"]')
                 expect(p.locator("#deNotice")).to_contain_text("Second copy saved and checked")
