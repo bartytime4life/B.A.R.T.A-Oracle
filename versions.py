@@ -27,7 +27,6 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent
-sys.path.append(str(ROOT / "scripts"))
 SWITCH = 75               # Oracle closes with this code when another version should start
 UNINSTALL = 76            # and with this one when it should be removed
 KEEP = 3                  # Copies of the records
@@ -327,7 +326,7 @@ def records(home) -> list:
 
 def inspect(home) -> dict:
     """The last entry of every record file, after replaying it from the start."""
-    from release_desk import inventory
+    from record_files import inventory
     try:
         return {name: found["head"] for name, found in inventory(home).items()}
     except (ValueError, OSError):
