@@ -254,7 +254,12 @@ class EntryTests(unittest.TestCase):
                 self.leave(records="delete", keys=True)
             self.assertTrue(whole())
             self.keys.assert_not_called()
-        self.codes, self.uses = {}, []
+        weather = Versions().folder / "weather/1"
+        weather.mkdir(parents=True)
+        self.codes, self.uses = {}, [(weather,)]
+        with self.assertRaisesRegex(Problem, "weather study"):
+            self.leave(records="keep", keys=False)
+        self.uses = []
         with self.assertRaisesRegex(Problem, "Settings page"):
             self.leave()  # Nobody pressed Uninstall.
         (self.records / ".git").mkdir()
@@ -415,6 +420,46 @@ class SwitchTests(unittest.TestCase):
         with patch.object(versions, "timer_uses", lambda folder: folder.name == "1"):
             self.versions.tidy()
         self.assertEqual(self.versions.known(), [1, 3, 4])
+
+    def test_the_weather_checks_run_from_a_place_that_lasts(self):
+        """Every way a version folder can go away: two updates, a return and a repair of damaged files."""
+        import field55
+        started, slot = [], self.versions.slot(1)
+
+        def run(command, **_):
+            if command[0].endswith("systemd-run"):
+                started.append(Path(command[command.index("collect") - 1]))
+            return Mock(returncode=0, stdout=b"active\n")
+        with patch.object(field55, "ROOT", slot), patch.object(desktop_app, "ROOT", slot), \
+                patch.object(desktop_app, "Versions", lambda: self.versions), patch.object(field55.subprocess, "run", run), \
+                patch.object(field55.sys, "platform", "linux"):
+            self.assertEqual(field55.scheduler(self.home, "enable", approved=True), "active")
+        place, = started
+        self.assertNotIn(self.versions.slots, place.parents)
+        small = {"oracle.py": (b"", False), "desktop_app.py": (b"", False)}
+        with patch.object(versions, "timer_uses", lambda folder, option="": folder == place.parent):
+            for n in (2, 3, 4):
+                self.versions.add(n, small, "e" * 40)
+                self.versions.save(current=n, previous=n - 1)
+                self.versions.tidy()
+            self.assertFalse(slot.exists())
+            self.versions.add(4, small, "e" * 40)
+        with tempfile.TemporaryDirectory() as home:
+            os.chmod(home, 0o700)
+            done = subprocess.run([sys.executable, "-E", "-s", "-B", str(place), "status", "--home", home], capture_output=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.versions.weather_program(4).name, "4")  # A later press uses the version of that day.
+        self.versions.tidy_weather(self.versions.folder / "weather/4")
+        self.assertEqual([p.name for p in (self.versions.folder / "weather").iterdir()], ["4"])
+
+    def test_a_damaged_weather_copy_is_replaced_unless_it_is_in_use(self):
+        place = self.versions.weather_program(1)
+        (place / "field55.py").write_text("damaged")
+        with patch.object(versions, "timer_uses", return_value=True):
+            self.assertEqual(self.versions.weather_program(1).joinpath("field55.py").read_text(), "damaged")
+        with patch.object(versions, "timer_uses", return_value=False):
+            self.versions.weather_program(1)
+        self.assertEqual((place / "field55.py").read_bytes(), (self.versions.slot(1) / "field55.py").read_bytes())
 
     def test_the_weather_journal_may_go_on(self):
         heads = {"oracle.sqlite3": "a", versions.WEATHER: "b"}

@@ -541,6 +541,16 @@ def scheduler(home, action="status", approved=False, alerts=False):
     return _timer(home,action,approved,alerts)
 
 
+def program():
+    """Where the timer runs from, and the installed app's version folders if it has them.
+
+    A checkout stays where it is. The installed app replaces its own folders, so there the timer gets a copy.
+    """
+    from desktop_app import installed
+    versions = installed()
+    return (versions.weather_program(int(ROOT.name)), versions) if versions else (ROOT, None)
+
+
 def _timer(home, action, approved, alerts):
     """Transient user timer. No install, no login persistence and no silent activation."""
     require(sys.platform=="linux", "Scheduling requires Linux.")
@@ -549,15 +559,18 @@ def _timer(home, action, approved, alerts):
     try:
         if action=="enable":
             require(approved is True, "Confirm recurring public collection separately.")
-            require("%" not in str(home)+str(ROOT) and "$" not in str(home)+str(ROOT), "Unsupported unit path.")
+            place, versions = program()
+            require("%" not in str(home)+str(place) and "$" not in str(home)+str(place), "Unsupported unit path.")
             result = command("/usr/bin/systemd-run", "--user", "--quiet", "--collect", "--unit="+UNIT,
                 "--on-calendar=*-*-* *:10,40:00", "--timer-property=AccuracySec=30s",
                 "--property=UMask=0077", "--property=NoNewPrivileges=yes",
                 "--property=StandardOutput=null","--property=StandardError=null",
-                "--property=TimeoutStartSec=180", sys.executable,"-E","-s","-B",str(ROOT/"field55.py"),
+                "--property=TimeoutStartSec=180", sys.executable,"-E","-s","-B",str(place/"field55.py"),
                 "collect","--weather-only","--home",str(Path(home).resolve()),
                 *(["--notify"] if alerts else []))
             require(result.returncode==0,"Could not create user timer. Check its status.")
+            if versions:
+                versions.tidy_weather(place)
         elif action=="restart":
             require(approved is True, "Confirm the timer restart.")
             result = command("/usr/bin/systemctl","--user","try-restart",UNIT+".timer")

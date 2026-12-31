@@ -5,6 +5,7 @@
         versions/12/        the program files of version 1.12, exactly as they are on GitHub
         versions/12.json    their SHA-256 values
         copies/             checked copies of the records, made before every switch
+        weather/12/         the program the weather checks run, copied when the owner turned them on
 
 The records stay in their own folder and are never moved. A switch copies them, opens the copy in the
 new version, and changes one line in state.json. Whatever goes wrong before that line changes, the old
@@ -212,6 +213,31 @@ class Versions:
                 shutil.rmtree(slot, ignore_errors=True)
         for old in sorted(p for p in self.copies.glob("*") if p.is_dir())[:-KEEP]:
             shutil.rmtree(old, ignore_errors=True)
+
+    # The weather checks. Their timer goes on while Oracle is closed, updated or repaired, so it never runs from a slot.
+
+    def weather_program(self, number) -> Path:
+        """A copy of this version for the weather timer. Only a new press on the button starts the checks from another one."""
+        place, files = self.folder / "weather" / str(number), self.about(number)["files"]
+        if place.is_dir() and (timer_uses(place) or {n: digest(d) for n, (d, _) in read_folder(place).items()} == files):
+            return place
+        slot = self.check(number)
+        need(shutil.disk_usage(self.folder).free > sum(p.stat().st_size for p in slot.rglob("*") if p.is_file()) + SPARE,
+             "There is not enough free space on this computer. The weather checks were not turned on.")
+        place.parent.mkdir(mode=0o700, exist_ok=True)
+        partial = place.with_name(".partial")
+        shutil.rmtree(partial, ignore_errors=True)
+        shutil.copytree(slot, partial)
+        os.sync()
+        shutil.rmtree(place, ignore_errors=True)
+        os.rename(partial, place)
+        return place
+
+    def tidy_weather(self, place):
+        """The timer now runs from `place`, so no other copy is needed."""
+        for old in place.parent.iterdir():
+            if old != place:
+                shutil.rmtree(old, ignore_errors=True)
 
     # Running a version
 

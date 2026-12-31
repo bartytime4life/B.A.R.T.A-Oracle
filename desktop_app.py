@@ -215,8 +215,8 @@ def contents(home) -> list:
 
 def removable(versions, home, records):
     """Stop if the weather study needs something that would go."""
-    for number in versions.known():
-        need(not timer_uses(versions.slot(number)), "The weather study runs from this installed version, so removing Oracle would end it. "
+    for place in [versions.slot(number) for number in versions.known()] + sorted((versions.folder / "weather").glob("*")):
+        need(not timer_uses(place), "The weather study runs from this installed version, so removing Oracle would end it. "
              "Stop the study in Forecast center first. Nothing was removed.")
     if records:
         import field55
@@ -280,7 +280,7 @@ def uninstall() -> dict:
             said.append(f"These could not be removed: {', '.join(left)}. You can delete them in Passwords and Keys.")
         start_at_login(False)
         write_safely(versions.folder / "kept.json", {"home": str(home)})
-        for name in ("versions", "state.json", "updates.json"):
+        for name in ("versions", "weather", "state.json", "updates.json"):
             path = versions.folder / name
             shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
         if gone:
