@@ -92,6 +92,11 @@ class PinnedTests(TestCase):
             ('E4', 'rates', '2026-12-30', 'US Treasury', 'US Treasury yields: 3-month 4.40% (+0.21 in a month), 2-year 4.50% (+0.00 in a month), 10-year 4.60% (-0.21 in a month).'),
             ('E5', 'prices', '2026-12-31', 'Example prices', 'Total return: +0.9% over the past week, +1.4% over the past month, +3.3% over the past three months, +125.9% over the past year. Usual yearly swing at the recent pace: 8%.')])
 
+    def test_only_the_newest_announcements_are_used(self):
+        news = [{"title": "x", "published": f"2026-12-{day}T19:00:00Z"} for day in range(10, 20)]
+        found, _ = se.gather(Feed(), "us", NOW, [], news, analyst.HORIZON)
+        self.assertEqual([e["date"] for e in found if e["kind"] == "news"], [f"2026-12-{day}" for day in range(14, 20)])
+
     def test_how_its_reply_is_judged(self):
         for changes, probability, why in (
                 ({}, 70, ""), ({"probability": 58}, 58, ""), ({"probability": 59}, None, "near usual"),
