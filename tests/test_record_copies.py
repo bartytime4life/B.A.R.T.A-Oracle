@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 from types import SimpleNamespace
+import unittest
 from unittest.mock import patch
 
 import field55
@@ -30,6 +31,7 @@ from test_stock_weekly import Real
 MAIN, PRACTICE, REAL, PAPER, WEATHER = LEDGERS
 
 
+@unittest.skipUnless(sys.platform == "linux", "Part of the Linux desktop app")
 class CopyCase(JobCase):
     def setUp(self):
         super().setUp()
