@@ -2,9 +2,12 @@
 from pathlib import Path
 from datetime import datetime, timezone
 import re
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import evening
+import kalshi
 import kalshi_weather as weather
 import nyc_high
 from kalshi_links import Forecasts
@@ -224,6 +227,94 @@ class DailyStepTests(unittest.TestCase):
         locked = self.desk.dispatch("paperRules", {"strategy": nyc_high.STRATEGY, "rules": "Synthetic"})
         self.assertEqual(locked["rule"]["state"], "open")
         self.assertEqual(len(self.apply()["waiting"]), 1)
+
+
+class EveningTests(unittest.TestCase):
+    """The switch uses the same step as the button, once an evening."""
+    for _name in ("open", "rows_now", "reply", "CASE"):
+        locals()[_name] = getattr(DailyStepTests, _name)
+
+    def setUp(self):
+        DailyStepTests.setUp(self)
+        self.switch = self.new()
+
+    def new(self):
+        return evening.Evening(SimpleNamespace(orders=self.desk, fleet_home=self.home))
+
+    def ready(self):
+        self.desk.dispatch("paperRules", {"strategy": nyc_high.STRATEGY, "rules": "The fixed rule"})
+        self.switch.dispatch("eveningSwitch", {"on": True})
+        self.now += 15 * 60  # 7:15 PM, clear of the weather checks. The page would show the button too by now.
+
+    def test_it_is_off_at_first_and_needs_locked_rules(self):
+        self.assertEqual(self.switch.dispatch("evening", {}), {"on": False, "locked": False})
+        with self.assertRaisesRegex(ValueError, "Lock the rules first"):
+            self.switch.dispatch("eveningSwitch", {"on": True})
+        self.desk.dispatch("paperRules", {"strategy": nyc_high.STRATEGY, "rules": "The fixed rule"})
+        self.assertFalse(self.switch.tick())
+        self.assertEqual(self.calls, [])
+        for payload in ({}, {"on": 1}, {"on": True, "x": 1}):
+            with self.assertRaises(ValueError):
+                self.switch.dispatch("eveningSwitch", payload)
+
+    def test_one_order_an_evening_that_waits_for_the_owner(self):
+        self.ready()
+        self.assertTrue(self.switch.tick())
+        status = self.desk.dispatch("paperStatus", {})
+        self.assertEqual((len(status["waiting"]), status["positions"]), (1, []))
+        asked = len(self.calls)
+        self.now += 600
+        self.assertFalse(self.switch.tick())
+        self.assertFalse(self.new().tick())  # Also after a restart
+        self.assertEqual(len(self.calls), asked)
+
+    def test_the_order_is_the_one_the_button_writes(self):
+        self.ready()
+        self.switch.tick()
+        auto = self.desk.dispatch("paperStatus", {})["waiting"][0]
+        other = self.home / "button"
+        desk = paper.kp.PaperOrders(other, kalshi.KalshiReader(), Forecasts(other, lambda: []))
+        self.addCleanup(desk.close)
+        desk.dispatch("paperRules", {"strategy": nyc_high.STRATEGY, "rules": "The fixed rule"})
+        button = desk.dispatch("paperRule", {"optIn": True})["waiting"][0]
+        for name in ("side", "count", "limit", "strategy", "reason", "forecast", "maxCost", "expires"):
+            self.assertEqual(auto[name], button[name], name)
+
+    def test_a_failed_attempt_is_not_repeated(self):
+        self.ready()
+        with patch.object(self.desk._reader, "series", side_effect=kalshi.Unavailable("Could not reach Kalshi.")) as asked:
+            with self.assertRaises(kalshi.Unavailable):
+                self.switch.tick()
+            self.now += 600
+            self.assertFalse(self.switch.tick())
+        self.assertEqual(asked.call_count, 1)
+        rule = self.desk.dispatch("paperStatus", {})["rule"]
+        self.assertEqual((rule["state"], self.switch.pending(rule["event"])), ("open", False))  # The first page shows the button.
+
+    def test_it_waits_for_the_forecast_and_the_weather_checks(self):
+        self.now -= 4 * 3600
+        self.ready()  # 3:15 PM
+        self.cases = {}
+        self.assertFalse(self.switch.tick())
+        self.cases = {self.CASE["case"]: self.CASE}
+        self.now += 22 * 60  # 3:37 PM, just before a weather check
+        self.assertFalse(self.switch.tick())
+        self.assertEqual(self.calls, [])
+        self.now += 10 * 60
+        self.assertTrue(self.switch.tick())
+
+    def test_a_missing_forecast_is_recorded_after_six(self):
+        self.ready()
+        self.cases = {}
+        self.assertTrue(self.switch.tick())
+        self.assertEqual(self.desk.dispatch("paperStatus", {})["rule"]["why"], "The afternoon forecast is missing.")
+        self.assertEqual(self.calls, [])
+
+    def test_a_damaged_setting_is_off(self):
+        self.ready()
+        for text in ("[", "{}", '{"on": 1, "tried": ""}'):
+            self.switch.path.write_text(text, encoding="utf-8")
+            self.assertFalse(self.switch.tick())
 
 
 if __name__ == "__main__":

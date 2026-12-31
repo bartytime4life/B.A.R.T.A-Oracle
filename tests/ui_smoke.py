@@ -793,7 +793,7 @@ def check_bad_day(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             return RATES, FED
     with contextlib.ExitStack() as stack:
         tmp, drive = (Path(stack.enter_context(tempfile.TemporaryDirectory())) for _ in range(2))
-        for one in (patch("oracle.Connections"), patch("oracle.BalanceReader"), patch("oracle.Job"), patch("oracle.Copies.start"), patch("oracle.Needs.start"),
+        for one in (patch("oracle.Connections"), patch("oracle.BalanceReader"), patch("oracle.Job"), patch("oracle.Copies.start"), patch("oracle.Needs.start"), patch("oracle.Evening.start"),
                     patch("analyst.version", return_value="a" * 64), patch("stock_paper._now", lambda: now[0]), patch("kalshi_paper._now", lambda: now[0]),
                     patch.object(field55, "scheduler", schedule), patch.object(field55, "collect", lambda home, **_: collect(home, weather, moment))):
             stack.enter_context(one)
@@ -895,6 +895,16 @@ def check_bad_day(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             look()
             expect(p.locator("#deAllWell")).to_contain_text("Nothing needs you.")
             assert presses == ["weather", "rule", "week", "copies", "keys"] and now[0] == good_again
+
+            # The evening switch, off until it is pressed
+            p.click('nav [data-action="go:paperOrders"]')
+            p.click("#kpEveningSwitch")
+            expect(p.locator("#kpNotice")).to_contain_text("You still approve or reject it.")
+            expect(p.locator("#kpEveningSwitch")).to_have_text("Turn off evening orders")
+            fits("evening")
+            assert server.evening.dispatch("evening", {})["on"]
+            p.click("#kpEveningSwitch")
+            expect(p.locator("#kpEveningSwitch")).to_have_text("Turn on evening orders")
 
             # A part that is broken is named, and the page never says that all is well.
             with patch.object(server.copies, "status", side_effect=ValueError), patch("sys.stderr"):

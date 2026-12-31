@@ -29,6 +29,7 @@ class NeedsCase(JobCase):
     def setUp(self):
         super().setUp()
         self.keys, self.ai, self.copied, self.new, self.timer = {}, {"problem": "", "changed": False}, dict(FINE), None, "active"
+        self.evening = False
         self.notes = []
         self.orders = kp.PaperOrders(self.home, kalshi.KalshiReader(), SimpleNamespace(weather_case=lambda case: self.case))
         self.addCleanup(self.orders.close)
@@ -43,7 +44,7 @@ class NeedsCase(JobCase):
         key = lambda service: {"state": "saved", "message": "", **self.keys.get(service, {})}
         return needs.Needs(SimpleNamespace(
             fleet_home=self.home, market=self.desk, orders=self.orders, connections=SimpleNamespace(_stock_key=key),
-            copies=SimpleNamespace(status=lambda: self.copied), app=SimpleNamespace(status=lambda: {"new": self.new})), self.notes.append)
+            copies=SimpleNamespace(status=lambda: self.copied), evening=SimpleNamespace(pending=lambda _: self.evening), app=SimpleNamespace(status=lambda: {"new": self.new})), self.notes.append)
 
     def at(self, day, clock=(10, 0)):
         self.now = sm.stamp(day, clock)
@@ -224,6 +225,12 @@ class RowTests(NeedsCase):
         self.assertEqual(self.rows(), [])  # The rules are not locked yet.
         self.orders.dispatch("paperRules", {"strategy": "NYC high NYH1", "rules": "The fixed rule"})
         self.assertEqual(self.row("rule")["button"], "Prepare tonight’s order")
+        self.evening = True  # The switch has its attempt first.
+        self.assertEqual(self.rows(), [])
+        self.at(MONDAY, (19, 0))
+        self.assertEqual(self.rows(), ["rule"])
+        self.evening = False
+        self.at(MONDAY, (15, 0))
         self.case = None
         self.assertEqual(self.rows(), [])  # The forecast has not locked.
         self.at(MONDAY, (18, 0))

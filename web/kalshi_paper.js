@@ -37,7 +37,7 @@ function paperOrders() {
   const pays = t => percent(t.side === "yes" ? t.forecast.chance : 10000 - t.forecast.chance);
   const beside = t => (t.forecast ? "Forecast " + pays(t) : "No forecast linked")
     + (t.filled ? " · Paid " + cents(Math.round((t.paid - t.fees) / t.filled / 100)) : "");
-  let busyHere = false;
+  let busyHere = false, evening = null;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -128,8 +128,27 @@ function paperOrders() {
       <p>${text}</p>
       ${r.locked ? "" : `<p>Orders count toward the paper test only after you lock the rules for ${esc(r.strategy)}.</p>`}
       ${r.state === "open" || r.state === "late" ? `<div><button type="button" id="kpApply" class="primary">${r.state === "late" ? "Record skipped day" : "Apply the rule"}</button></div>` : ""}
+      <div id="kpEvening" class="stack"></div>
       ${s.skips.length ? `<details><summary>Skipped days · ${r.skipped}</summary>
         ${lines(s.skips.map(x => [esc(x.event), esc(x.why)]))}</details>` : ""}</section>`;
+  }
+
+  // The switch exists only in the desktop app, and only after the owner locked the rules.
+  async function eveningSwitch(change) {
+    if (document.body.dataset.kalshiBalance !== "yes") return;
+    try {
+      evening = change === undefined ? evening || await api("evening") : await api("eveningSwitch", { on: change });
+      if (change !== undefined) say(change ? "Oracle prepares the order each evening. You still approve or reject it." : "The evening switch is off. Use the button each evening.");
+    } catch (err) {
+      return say(err.message, true);
+    }
+    const box = $("#kpEvening");
+    if (!box) return;
+    if (!evening.locked) { evening = null; return; }
+    box.innerHTML = `<p>${evening.on ? "Oracle applies the rule by itself once each evening while it is running. If that fails, it does not try again, and the first page shows the button."
+      : "Oracle can apply the rule by itself once each evening, after the afternoon forecast locks. It reads Kalshi’s prices once and writes the order or the skip. You still approve or reject every order."}</p>
+      <div><button type="button" id="kpEveningSwitch">${evening.on ? "Turn off evening orders" : "Turn on evening orders"}</button></div>`;
+    $("#kpEveningSwitch").onclick = () => eveningSwitch(!evening.on);
   }
 
   function proof(x) {
@@ -243,6 +262,7 @@ function paperOrders() {
       say("Reading the forecast and today’s prices…");
       send("paperRule", { optIn: true }, d => d.rule.why ? "Day skipped. " + d.rule.why : "Order written. It needs your approval below.");
     };
+    eveningSwitch();
     const rules = $("#kpRules");
     rules.onsubmit = e => {
       e.preventDefault();

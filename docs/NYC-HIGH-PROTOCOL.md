@@ -18,7 +18,7 @@ The question: can Oracle's locked forecast of the Central Park high beat Kalshi'
 | Size | 50 contracts, at a limit equal to the price seen |
 | Exit | Hold to Kalshi's final result |
 
-`nyc_high.py` applies the rule. On **Kalshi paper orders**, choose **Apply the rule** once each evening. Oracle writes one order with its forecast linked, or records why it skipped the day. A person approves or rejects each order as usual.
+`nyc_high.py` applies the rule. On **Kalshi paper orders**, choose **Apply the rule** once each evening, or turn on evening orders there and Oracle applies it once each evening by itself. Either way, Oracle writes one order with its forecast linked, or records why it skipped the day. A person approves or rejects each order as usual.
 
 **Why three ways.** Past forecasts ran 0.8°F too cool in 2014 and 2.0°F in 2015. An edge that exists only under one year's errors may be an artifact. Taking the worst case trades less often but does not need newer data.
 
@@ -32,7 +32,9 @@ The question: can Oracle's locked forecast of the Central Park high beat Kalshi'
 - no contract has enough edge
 - the paper account's limits refuse the order, or paper trading is stopped
 
-Never use another forecast, a guess, a second contract or a second try. An order that is not filled stays unfilled. Partial fills count. Oracle records each skipped day it was asked about, with the reason. A day when nobody opened the page leaves no record, so its absence shows a gap.
+Never use another forecast, a guess, a second contract or a second try. An order that is not filled stays unfilled. Partial fills count. Oracle records each skipped day it was asked about, with the reason. A day when the rule was not applied leaves no record, so its absence shows a gap.
+
+**Evening orders** are off until the owner turns them on, and only after the rules are locked. They need the Linux desktop app to be running. Oracle makes one attempt, after the afternoon forecast locks or, if it never does, after 6 PM New York time. If Kalshi does not answer, Oracle does not try again by itself, and **Decisions** shows **Prepare tonight's order** until 8 PM. The switch changes who presses the button and nothing else: the same rule, prices, limits, skips and approval. An order that is not approved is not a trade, so expect one decision most evenings. Each evening without an approved order makes the test longer.
 
 ## Results
 

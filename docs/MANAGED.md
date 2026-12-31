@@ -161,7 +161,7 @@ In the Linux desktop app, a list at the top of **Decisions** holds everything el
 | The weather checks stopped | They are on again | **Turn checks back on**, which also runs one check |
 | The checks run, but the last good one is more than 65 minutes old | A good check | **Check now** |
 | A Kalshi paper order waits | You answer it or it expires | **Look at the order** |
-| The [New York high rules](NYC-HIGH-PROTOCOL.md) are locked, tonight's forecast too, and the order is not prepared | It is prepared, or 8 PM New York time | **Prepare tonight's order** |
+| The [New York high rules](NYC-HIGH-PROTOCOL.md) are locked, tonight's forecast too, and the order is not prepared | It is prepared, or 8 PM New York time. With evening orders on, only if Oracle's own attempt failed | **Prepare tonight's order** |
 | Weekly or daily work failed, or a week was missed | You open it, or later work finishes | **Open what happened** |
 | A service refused a key | It accepts one, or you replace the key | **Connections** |
 | Weekly work is due within three days and a key, the AI or a setup step is missing | It is there | The step that fixes it |

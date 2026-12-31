@@ -27,6 +27,7 @@ from stock_second import EMPTY
 
 GAP = 65 * 60          # Seconds. A longer gap between good weather checks leaves a day without a score.
 SOON = 3 * 86400       # How long before the weekly work a missing part is shown
+LAST_CALL = (19, 0)    # New York time. The evening rule ends at 8 PM.
 ENDED = 86400          # A contract that closed this long ago should have a result.
 REFUSED = {"alpaca": alpaca.ERRORS["auth"], "eodhd": eodhd.ERRORS["auth"], "kalshi": key_store.ERRORS["auth"]}
 NAMES = {"alpaca": "Alpaca", "eodhd": "EODHD", "kalshi": "Kalshi"}
@@ -135,7 +136,9 @@ class Needs:
             n = len(s["waiting"])
             rows.append(row("order", f"{n} Kalshi paper order{'s wait' if n > 1 else ' waits'} for your answer.", "Look at the order" + "s" * (n > 1), "paperOrders",
                             "It expires without your answer. Nothing is bought.", at=min(t["expires"] for t in s["waiting"]), when="Expires"))
-        if rule["locked"] and rule["state"] == "open" and (rule["forecastOver"] or orders._forecasts.weather_case(rule["case"])):
+        # The evening switch gets its one attempt first. An hour before the end, the button shows in any case.
+        waits = self.server.evening.pending(rule["event"]) and now < market.stamp(market.new_york_day(now), LAST_CALL)
+        if rule["locked"] and rule["state"] == "open" and not waits and (rule["forecastOver"] or orders._forecasts.weather_case(rule["case"])):
             rows.append(row("rule", "Tonight’s order for the New York high is not prepared.", "Prepare tonight’s order", "paperRule",
                             "After 8 PM New York time, this evening no longer counts and the test takes a day longer."))
         ended = sum(_seconds(p["close"]) + ENDED < now for p in s["positions"])

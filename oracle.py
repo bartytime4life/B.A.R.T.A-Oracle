@@ -26,6 +26,7 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
+from evening import Evening
 from needs import NAMES, Needs
 from record_copies import Copies
 from stock_feed import Alpaca, Eodhd
@@ -244,6 +245,10 @@ class Handler(BaseHTTPRequestHandler):
                     if desk is None:
                         return self._error(403, "Real prices are only available in the Linux desktop app.")
                 result = desk.dispatch(action, payload)
+            elif action in ("evening", "eveningSwitch"):
+                if self.server.evening is None:
+                    return self._error(403, "The evening switch is only available in the Linux desktop app.")
+                result = self.server.evening.dispatch(action, payload)
             elif action in ("needs", "needsSeen"):
                 if self.server.needs is None:
                     return self._error(403, "This list is only available in the Linux desktop app.")
@@ -364,6 +369,7 @@ class OracleServer(ThreadingHTTPServer):
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
             self.copies = Copies(self) if kalshi_balance is True else None
+            self.evening = Evening(self) if kalshi_balance is True else None
             self.needs = None
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
@@ -392,6 +398,7 @@ class OracleServer(ThreadingHTTPServer):
             self.job.start()
             self.copies.start()
             self.needs.start()
+            self.evening.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)
@@ -403,6 +410,8 @@ class OracleServer(ThreadingHTTPServer):
             self.job.close()
         if getattr(self, "copies", None) is not None:
             self.copies.close()
+        if getattr(self, "evening", None) is not None:
+            self.evening.close()
         if getattr(self, "needs", None) is not None:
             self.needs.close()
         super().server_close()
