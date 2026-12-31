@@ -152,6 +152,30 @@ With invented prices the scores only show that the counting works. They will mea
 
 [What still needs you](MANUAL-STEPS.md) lists every other manual step in Oracle, and why it stays.
 
+### Needs you
+
+In the Linux desktop app, a list at the top of **Decisions** holds everything else that needs you, the most urgent first. Each line says what is wrong, what it costs, and has one button that helps.
+
+| It shows | Until | Button |
+|---|---|---|
+| The weather checks stopped | They are on again | **Turn checks back on**, which also runs one check |
+| The checks run, but the last good one is more than 65 minutes old | A good check | **Check now** |
+| A Kalshi paper order waits | You answer it or it expires | **Look at the order** |
+| The [New York high rules](NYC-HIGH-PROTOCOL.md) are locked, tonight's forecast too, and the order is not prepared | It is prepared, or 8 PM New York time. With evening orders on, only if Oracle's own attempt failed | **Prepare tonight's order** |
+| Weekly or daily work failed, or a week was missed | You open it, or later work finishes | **Open what happened** |
+| A service refused a key | It accepts one, or you replace the key | **Connections** |
+| Weekly work is due within three days and a key, the AI or a setup step is missing | It is there | The step that fixes it |
+| The second copies are old, or their folder cannot be reached | A new copy is there | **Try again** or **Choose the folder** |
+| Your records have no second copy | You choose a folder | **Choose the folder** |
+| A Kalshi contract ended more than a day ago and has no result | You look it up | **Look up the result** |
+| A new version is ready | You update, or choose later | The update note |
+
+The setup steps and the update note are not repeated in the list. If nothing is wrong, one line says so, with the next thing Oracle will do. If Oracle cannot check something, it names that part and never says that all is well.
+
+Looking at the list starts nothing, writes to no record, and asks no price service, Kalshi, the SEC or the Weather Service. What you opened, which key was refused and which notes were shown are kept in `needs.json` beside the records.
+
+**Desktop notes** come from the same list: at most one a day for each problem, without amounts. A new version and a folder you never chose get no note. Oracle can show a note only while it is running. If the computer is off, or Oracle is closed, you see the problem when you open it again.
+
 ## Weekly work
 
 On the real price account, Oracle can do the routine itself. It is off until you turn it on in **Decisions**, and one switch turns it off again. Turning it on also turns on the AI, which still needs its [locked test](#ask-the-ai).
@@ -236,13 +260,45 @@ Records are saved in `stock-practice.sqlite3`, or `stock-real-prices.sqlite3` fo
 
 **Back up this account** saves a checked copy in the `backups` folder. To restore, stop Oracle, move the current file aside, and copy the backup into its place under the same name. Backups of the real price account start with `Managed-real`.
 
-**Automatic copies.** While weekly work is on, Oracle also saves a checked copy by itself, at most every six hours and only when something changed. An evening copy holds the day's decisions if Oracle is still running then. It keeps the newest 20, named `Managed-real-auto`, and never deletes your own backups. **Decisions** shows the time of the last one under **What Oracle did**. These copies are on the same disk as the record, so they do not help if that disk fails. Use a second copy, or include Oracle's folder in a backup to another disk or computer.
+**Automatic copies.** While weekly work is on, Oracle also saves a checked copy by itself, at most every six hours and only when something changed. An evening copy holds the day's decisions if Oracle is still running then. It keeps the newest 20, named `Managed-real-auto`, and never deletes your own backups. **Decisions** shows the time of the last one under **What Oracle did**. These copies are on the same disk as the record, so they do not help if that disk fails. Use second copies, or include Oracle's folder in a backup to another disk or computer.
 
-**Second copy.** On **Decisions**, open **Second copy** at the end of **What Oracle did** and enter the full path of a folder on another drive or a connected share. In most Linux file managers Ctrl+L shows the path. Create the folder first. Oracle sends its newest automatic copy at once and saves your choice only if that worked. Later it looks every half hour, keeps the newest 20 there, and touches no other file.
-- If the drive is away, the page says so and Oracle tries again. It sends later copies only to a folder that still holds an earlier one, because a missing drive can leave an empty folder behind. If you emptied it yourself, save the folder again.
-- Oracle refuses a folder on its own file system. It cannot tell that two partitions share one disk, so choose a different device yourself.
-- The copy holds the pretend account's record, not your keys. Anyone who can open that folder can read it.
-- The folder's path is kept in `managed-second-copy.json` beside the account. To restore, use a second copy like any other backup.
+## Second copies of all records
+
+On **Decisions**, open **Second copy** under **Copies of your records** and enter the full path of a folder on another drive or a connected share. In most Linux file managers Ctrl+L shows the path. Create the folder first. You choose once, and it covers all five records:
+
+| Record | Name of its copies | Kept there |
+|---|---|---|
+| Main ledger | `Oracle-auto` | 4 |
+| Practice account | `Managed-practice-auto` | 4 |
+| Real price account | `Managed-real-auto` | 20 |
+| Kalshi paper orders | `Kalshi-paper-auto` | 4 |
+| Weather journal | `Weather-auto` | 4 |
+
+If you chose a folder before Oracle copied all five, the other records follow by themselves. Oracle copies them all at once and saves your choice only if that worked. Later it looks every half hour while it is running, copies only what changed, at most every six hours, and touches no other file.
+- **Each copy is checked.** Oracle takes a snapshot, replays it from the first entry, sends it, and reads it back. It never copies the live file, and a weather check never has to wait for a copy.
+- **What is in them.** The copies are not encrypted. The main ledger may hold notes you wrote. Anyone who can open that folder can read them. They never hold a key. Copies of the Kalshi paper orders hold Kalshi prices, so keep them to yourself.
+- **If the drive is away,** the page says so and Oracle tries again. It sends later copies only to a folder that still holds an earlier one, because a missing drive can leave an empty folder behind. If you emptied it yourself, save the folder again.
+- **Another disk.** Oracle refuses a folder on its own file system. It cannot tell that two partitions share one disk, so choose a different device yourself.
+- **Space.** The weather journal grows by about 22 MB a year and the real price account by about 2 MB. The other three stay small. Plan for about 150 MB in that folder after one year and 700 MB after five. These are estimates from made-up records. Each copy holds everything since the first day, so four are enough. With less than 1 GiB free on its own disk, Oracle stops making new copies of those four records, because the weather checks need the space more.
+- The folder's path is kept beside the records, in `managed-second-copy.json` and in four files that start with `second-copy`.
+
+### Bring your records back
+
+Use this after a lost or damaged disk, or on a new computer.
+
+1. Connect the drive with the copies. If Oracle is gone, [install it](guide/Start.md) and open it once. It starts with empty records.
+2. On **Decisions**, open **Second copy** under **Copies of your records** and press **Bring records back…**. A window opens. Choose the folder with the copies.
+3. The window asks you to close Oracle. Open **Kalshi markets** and press **Shut down Oracle**. Go back to the window and press **Continue**.
+4. Oracle checks each copy from its first entry and brings back the newest good one of each record. The window lists what came back and from when. What was there before is moved to a folder beside it, and nothing is deleted.
+5. Open Oracle again and look at **Decisions**. Choose the folder for second copies again, because that choice is not in the copies. Keys are not in them either, so add those under **Connections**.
+
+Entries made after the last copy are lost. The weather checks stay off until you turn them on.
+
+Without a desktop, stop Oracle and run this in its folder. The first path is where the records belong, `~/.barta-oracle` unless you chose another.
+
+```sh
+python3 record_copies.py restore "$HOME/.barta-oracle" "/folder/with/copies"
+```
 
 ## Test it
 

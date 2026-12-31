@@ -846,7 +846,7 @@ class StockPaper:
         book, now = self._read(), _now()
         last = max((at for at, _ in self._copies() if at <= now), default=0)
         # A record from the same second as the copy may have come just after it, so it counts as new.
-        if not self.prices.real or not book.job.on or book.time < last or now - last < COPY_AFTER:
+        if not self.prices.real or not (book.job.on or self.second.status()) or book.time < last or now - last < COPY_AFTER:
             return False
         self._managedBackup({}, auto=True)
         for _, path in self._copies()[:-COPIES]:

@@ -29,9 +29,10 @@ Only the local app's session-protected `POST /api` accepts the `kalshi` action. 
 | Load markets | `GET /markets?series_ticker=…&status=open&limit=500` | Up to three pages using the returned cursor |
 | Load bids | `GET /markets/{ticker}/orderbook?depth=5` | One book for the selected contract |
 | Write or approve a paper order | `GET /markets/{ticker}`, `GET /series/{series}` and the order book | One of each per click |
+| Apply the New York high rule | The open markets of `KXHIGHNY` and its fees. With an order, also the reads of writing one. | Once per click, or once an evening with the switch on |
 | Check results | `GET /markets/{ticker}` | One per open paper position |
 
-The public reader rejects redirects, limits responses to 2 MiB per page and uses an eight-second socket timeout. One request runs at a time. After rate limits, network errors or HTTP 5xx errors, wait before retrying manually. The cooldown starts at two seconds and doubles up to one minute. There is no background retry or polling.
+The public reader rejects redirects, limits responses to 2 MiB per page and uses an eight-second socket timeout. One request runs at a time. After rate limits, network errors or HTTP 5xx errors, wait before retrying manually. The cooldown starts at two seconds and doubles up to one minute. There is no background retry or polling. One switch, off at first, lets the desktop app [apply the New York high rule once each evening](NYC-HIGH-PROTOCOL.md#the-rule), with the same requests as one press of its button and no second try. Kalshi's [Developer Agreement](https://kalshi.com/developer-agreement), version 1.1, read on December 31, 2026, limits the API to your own trading on Kalshi and asks for efficient use. It does not forbid a scheduled read. Read it again before you rely on this.
 
 The application stores no Kalshi quotes on disk. It excludes the view from report exports, the decision journal, forecasts, model inputs, stock replays, paper fills and SQLite backups. Do not commit captures or real response fixtures.
 

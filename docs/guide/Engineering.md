@@ -44,6 +44,18 @@ ORACLE_TEST_SHOTS="$shots" ORACLE_TEST_SCREENSHOTS="$shots" python3 tests/ui_smo
 
 Managed and paper series include 390, 820 and 1360 pixel widths. Inspect at full resolution, crop to the task, strip metadata and provide alt text and fixture captions. Record a SHA-256 for each reviewed binary. Require human review before adding any digest to REVIEWED. Until then use the editable diagrams. A screenshot without evidence of its test state is insufficient.
 
+## What loading every study costs
+
+Measured on December 31, 2026 in Chromium 159 with `scripts/measure_reader.py` and a CPU slowdown, on one cloud computer. The preview was 8.5 MB, 7.4 MB of it study data. Each number is the middle of three loads. No real phone was used.
+
+| Page | Until the first chart | Of that, study data | Memory after cleanup |
+|---|---|---|---|
+| Desktop, 1360 px | 0.30 s | 0.09 s | 2.8 MB |
+| Phone-sized, 390 px | 0.29 s | 0.09 s | 2.8 MB |
+| Phone-sized, processor slowed 6 times | 2.0 s | 0.6 s | not measured |
+
+Loading a study only when its page opens could save at most the third column. That is too little for a second way of loading data that the offline preview, a single file, could not use. Measure again if the preview passes 20 MB.
+
 ## For every pull request
 
 - [ ] Identify affected guides, in-app help, source links, exact button labels and example output. Rebuild generated assets from source.

@@ -1,5 +1,20 @@
 # Verification record
 
+## Current checks · December 31, 2026
+
+Run on Linux on [8673c75](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/8673c75f7f9e24fba05c06baed3e4b8519a2816e), which adds the list of what needs the owner, copies of all records and the evening switch. **HOLD / ABSTAIN.**
+
+| Check | Result |
+|---|---|
+| Python suite, Python 3.13.18 | 838 run with no failures, 8 skipped. One skipped group needs a user that is not root. GitHub runs it. |
+| JavaScript suite | 57 passed |
+| Single-file preview | Built, 8.5 MB |
+| Browser test, Chromium 159 | Passed for the local app and the preview, with made-up accounts, prices and replies |
+| Copies and restore | Five made-up records came back after their folder was deleted. Each passed its check and ended at the same last entry. |
+| A bad day | Five problems at once, one press each in the list |
+
+**Not tested:** a real USB drive or share, a real desktop note, the real window that asks for the folder, a real weather timer, real Kalshi, Alpaca or EODHD replies, a real phone, and a live AI model. The other drive in the tests is a stand-in, because the test computer has one disk. GitHub Actions covers Windows and macOS on Python 3.12 and 3.14. See the Actions tab.
+
 ## Linux follow-up on 30 December 2026
 
 With the guide and fixture changes on [65f10be](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/65f10be18a91f2ec5f42beb687a05af4e68cb64a), all 643 Python 3.12 tests passed, including the five desktop cases below. The browser suite passed with a temporary home, synthetic accounts, Chromium and Playwright 1.66.1. This includes loopback and offline sessions. The 57 JavaScript tests passed on 54a3a4d. No live provider, real account, scheduled task or investment outcome was tested.

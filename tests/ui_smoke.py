@@ -1,6 +1,6 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
-import datetime, os, re, sys, tempfile, threading, json
+import contextlib, datetime, os, re, sys, tempfile, threading, json
 from time import perf_counter, sleep, time
 from unittest.mock import Mock, patch
 from playwright.sync_api import sync_playwright, expect
@@ -541,6 +541,7 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
 
 def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """A pretend month on the first page. Prices, sources, keys and the AI are stand-ins."""
+    from record_files import LEDGERS
     from stock_job import Job
     from stock_paper import StockPaper
     from stock_prices import stamp
@@ -565,6 +566,7 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             OracleServer(Path(tmp), kalshi_balance=True) as server, patch("analyst.version", return_value="a" * 64) as installed, \
             patch("stock_paper._now", return_value=at(1, 4, 9, 45)) as clock:
         fake.return_value.dispatch.side_effect = add
+        fake.return_value._stock_key.side_effect = lambda k: {"state": keys[k], "message": ""}
         def desk():
             return StockPaper(Path(tmp), prices=prices, study=study, public=Sources(), ask=lambda *_: ("a" * 64, answers["now"]))
         prices, study, told = Real(), Priced(), []
@@ -656,18 +658,29 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.fill('#deSecond [name="folder"]', tmp)
             p.click('#deSecond [type="submit"]')
             expect(p.locator("#deNotice")).to_contain_text("on the same disk as Oracle")
-            with tempfile.TemporaryDirectory() as drive, patch.multiple(server.market.second, _check=lambda *_, **_k: None, _put=lambda *_: at(1, 4)):
-                p.fill('#deSecond [name="folder"]', drive)
+            other = tempfile.TemporaryDirectory()
+            seconds = [server.copies.second(k) for k in LEDGERS]
+            with contextlib.ExitStack() as stack:
+                for one in seconds:
+                    stack.enter_context(patch.object(one, "_check", lambda *_, **_k: None))
+                p.fill('#deSecond [name="folder"]', other.name)
                 p.click('#deSecond [type="submit"]')
-                expect(p.locator("#deNotice")).to_contain_text("Second copy saved and checked")
-                expect(p.locator("#deActivity")).to_contain_text("Newest second copy: Jan 4, 10:00 AM")
-            server.market.job_second()
+                expect(p.locator("#deNotice")).to_contain_text("Second copies saved and checked")
+                expect(p.locator("#deCopies")).to_contain_text(re.compile("(Furthest behind|The oldest): the .*, copied Jan 4, 10:00 AM"))
+            other.cleanup()
+            for one in seconds:
+                one.send([(at(1, 4), Path(tmp))])
             look()
-            expect(p.locator("#deActivity .red")).to_contain_text("could not be reached")
+            expect(p.locator("#deCopies .red")).to_contain_text("could not be reached")
+            expect(p.locator('[data-key="second"]')).to_contain_text("not encrypted")
             p.click('[data-key="second"] summary')
             fits("second")
+            with patch("record_copies.subprocess.Popen") as opened:
+                p.click("#deRestore")
+                expect(p.locator("#deNotice")).to_contain_text("A separate window is open")
+            assert opened.call_count == 1
             p.click("#deSecondOff")
-            expect(p.locator("#deActivity")).to_contain_text("Second copy · not set up")
+            expect(p.locator("#deCopies")).to_contain_text("Second copy · not set up")
 
             # A week without a view. The price moves before one approval, and one order expires.
             clock.return_value = at(1, 5)
@@ -738,6 +751,175 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.close()
             server.shutdown()
             server.market.close()
+
+
+def check_bad_day(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """Everything goes wrong at once, on made-up records: a restart that stopped the weather checks, a refused key,
+    an unplugged drive, a failed week, and an evening order that is not prepared. One press for each."""
+    import field55
+    import stock_feed
+    from datetime import timezone
+    from record_files import LEDGERS
+    from stock_job import Job
+    from stock_paper import StockPaper
+    from stock_prices import stamp
+    from test_forward55 import CLI, fake
+    from test_stock_forecasts import FED, Priced, RATES, reply as said
+    from test_stock_weekly import Real
+    at = lambda day, *clock: stamp(datetime.date(2027, 1, day), clock)
+    good = datetime.datetime(2027, 1, 7, 7, 10, tzinfo=timezone.utc)  # The made-up climate report is out.
+    now, timer, down = [int(good.timestamp())], ["active"], [False]
+    moment = lambda: datetime.datetime.fromtimestamp(now[0], timezone.utc)
+    collect = field55.collect
+
+    def weather(url):
+        """A climate report that is always a few minutes old."""
+        if "CLI" not in url or now[0] < at(8, 0, 0):
+            return fake(url)
+        return (CLI.replace("070635", "112325").replace("135 AM EST THU JAN 7", "625 PM EST MON JAN 11")
+                .replace("JANUARY 6", "JANUARY 11").replace("YESTERDAY", "VALID TODAY AS OF").encode())
+    keys = lambda *_: {"window": False, "notice": "", "services": [{"service": k, "name": n, "state": "saved", "message": "", "where": None,
+                                                                   "copies": [], "movable": False} for k, n in STOCKS.items()]}
+
+    def schedule(home, action="status", **_):
+        if action == "enable":
+            timer[0] = "active"
+        return timer[0]
+
+    class Sources:
+        def load(self, _now):
+            if down[0]:
+                raise ValueError("US Treasury yields could not be loaded, so no forecast was saved.")
+            return RATES, FED
+    with contextlib.ExitStack() as stack:
+        tmp, drive = (Path(stack.enter_context(tempfile.TemporaryDirectory())) for _ in range(2))
+        for one in (patch("oracle.Connections"), patch("oracle.BalanceReader"), patch("oracle.Job"), patch("oracle.Copies.start"), patch("oracle.Needs.start"), patch("oracle.Evening.start"),
+                    patch("analyst.version", return_value="a" * 64), patch("stock_paper._now", lambda: now[0]), patch("kalshi_paper._now", lambda: now[0]),
+                    patch.object(field55, "scheduler", schedule), patch.object(field55, "collect", lambda home, **_: collect(home, weather, moment))):
+            stack.enter_context(one)
+        server = stack.enter_context(OracleServer(tmp, kalshi_balance=True))
+        server.connections.dispatch.side_effect = keys
+        server.connections._stock_key.side_effect = lambda _: {"state": "saved", "message": ""}
+        server.market.close()
+        server.market = StockPaper(tmp, prices=Real(), study=Priced(), public=Sources(), ask=lambda *_: ("a" * 64, said()))
+        notes = server.needs.tell = Mock()
+        job = Job(server.market, Mock(), Mock())
+        ask = server.market.dispatch
+        for second in (server.copies.second(k) for k in LEDGERS):
+            def check(folder, known, second=second):
+                if not folder.is_dir():
+                    raise OSError
+            stack.enter_context(patch.object(second, "_check", check))
+
+        # A good start: set up, one finished week, a good weather check, copies on the drive, rules locked.
+        now[0] = at(4, 10, 0)
+        ask("managedSetup", {"setup": {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 60, "reservePct": 5, "funds": ["us", "world", "bonds"]}, "restart": False})
+        ask("managedLock", {"confirm": "lock"})
+        ask("managedJob", {"on": True})
+        job.tick()
+        for order in ask("managedStatus", {})["waiting"]:
+            ask("managedReject", {"id": order["id"]})
+        now[0] = int(good.timestamp())
+        server.orders.dispatch("paperRules", {"strategy": "NYC high NYH1", "rules": "The fixed rule"})
+        field55.collect(tmp)
+        for key in LEDGERS:
+            if (tmp / key).exists():
+                os.utime(tmp / key, (now[0] - 1,) * 2)
+        server.copies.dispatch("recordCopyFolder", {"folder": str(drive)})
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+        p.set_default_timeout(8000)
+        errors, presses = [], []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+        need = lambda kind: p.locator(f'[data-need="{kind}"]')
+
+        def look():
+            p.click('nav [data-action="go:decisions"]')
+            expect(p.locator("#deNeeds > *")).to_be_visible()
+
+        def fits(name):
+            for width in (390, 1360):
+                p.set_viewport_size({"width": width, "height": 900})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+                if shots:
+                    p.evaluate("scrollTo(0, 0)")
+                    p.screenshot(path=f"{shots}/needs-{name}-{width}.png", full_page=True)
+
+        def press(kind):
+            presses.append(kind)
+            need(kind).locator("button").click()
+        try:
+            p.goto(server.launch_url)
+            look()
+            expect(p.locator("#deAllWell")).to_contain_text("Nothing needs you. Next: Weather check on Jan 7, 2:40 AM New York time.")
+            fits("empty")
+
+            # The bad day, Monday January 11
+            timer[0], down[0] = "off", True  # A restart stopped the timer, and it was not turned on again.
+            for clock in ((10, 0), (10, 30)):
+                now[0] = at(11, *clock)
+                job.tick()
+            now[0] = at(11, 18, 30)
+            stock_feed.heard("eodhd", stock_feed.HELPERS["eodhd"]["auth"])
+            away = drive.with_name(drive.name + "-away")
+            drive.rename(away)
+            os.utime(server.market.path, (now[0] - 1,) * 2)
+            server.market.job_copy()
+            server.market.job_second()
+            server.copies.tick()
+            look()
+            expect(p.locator("[data-need]")).to_have_count(5)
+            assert p.locator("[data-need]").evaluate_all("els => els.map(e => e.dataset.need)") == ["weather", "rule", "week", "keys", "copies"]
+            expect(need("weather")).to_contain_text("can’t be scored after a gap of more than 65 minutes")
+            fits("bad-day")
+            server.needs.notes()
+            server.needs.notes()
+            assert notes.call_count == 4, notes.call_args_list  # The week has its own note from the weekly work.
+
+            good_again = now[0]
+            press("weather")
+            expect(p.locator("#deNotice")).to_contain_text("The weather checks are on. One ran just now.")
+            expect(need("weather")).to_have_count(0)
+            press("rule")
+            expect(p.locator("#deNotice")).to_contain_text("Skipped. The afternoon forecast is missing.")
+            expect(need("rule")).to_have_count(0)
+            press("week")
+            expect(need("week")).to_have_count(0)
+            expect(p.locator('#deActivity details[open]')).to_contain_text("US Treasury yields could not be loaded")
+            away.rename(drive)
+            press("copies")
+            expect(need("copies")).to_have_count(0)
+            press("keys")
+            expect(p.locator("#connections")).to_be_visible()
+            stock_feed.heard("eodhd")  # The owner replaced the key there, and the service accepted it.
+            look()
+            expect(p.locator("#deAllWell")).to_contain_text("Nothing needs you.")
+            assert presses == ["weather", "rule", "week", "copies", "keys"] and now[0] == good_again
+
+            # The evening switch, off until it is pressed
+            p.click('nav [data-action="go:paperOrders"]')
+            p.click("#kpEveningSwitch")
+            expect(p.locator("#kpNotice")).to_contain_text("You still approve or reject it.")
+            expect(p.locator("#kpEveningSwitch")).to_have_text("Turn off evening orders")
+            fits("evening")
+            assert server.evening.dispatch("evening", {})["on"]
+            p.click("#kpEveningSwitch")
+            expect(p.locator("#kpEveningSwitch")).to_have_text("Turn on evening orders")
+
+            # A part that is broken is named, and the page never says that all is well.
+            with patch.object(server.copies, "status", side_effect=ValueError), patch("sys.stderr"):
+                server.needs._found.clear()
+                look()
+                expect(p.locator("#deUnknown")).to_contain_text("Oracle could not check the copies of your records just now.")
+                expect(p.locator("#deCompare")).to_be_visible()
+                expect(p.locator("#deAllWell")).to_have_count(0)
+            assert not errors, errors
+            print(f"PASS a bad day, {len(presses)} presses for 5 problems")
+        finally:
+            p.close()
+            server.shutdown()
+            server.market.close()
+            stock_feed.heard = lambda *_: None
 
 
 def check_settings(browser):
@@ -1943,6 +2125,7 @@ if __name__=='__main__':
             check_cpi_lock(b)
             check_managed(b)
             check_decisions(b)
+            check_bad_day(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'

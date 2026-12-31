@@ -8,11 +8,14 @@ Oracle is heading for an [AI-managed investment account](DIRECTION.md), on prete
 
 | Stage | Issue | State |
 |---|---|---|
-| Account setup, paper ledger, plain mix, AI analyst, proposed plan | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Paper workflows implemented. Live model and forward test remain [open](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/134). |
-| Pick a stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Alpaca quotes for local simulation, EODHD closes for analyst evidence. Neither integration routes orders. |
-| Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | [Built](MANAGED.md#real-prices), not yet tried with a real key |
-| Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | Requires verified inputs and predeclared owner criteria |
+| Account setup, paper ledger, plain mix, AI analyst, proposed plan, weekly work | [#91](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/91) | Built. The first week with real prices is still to come. |
+| The AI's test | [#134](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/134) | 52 separate periods of 21 trading days, chosen on December 30, 2026. The owner locks it before the first forecast that counts. |
+| Stock price service | [#89](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/89) | Alpaca quotes for local simulation, EODHD closes for the AI. Neither places orders. |
+| Current stock prices | [#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90) | [Built](MANAGED.md#real-prices), not yet tried with a real Alpaca key |
+| Stock paper test | [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92) | The AI's test covers the managed account. Rules for other strategies are open. |
 | Real orders | [#96](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/96) | Not approved |
+
+Next steps are kept in the milestones and nowhere else: [Kalshi paper trading](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/1), [stock paper trading](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/2), [practice connections](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/3), [real orders, not approved](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/4), [weather study](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/5), [company signals](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/6), [research evidence](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/7) and [app reliability](https://github.com/bartytime4life/B.A.R.T.A-Oracle/milestone/8). A "next" in the dated sections below is history.
 
 The studies below stay as a research archive. New studies come after this work unless they feed it.
 
@@ -187,7 +190,7 @@ Reconsider DuckDB, Arrow, Parquet and Polars if measured archive scans outgrow t
 
 ## Quarterly credit monitoring
 
-- Implemented for review — four issuer histories, dated amendments, capacity and covenant changes, deadline windows, offline export and an opt-in submissions check.
+- Included in main — four issuer histories, dated amendments, capacity and covenant changes, deadline windows, offline export and an opt-in submissions check.
 - Experimental — Yellow's net capacity proxy. Require direct borrowing-base certificates and comparable definitions before interpreting a decline as collateral deterioration.
 - Pending — adjudicate unmatched filings, capture additional matched survivors, validate against subsequent credit events and measure lead times and false alarms. No promotion or trading.
 
