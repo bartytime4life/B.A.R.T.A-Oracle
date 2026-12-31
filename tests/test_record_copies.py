@@ -222,6 +222,56 @@ class CopyTests(CopyCase):
         self.assertEqual(self.there(MAIN), kept)
         self.assertIn("copies of other records", self.copies.status()["problem"])
 
+    def test_a_replaced_record_never_pushes_out_copies_while_the_folder_is_still_set(self):
+        """The setting survived. The real price account has its own thread, so it is tried too."""
+        self.choose()
+        for key, send in ((MAIN, self.copies.tick), (REAL, self.desk.job_second)):
+            with self.subTest(key=key):
+                kept = self.there(key)
+                # The newest copy in the folder ends with an entry that the live record does not have.
+                with patch.object(rc, "inspect", return_value={"head": "f" * 64}):
+                    for day in range(5, 11):
+                        self.at(date(2027, 1, day), (12, 0))
+                        self.settle(key)
+                        self.copies._wait = 0
+                        send()
+                self.assertEqual(self.there(key), kept)
+                self.assertEqual(self.copies.second(key).status()["problem"], rc.OTHERS)
+
+    def test_a_lost_record_that_starts_again_keeps_its_old_copies(self):
+        self.choose()
+        kept = self.there(MAIN)
+        self.core.close()
+        (self.home / MAIN).unlink()
+        self.core = Core(self.home / MAIN, 91.31)
+        for day in range(5, 11):
+            self.at(date(2027, 1, day), (12, 0))
+            self.note(f"New {day}")
+            self.settle(MAIN)
+            self.assertTrue(self.copies.tick())
+        self.assertEqual(self.there(MAIN), kept)
+        found = self.copies.status()
+        self.assertEqual(found["state"], "problem")
+        self.assertIn("about the main ledger", found["problem"])
+
+    def test_a_damaged_newest_copy_does_not_hide_a_good_one(self):
+        self.choose()
+        (self.drive / "Oracle-auto-20270104T235959Z-00000000.sqlite3").write_bytes(b"damaged")
+        with patch.object(rc, "holds", return_value=False), self.assertRaisesRegex(ValueError, "copies of other records"):
+            self.copies.second(MAIN).same(self.drive)
+
+    def test_a_failed_change_of_folder_changes_no_record(self):
+        self.choose()
+        before = {key: self.copies.second(key).status() for key in LEDGERS}
+        new = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, new, True)
+        self.other.add(new)
+        with patch.object(self.copies.second(PAPER), "_put", side_effect=OSError(28, "full")), self.assertRaisesRegex(ValueError, "no space left"):
+            self.choose(new)
+        self.assertEqual({key: self.copies.second(key).status() for key in LEDGERS}, before)
+        self.choose(new)
+        self.assertEqual({self.copies.second(key).status()["folder"] for key in LEDGERS}, {str(new)})
+
     def test_the_owner_can_end_it_and_a_bad_folder_is_not_saved(self):
         for folder, words in (("drive/oracle", "full path"), (self.drive / "none", "could not be reached"), (self.home, "same disk")):
             with self.subTest(folder=folder), self.assertRaisesRegex(ValueError, words):
