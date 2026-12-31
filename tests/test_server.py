@@ -100,6 +100,24 @@ class ServerTests(unittest.TestCase):
                 reply += part
         self.assertIn(b" 403 ", reply.split(b"\r\n")[0])
 
+    def test_every_early_refusal_reads_the_late_body(self):
+        good = {**self.headers, "Content-Length": "3000000"}
+        cases = ((403, "/api", {"Host": "localhost"}), (404, "/other", {}), (403, "/api", {"X-Oracle-Session": "expired"}),
+                 (415, "/api", {"Content-Type": "text/plain"}), (400, "/api", {"Content-Encoding": "gzip"}),
+                 (413, "/api", {"Content-Length": str(oracle.BODY_LIMIT + 1)}))
+        for status, path, changes in cases:
+            with self.subTest(status=status, changes=changes), socket.create_connection(("127.0.0.1", self.service.server_port), timeout=5) as client:
+                head = "".join(f"{k}: {v}\r\n" for k, v in {**good, **changes}.items())
+                client.sendall(f"POST {path} HTTP/1.1\r\n{head}\r\n".encode())
+                time.sleep(.05)  # The refusal comes first, and 3 MB are more than one read takes.
+                for _ in range(30):
+                    client.sendall(b"x" * 100_000)
+                client.shutdown(socket.SHUT_WR)
+                reply = b""
+                while part := client.recv(65536):
+                    reply += part
+                self.assertIn(f" {status} ".encode(), reply.split(b"\r\n")[0])
+
     def test_reject_unknown_or_ambiguous_input(self):
         for body in (b"bad", b"[]", b"{}", b'{"action":"status","payload":null}',
                      b'{"action":"status","payload":{},"action":"backup"}',

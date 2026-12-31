@@ -163,11 +163,13 @@ class Handler(BaseHTTPRequestHandler):
         """Take in a refused request's body, unused. Closing on unread data can make Windows drop the reply."""
         try:
             self.connection.shutdown(socket.SHUT_WR)
-            until = time.monotonic() + 1
-            for _ in range(16):
-                self.connection.settimeout(max(.01, until - time.monotonic()))
-                if not self.connection.recv(65536):
+            until, left = time.monotonic() + 1, BODY_LIMIT
+            while left > 0 and (wait := until - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                part = self.connection.recv(65536)
+                if not part:
                     return
+                left -= len(part)
         except OSError:
             pass
 
