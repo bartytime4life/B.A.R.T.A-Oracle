@@ -76,6 +76,8 @@ class Copies:
         self.server, self.home = server, Path(server.fleet_home)
         self.seconds = {key: Second(self.home, lambda folder, key=key: copies(folder, key), KEEP, f"second-copy-{LABELS[key][:-5].lower()}.json")
                         for key in LEDGERS if key != REAL}
+        for key in LEDGERS:  # Also the real price account, which its own thread sends
+            self.second(key).same = lambda folder, key=key: self._same(folder, key)
         self.problems, self.tried = {}, False
         self._wait, self._began, self._window = 0, None, None
         self._busy, self._stop = threading.Lock(), threading.Event()
@@ -141,7 +143,6 @@ class Copies:
         if state is None:  # A record that is new since the owner chose the folder
             try:
                 self._known(folder)
-                self._same(folder, key)
                 second.choose(folder, found)
             except ValueError as problem:
                 self.problems[key] = str(problem)
@@ -167,14 +168,19 @@ class Copies:
         raise ValueError(EMPTY if Path(folder).is_dir() else AWAY)
 
     def _same(self, folder, key):
-        """Never let the copies of a new, empty record push out the copies of a lost one."""
-        try:
-            found = copies(folder, key)
-            head = inspect(found[-1][1], key)["head"] if found else None
-        except (ValueError, OSError, sqlite3.Error):
-            return  # A damaged copy protects nothing.
-        if found and set(head) != {"0"} and not holds(self.home / key, key, head):
-            raise ValueError(OTHERS)
+        """Never let the copies of a new or older record push out the copies of a lost one."""
+        for _, copy in reversed(copies(folder, key)):
+            try:
+                head = inspect(copy, key)["head"]
+            except (ValueError, sqlite3.Error):
+                continue  # A damaged copy protects nothing. The one before it may be good.
+            try:
+                same = set(head) == {"0"} or holds(self.home / key, key, head)
+            except sqlite3.Error:
+                raise ValueError(UNREAD) from None
+            if not same:
+                raise ValueError(OTHERS)
+            return
 
     def _real(self, fresh=False) -> list:
         desk = self.server.market
@@ -249,17 +255,20 @@ class Copies:
             raise ValueError("Oracle is still copying. Try again in a minute.")
         try:
             self._began = self.now()
-            folder = Path(text.strip()).expanduser()
-            existing = self.existing()
-            if folder.is_absolute():  # Otherwise the first record below says what is wrong.
-                for key in existing:
-                    self._same(folder, key)
+            existing, places = self.existing(), {}
+            for key in existing:
+                self.second(key).place(text)  # Look first, so a folder that is refused gets no copies.
             for key in existing:
                 try:
                     found = self._real(fresh=True) if key == REAL else self._local(key, fresh=True)
                 except (OSError, sqlite3.Error):
                     raise ValueError(f"The {WORDS[key]} could not be copied. " + UNREAD) from None
-                self.second(key).choose(text, found)
+                places[key] = self.second(key).place(text, found)
+            for key in LEDGERS:  # All records change to the new folder together, or none does.
+                if key in places:
+                    self.second(key).keep(places[key])
+                else:
+                    self.second(key).forget()
             self.problems.clear()
             self.tried = True
         finally:
