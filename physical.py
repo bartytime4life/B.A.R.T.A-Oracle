@@ -208,6 +208,23 @@ def compile_panel(folder, contact=None):
                 awardFilter=FILTER, revenueTag=REVENUE)
 
 
+def form_date(value):
+    """Year first only: 20250707, 20250707 1200, or 2025-07-07 with an optional time.
+
+    The registry sends text and its layout can change. A refused date reports its shape
+    (9 for a digit, A for a letter), never the value.
+    """
+    text = value.strip()
+    match = re.fullmatch(r"([0-9]{4})([0-9]{2})([0-9]{2})(?:\s+[0-9]{3,4})?", text) or re.fullmatch(
+        r"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?)?", text)
+    try:
+        check(match, "")
+        return date(*map(int, match.groups()))
+    except ValueError:
+        shape = "".join("9" if c.isdigit() else "A" if c.isalpha() else c if c in "-/:. " else "?" for c in text[:24])
+        raise Rejected("form date is unreadable, shaped like "+(shape or "blank")) from None
+
+
 def _carrier(row, symbol, observed):
     normalize = lambda x: re.sub("[^A-Z0-9]", "", x.upper())
     for field, name in FIELDS.items():
@@ -216,10 +233,7 @@ def _carrier(row, symbol, observed):
         check(isinstance(value, str), name+" is not text")
     check(normalize(row["legal_name"]) in map(normalize, CARRIERS[symbol][3]), "legal name differs")
     check(row["status_code"] == "A", "status is not active")
-    try:
-        form = datetime.strptime(row["mcs150_date"].strip(), "%Y%m%d %H%M").date()
-    except ValueError as exc:
-        raise Rejected("form date is unreadable") from exc
+    form = form_date(row["mcs150_date"])
     check(form <= observed, "form date is in the future")
     counts = [row[x].strip() for x in ("power_units", "total_drivers")]
     for name, count in zip(("truck count", "driver count"), counts):
