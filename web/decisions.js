@@ -208,6 +208,12 @@ function decisions() {
     const caps = saved?.caps, limitNames = { order: "One order may use a quarter of the account", cash: "Cash on hand after your reserve", loss: "Your largest acceptable loss" };
     const cut = caps && Object.keys(limitNames).filter(k => caps[k] < caps.wanted);
     const [test] = s.weekly?.tests || [], { right, wrong } = s.forecasts.record;
+    const exchange = f && s.exchanges?.[f.id];
+    const exact = f ? `<details><summary>Exact AI question and returned reply</summary>${exchange
+      ? `<p>Saved when the forecast was made. The request contains evidence only. The reply is the model's returned answer, not its private reasoning.</p>
+        <h4>Request to the local model</h4><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(exchange.request, null, 2))}</pre>
+        <h4>Returned reply</h4><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(exchange.raw)}</pre>`
+      : "<p>The exact question and returned reply were not saved for this older forecast.</p>"}</details>` : "";
     const steps = [
       ["Prices used", rule, p ? table(["Fund", "Sell at", "Buy at", "Time"], Object.entries(p.quotes).map(([k, q]) =>
         [esc(s.names[k]), cash(q.bid), cash(q.ask), when(q.time)])) + `<p>${esc(s.source)}</p>` : none],
@@ -215,7 +221,7 @@ function decisions() {
       ["The AI’s answer", ai, f ? `<p>${has ? `<b>${f.probability}% chance</b> of a gain by ${date(f.due, true)}. The usual rate is ${f.usual}%.`
           : `<b>No view.</b> ${esc(f.note)}${f.reply?.said ? ` It said ${f.reply.said}%, and the usual rate is ${f.usual}%.` : ""}`}</p>
         ${f.reply?.reason ? `<p><b>Its reason</b> · ${esc(f.reply.reason)}</p>` : ""}${f.reply?.opposing ? `<p><b>Its case against itself</b> · ${esc(f.reply.opposing)}</p>` : ""}
-        <p><small>${esc(f.by.model)} · ${esc(f.by.digest.slice(0, 8))}</small></p>` : p ? noAI : none],
+        <p><small>${esc(f.by.model)} · ${esc(f.by.digest.slice(0, 8))}</small></p>${exact}` : p ? noAI : none],
       ["The rule", rule, line ? `${lines([["Plain mix", line.plain + "%"], ["Points from the AI", `${line.tilt > 0 ? "+" : ""}${line.tilt}`], ["Target", line.target + "%"]])}
         <p>Each point above or below the usual rate moves the target by half a point, 10 at most.${line.target !== line.plain + line.tilt ? " Making room for the other funds, or your limits, changed the rest." : ""}</p>` : none],
       ["The limits", rule, !caps ? none : o.side === "sell" ? "<p>Sales lower risk, so no limit cut this order.</p>" : `<p>To reach the target takes ${shares(caps.wanted)}. The limits allowed:</p>

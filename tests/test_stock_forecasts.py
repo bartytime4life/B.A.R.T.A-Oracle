@@ -1,8 +1,10 @@
 """The AI analyst, its evidence and its scores. The model is always a stand-in. No network is used."""
 import ast
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 from unittest import TestCase
@@ -391,3 +393,49 @@ class ForecastTests(ForecastCase):
     def test_every_refusal_has_words(self):
         source = Path(analyst.__file__).read_text(encoding="utf-8")
         self.assertTrue(all(f'none("{why}"' in source for why in sf.REASONS if why != "no view"))  # Old records only
+
+
+class ExchangeTests(ForecastCase):
+    def test_the_request_and_raw_reply_survive_restart_without_changing_rules(self):
+        before = sf.rules()
+        self.forecast()
+        status = self.status()
+        f = status["forecasts"]["rows"][0]
+        exchange = status["exchanges"][f["id"]]
+        name, evidence, usual = self.asks[0]
+        self.assertEqual(exchange["request"], analyst.request(name, evidence, usual))
+        self.assertEqual(exchange["raw"], self.answer)
+        prompt = json.loads(exchange["request"]["prompt"])
+        self.assertEqual(set(prompt), {"fund", "tradingDays", "usualRatePercent", "evidence"})
+        self.assertNotIn("setup", prompt)
+        self.desk.close()
+        self.desk = self.open(public=self, ask=self.ask)
+        self.assertEqual(self.status()["exchanges"], status["exchanges"])
+        self.assertEqual(sf.rules(), before)
+
+    def test_invalid_reply_is_preserved_beside_the_rejection(self):
+        self.answer = '<script>not a forecast</script>'
+        self.forecast()
+        status = self.status()
+        f = status["forecasts"]["rows"][0]
+        self.assertEqual(f["why"], "bad reply")
+        self.assertEqual(status["exchanges"][f["id"]]["raw"], self.answer)
+
+    def test_an_older_forecast_without_an_exchange_still_opens(self):
+        self.forecast()
+        self.desk.close()
+        # The original ledger prefix ends at the forecast, before the new optional audit event.
+        path = self.home / sp.FILES[False]
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT kind FROM events ORDER BY seq DESC LIMIT 1").fetchone(), ("exchange",))
+            prefix = db.execute("SELECT * FROM events WHERE kind != 'exchange' ORDER BY seq").fetchall()
+        # Build the pre-feature fixture separately; retain append-only triggers and every receipt.
+        path.unlink()
+        with closing(sqlite3.connect(path)) as db:
+            for sql in sp.SCHEMA:
+                db.execute(sql)
+            db.executemany("INSERT INTO events VALUES(?,?,?,?,?,?)", prefix)
+            db.commit()
+        self.desk = self.open(public=self, ask=self.ask)
+        self.assertEqual(len(self.status()["forecasts"]["rows"]), 1)
+        self.assertEqual(self.status()["exchanges"], {})

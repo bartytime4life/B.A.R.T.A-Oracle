@@ -145,6 +145,7 @@ With invented prices the scores only show that the counting works. They will mea
 
 - **Setup.** On the Linux desktop app the page lists only the steps still missing: the two keys, the amount and limits, the AI model, the locked test and the weekly work.
 - **See how Oracle got here** opens the prices, evidence, AI answer, rule, limits, order and record behind a decision. Each step is marked as a fixed rule or the AI. All of it is read from the saved record. Orders from before plans were saved say so.
+- **Exact AI question and returned reply** opens the saved request (instructions, question, reply format and model settings) and the returned answer text. These are saved with each new forecast in a separate audit event, including rejected replies. Private model reasoning is not collected. Older forecasts say that the exact exchange was not saved; Oracle does not recreate it using today's instructions. The audit record changes no forecast rule, account policy or locked-test version.
 - **What Oracle did** lists every run, with failures, missed weeks and the reason when it wrote no order.
 - **Stop** stays at the top while you scroll.
 

@@ -81,6 +81,7 @@ class _Book(Holdings):
         self.tests = []  # Every test ever locked. None can be edited or removed.
         self.job = stock_job.Runs()  # The weekly work. Off until the owner turns it on.
         self.plans = {}  # What each order was based on, as it was then
+        self.exchanges = {}  # Exact AI requests and returned reply text; old forecasts need not have one.
         self._clear(0)
 
     def _clear(self, cash):
@@ -274,6 +275,19 @@ class _Book(Holdings):
             self.forecasts.add(seq, now, self.marks[-1]["day"], self.quotes[d["fund"]] if same else None, d, self.setup)
         elif kind == "outcome":
             self.forecasts.settle(d)
+        elif kind == "exchange":
+            _need(set(d) == {"forecast", "request", "raw"} and type(d["forecast"]) is int)
+            f = self.forecasts.rows.get(d["forecast"])
+            _need(f is not None and seq == f["id"] + 1 and now == f["asked"] and f["id"] not in self.exchanges)
+            q = d["request"]
+            _need(type(q) is dict and set(q) == {"model", "system", "prompt", "format", "stream", "think", "keep_alive", "options"})
+            _need(q["model"] == f["by"]["model"] and type(q["system"]) is str and type(q["prompt"]) is str
+                  and type(q["format"]) is dict and type(q["options"]) is dict and q["stream"] is False and q["think"] is False)
+            prompt = json.loads(q["prompt"])
+            _need(set(prompt) == {"fund", "tradingDays", "usualRatePercent", "evidence"}
+                  and prompt["evidence"] == f["evidence"] and prompt["usualRatePercent"] == f["usual"])
+            _need(type(d["raw"]) is str)
+            self.exchanges[f["id"]] = {"request": q, "raw": d["raw"]}
         elif kind == "deny":
             _need(set(d) == {"reason"} and isinstance(d["reason"], str))
             self.denied.append({"time": now, **d})
@@ -327,6 +341,7 @@ class _Book(Holdings):
         self.pass_weeks(now)
         used = {o["plan"]["saved"] for o in list(self.orders.values())[-60:] if "saved" in o.get("plan", {})}
         used |= {r["plan"] for r in list(self.job.rows.values())[-100:]}
+        forecasts = self.forecasts.status({row["forecast"] for n in used & set(self.plans) for row in self.plans[n]["lines"]})
         today, following = market.latest(now), market.next_weekly(now)
         due = not self.weekly or self.tests and today == market.weekly(today)
         rows = [{**o, "state": "expired" if o["state"] == "waiting" and now >= o["expires"] else o["state"]}
@@ -340,7 +355,8 @@ class _Book(Holdings):
                 "realized": self.realized, "income": self.income, "fees": self.fees,
                 "waiting": [r for r in rows if r["state"] == "waiting"],
                 "history": [r for r in rows if r["state"] != "waiting"][:200],
-                "forecasts": self.forecasts.status({row["forecast"] for n in used & set(self.plans) for row in self.plans[n]["lines"]}),
+                "forecasts": forecasts,
+                "exchanges": {f["id"]: self.exchanges[f["id"]] for f in forecasts["rows"] if f["id"] in self.exchanges},
                 "toAsk": [f for f in self.setup["funds"] if f not in self.gone
                           and not self.forecasts.asked(f, str(today))] if self.setup and due else [],
                 "weekly": {"next": str(following), "missed": self.missed[::-1],
@@ -572,7 +588,9 @@ class StockPaper:
             rates, news = self._public.load(began)
             seen, usual = stock_evidence.gather(self.study, fund, began, rates, news, analyst.HORIZON)
             _need(len({e["kind"] for e in seen}) >= analyst.SOURCES, "There is too little recent evidence for a forecast.")
-            digest, raw = self._ask(f"{FUNDS[fund]} ({self.prices.names[fund]})", seen, usual)
+            name = f"{FUNDS[fund]} ({self.prices.names[fund]})"
+            request = json.loads(json.dumps(analyst.request(name, seen, usual)))
+            digest, raw = self._ask(name, seen, usual)
             answer = analyst.judge(raw, seen, usual)
             found = self._fetch()
 
@@ -591,6 +609,7 @@ class StockPaper:
                     "by": self._by(digest),
                     "usual": usual, "evidence": seen, **answer,
                     "tilt": 0 if chance is None else baseline.tilt(chance, usual)}
+                yield "exchange", {"forecast": max(book.forecasts.rows), "request": request, "raw": raw}
             return self._write(make, job)
         finally:
             self._asking.release()

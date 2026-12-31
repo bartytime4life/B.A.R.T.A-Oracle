@@ -72,12 +72,17 @@ def prompt(fund, evidence, usual) -> str:
                        "evidence": evidence}, ensure_ascii=True)
 
 
+def request(fund, evidence, usual) -> dict:
+    """The exact request body, also saved with the forecast for the owner's audit trail."""
+    return {
+        "model": MODEL, "system": SYSTEM, "prompt": prompt(fund, evidence, usual), "format": SCHEMA,
+        "stream": False, "think": False, "keep_alive": "2m", "options": OPTIONS}
+
+
 def ask(fund, evidence, usual) -> tuple:
     """One question to the local model. Returns its fingerprint and its raw text."""
     digest = version()
-    answer = _call("POST", "/api/generate", {
-        "model": MODEL, "system": SYSTEM, "prompt": prompt(fund, evidence, usual), "format": SCHEMA,
-        "stream": False, "think": False, "keep_alive": "2m", "options": OPTIONS})
+    answer = _call("POST", "/api/generate", request(fund, evidence, usual))
     if answer.get("model") != MODEL or answer.get("done") is not True or type(answer.get("response")) is not str:
         raise ValueError("The local AI model did not finish. Try again.")
     return digest, answer["response"]
