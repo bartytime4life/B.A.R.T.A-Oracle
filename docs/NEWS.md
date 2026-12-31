@@ -78,7 +78,7 @@ Oracle accepts only fixed HTTPS addresses at the SEC and Federal Reserve, follow
 ### Live checks
 
 - **December 28, 2026, SEC:** Old Dominion, Caterpillar and Walmart were loaded live. Revenue, capital spending, depreciation and one event from each group with entries matched the filings. None of the three had a real "Pulling back" event, so that group is unchecked.
-- **Truck registry:** a request on December 28 was refused with HTTP 429, too many requests. On December 29 a reply arrived, but Oracle's own checks rejected it. On December 30 Oracle rejected one carrier's record, which then blocked all ten. On December 31 none of the ten form dates was in the one format Oracle accepted. No truck counts have been saved yet. See [form dates](FLEET.md).
+- **Truck registry:** a request on December 28 was refused with HTTP 429, too many requests. On December 29 a reply arrived, but Oracle's own checks rejected it. On December 30 Oracle rejected one carrier's record, which then blocked all ten. On December 31 none of the ten form dates was in the one format Oracle accepted. Later that day, with that fixed, one check saved counts for all ten carriers. Trucks, drivers and form dates for ODFL, JBHT, SAIA and XPO matched their federal pages. See [Fleet monitoring](FLEET.md).
 
 Other companies have not been compared this way. Automated tests use invented replies. To check a real refresh yourself:
 
