@@ -27,7 +27,7 @@ import desktop_app
 from stock_job import quiet
 import stock_prices as market
 import versions as store
-from versions import SPARE, SWITCH, Problem, label, need
+from versions import SPARE, SWITCH, UNINSTALL, Problem, label, need
 
 REPO = "bartytime4life/B.A.R.T.A-Oracle"
 API = f"https://api.github.com/repos/{REPO}/"
@@ -157,7 +157,8 @@ def snapshot(home, target):
 class Updates:
     """What the Settings page of the installed app can do. Every change needs a press on that page."""
     FIELDS = {"appStatus": set(), "appCheck": set(), "appLook": set(), "appLater": {"version"}, "appSeen": set(),
-              "appLogin": {"on"}, "appUpdate": {"version", "endTest"}, "appBack": {"version", "endTest"}}
+              "appLogin": {"on"}, "appUpdate": {"version", "endTest"}, "appBack": {"version", "endTest"},
+              "appUninstall": {"records", "keys", "confirm"}}
     ACTIONS = frozenset(FIELDS)
     WAKE = 60
 
@@ -222,6 +223,7 @@ class Updates:
                 "checked": saved.get("checked"), "checkProblem": saved.get("problem", ""),
                 "back": previous and {"id": previous, "name": label(previous), **(
                     self._back[1] if self._back and self._back[0] == previous else {"fits": None, "why": ""})},
+                "contents": desktop_app.contents(self.home), "copies": str(self.versions.copies),
                 "login": desktop_app.starts_at_login(), "wait": self.waiting(), "work": self.work, "problem": self.problem,
                 "ends": self.ends, "last": state["last"] and {**state["last"], "name": label(state["last"].get("version", state["current"]))}}
 
@@ -269,6 +271,27 @@ class Updates:
                 self._gate.release()
             self._back = previous, answer, self.now()
         threading.Thread(target=look, name="oracle-look-back", daemon=True).start()
+
+    def _appUninstall(self, records, keys, confirm):
+        """Close Oracle and let the starter remove it. Deleting records takes a second, separate answer."""
+        need(records in ("keep", "delete") and type(keys) is bool and confirm == ("" if records == "keep" else "delete"),
+             "Confirm separately that the records should be deleted.")
+        if self.work:
+            return
+        need(not (wait := self.waiting()), wait)
+        desktop_app.removable(self.versions, self.home, records == "delete")
+        need(self._gate.acquire(blocking=False), "Oracle is still checking a version. Try again in a minute.")
+        self.work, self.problem = {"step": "leave", "done": 0}, ""
+
+        def leave():
+            try:
+                self._leave(UNINSTALL, leave={"records": records, "keys": keys})
+            except Exception as found:
+                self.problem = str(found) if isinstance(found, Problem) else "This did not work, and nothing was removed."
+            finally:
+                self.work = None
+                self._gate.release()
+        threading.Thread(target=leave, name="oracle-uninstall", daemon=True).start()
 
     # Never in the middle of something
 
@@ -324,7 +347,7 @@ class Updates:
         self.work = {"step": "wait", "done": 0}
         while quiet(self.now()) and (self.home / "forward55").is_dir():  # Leave the weather study its minutes.
             need(not self._stop.wait(5), "Oracle was closed. Nothing was changed.")
-        self._leave(version)
+        self._leave(SWITCH, wish=version)
 
     def fits(self, number) -> dict:
         """Let a version open a copy of today's records. Nothing else changes."""
@@ -342,8 +365,8 @@ class Updates:
         tests = desk._read().tests if desk is not None and desk.path.exists() else []
         return bool(tests) and any(tests[-1]["by"][k] != (found.get("ai") or {}).get(k) for k in ("model", "rules", "prices"))
 
-    def _leave(self, version):
-        """Close Oracle, so its starter can switch. Nothing new may begin from here on."""
+    def _leave(self, code, **wish):
+        """Close Oracle, so its starter can go on. Nothing new may begin from here on."""
         held = [desk._asking for desk in (self.server.managed, self.server.market) if desk is not None]
         if self.server.job is not None:
             held.append(self.server.job.gate)
@@ -353,11 +376,11 @@ class Updates:
                 need(lock.acquire(blocking=False), "Oracle has just started other work. Try again when it is done.")
                 taken.append(lock)
             need(not (wait := self.waiting(asking=False)), wait)
-            self.work = {"step": "switch", "done": 0}
+            self.work = {"step": "switch" if code == SWITCH else "leave", "done": 0}
             with self.versions.alone():
-                self.versions.save(wish=version)
+                self.versions.save(**wish)
             time.sleep(2)  # The page asks every second, so it can still say what happens next.
-            self.server.leaving = SWITCH
+            self.server.leaving = code
             self.server.shutdown()
         except BaseException:
             for lock in taken:

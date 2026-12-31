@@ -742,7 +742,7 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
 
 def check_settings(browser):
     """The installed app's update note and settings. The changes themselves are tested without a page."""
-    state = {"installed": True, "version": "1.1", "home": "/records", "new": None, "checked": None, "checkProblem": "", "back": None,
+    state = {"installed": True, "version": "1.1", "home": "/records", "contents": ["oracle.sqlite3"], "copies": "/copies", "new": None, "checked": None, "checkProblem": "", "back": None,
              "login": False, "wait": "", "work": None, "problem": "", "ends": None, "last": None}
     new = {"id": 2, "name": "1.2", "notes": "- <img src=x onerror=alert(1)>", "size": 9, "later": False}
     calls = []
@@ -771,7 +771,7 @@ def check_settings(browser):
             p.goto(server.launch_url)
             settings()
             expect(p.locator("#settings")).to_contain_text("This copy runs from a folder")
-            server.app = Mock(ACTIONS={"appStatus", "appCheck", "appLook", "appLater", "appLogin", "appUpdate", "appBack", "appSeen"})
+            server.app = Mock(ACTIONS={"appStatus", "appCheck", "appLook", "appLater", "appLogin", "appUpdate", "appBack", "appSeen", "appUninstall"})
             server.app.dispatch.side_effect = answer
             settings()
             expect(p.locator("#apVersion h2")).to_have_text("Version 1.1")
@@ -793,6 +793,21 @@ def check_settings(browser):
             for width in (390, 1300):
                 p.set_viewport_size({"width": width, "height": 850})
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            before = len(calls)
+            p.check('[name="apRecords"][value="delete"]')
+            p.check("#apKeys")
+            p.click('[data-ap="uninstall"]')
+            expect(p.locator("#apRemove")).to_contain_text("oracle.sqlite3")
+            p.click('[data-ap="keep"]')
+            expect(p.locator('[value="keep"]')).to_be_checked()
+            assert len(calls) == before, calls
+            p.click('[data-ap="uninstall"]')
+            p.check('[name="apRecords"][value="delete"]')
+            p.click('[data-ap="uninstall"]')
+            p.click('[data-ap="delete"]')
+            assert_calls = [("appUninstall", {"records": "keep", "keys": True, "confirm": ""}), ("appUninstall", {"records": "delete", "keys": True, "confirm": "delete"})]
+            expect(p.locator("#apRemove")).to_contain_text("Yes, delete")
+            assert calls[before:] == assert_calls, calls
             p.click('[data-ap="update"]')
             expect(p.locator("#apNew")).to_contain_text("would end the AI’s locked test")
             p.click('[data-ap="end"]')

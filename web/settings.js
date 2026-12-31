@@ -3,18 +3,19 @@
 // The installed app: its version, updates and start at login. A press here is the only thing that starts a change.
 // Notes come from GitHub, so they are always shown as plain text.
 const changeSteps = { download: "Downloading the new version", check: "Trying the version on a copy of your records",
-  wait: "Waiting a few minutes for the weather study’s check to pass", switch: "Closing Oracle and changing the version" };
+  wait: "Waiting a few minutes for the weather study’s check to pass", switch: "Closing Oracle and changing the version", leave: "Closing Oracle to remove it" };
 const lastWords = {
   changed: l => `Oracle now runs version ${l.name}. Your records were checked and are all there.`,
   returned: l => `Version ${l.name} did not start, so Oracle went back to the one before it. Your records are unchanged.`,
   stayed: l => `The version was not changed. ${l.words}`,
 };
 const reopening = "Oracle is closing and opens again in a new tab. You can close this one.";
+const removing = "Oracle is closing. Ubuntu then asks for your password to remove the program. You can close this tab.";
 const clock = seconds => new Date(seconds * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 // Used by Settings and by the note on Decisions, so both work the same way.
 function versionDesk(box, draw, look = false) {
-  let timer = 0, leaving = false, busy = false;
+  let timer = 0, leaving = "", busy = false;
   async function run(action, payload = {}) {
     clearTimeout(timer);
     let s;
@@ -22,31 +23,31 @@ function versionDesk(box, draw, look = false) {
       s = await api(action, payload);
     } catch (err) {
       if (!box.isConnected) return;
-      if (leaving && err instanceof TypeError) return draw(null, reopening);
+      if (leaving && err instanceof TypeError) return draw(null, leaving);
       const text = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
       if (action === "appStatus") return draw(null, text);
       return run("appStatus").then(() => { const p = box.querySelector(".apSaid"); if (p) p.textContent = text; });
     }
     if (!box.isConnected) return;
-    leaving = s.work?.step === "switch" || Boolean(s.work && leaving);
+    leaving = { switch: reopening, leave: removing }[s.work?.step] || "";
     draw(s);
     if (s.work) timer = setTimeout(run, 700, "appStatus");
     else if (look && s.back?.fits === null) timer = setTimeout(run, 1000, "appLook");
   }
   // Only a real press counts, and a second one does nothing while the first is on its way.
-  const press = (el, action, payload) => {
+  const press = (el, action, payload, ready = () => true) => {
     if (el) el.onclick = async e => {
-      if (!e.isTrusted || busy) return;
+      if (!e.isTrusted || busy || !ready()) return;
       busy = true;
       box.querySelectorAll("button, input").forEach(b => { b.disabled = true; });
-      try { await run(action, payload); } finally { busy = false; }
+      try { await run(action, typeof payload === "function" ? payload() : payload); } finally { busy = false; }
     };
   };
   return { run, press };
 }
 
 const working = w => `<div role="status"><p><b>${changeSteps[w.step]}</b>${w.step === "download" ? ` · ${w.done}%` : ""}</p>
-  <p>${w.step === "switch" ? reopening : "You can keep using Oracle until it closes. It opens again by itself."}</p></div>`;
+  <p>${w.step === "leave" ? removing : w.step === "switch" ? reopening : "You can keep using Oracle until it closes. It opens again by itself."}</p></div>`;
 
 function newVersion(s) {
   const n = s.new, ends = s.ends === n.id;
@@ -96,6 +97,38 @@ function settingsPage() {
   }, true);
   desk.run("appStatus");
 
+  // What the owner chose so far. Records are kept unless chosen otherwise, and deleting them takes a second page.
+  const choice = { records: "keep", keys: false, sure: false };
+  function removal(s) {
+    const asks = choice.sure ? `<p class="red"><b>Delete all of your records?</b></p>
+        <p>This moves the folder <code style="overflow-wrap:anywhere">${esc(s.home)}</code> to the Trash, with everything in it: ${esc(s.contents.join(", "))}.
+          It holds your decisions, forecasts and the AI’s test. After you empty the Trash, nobody can bring them back. A second copy on another drive stays where it is.</p>
+        <div class="row"><button type="button" class="danger" data-ap="delete">Yes, delete my records and uninstall</button><button type="button" data-ap="keep">No, go back</button></div>`
+      : `<label class="labCheck"><input type="radio" name="apRecords" value="keep" ${choice.records === "keep" ? "checked" : ""}> Keep my records. They stay in the folder above, and Oracle finds them if you install it again.</label>
+        <label class="labCheck"><input type="radio" name="apRecords" value="delete" ${choice.records === "delete" ? "checked" : ""}> Delete everything. Oracle asks once more first.</label>
+        <label class="labCheck"><input type="checkbox" id="apKeys" ${choice.keys ? "checked" : ""}> Also remove the saved keys and the SEC contact from this computer. They keep working at each service until you cancel them there.</label>
+        <p>Ollama and its AI models are never removed.</p>${s.wait ? `<p>${esc(s.wait)}</p>` : ""}
+        <div><button type="button" class="danger" data-ap="uninstall" ${s.wait ? "disabled" : ""}>Uninstall</button></div>`;
+    return `<section class="card stack" id="apRemove"><h2>Uninstall Oracle</h2>${asks}</section>`;
+  }
+
+  function connectRemoval(s) {
+    const on = name => box.querySelector(`[data-ap="${name}"]`);
+    box.querySelectorAll('[name="apRecords"]').forEach(el => { el.onchange = () => { choice.records = el.value; }; });
+    if ($("#apKeys")) $("#apKeys").onchange = e => { choice.keys = e.target.checked; };
+    if (choice.sure) {
+      desk.press(on("delete"), "appUninstall", { records: "delete", keys: choice.keys, confirm: "delete" });
+      on("keep").onclick = () => { Object.assign(choice, { records: "keep", sure: false }); show(s); };
+    } else if (on("uninstall")) {
+      desk.press(on("uninstall"), "appUninstall", () => ({ records: "keep", keys: choice.keys, confirm: "" }), () => {
+        if (choice.records === "keep") return true;
+        choice.sure = true;
+        show(s);
+        return false;
+      });
+    }
+  }
+
   function show(s) {
     const back = s.back, busy = s.work ? "disabled" : "", ends = back && s.ends === back.id;
     box.innerHTML = `<section class="card stack" id="apVersion"><div class="split"><h2>Version ${esc(s.version)}</h2>${s.new || s.checkProblem || !s.checked ? "" : tag("Up to date", "glow")}</div>
@@ -113,7 +146,9 @@ function settingsPage() {
         <div><button type="button" class="${ends ? "danger" : ""}" data-ap="back" ${back.fits && !s.wait ? "" : "disabled"}>${ends ? "End the test and go back" : "Go back"}</button></div></section>` : ""}
       <section class="card stack" id="apLogin"><h2>Start at login</h2>
         <label class="labCheck"><input type="checkbox" ${s.login ? "checked" : ""} ${busy}> Start Oracle quietly when I log in, so the weekly work can run with no window open.</label></section>
-      <section class="card stack"><h2>Your records</h2><p>They are kept in <code style="overflow-wrap:anywhere">${esc(s.home)}</code>. Updates never move them, and Oracle makes a checked copy before each one.</p></section>`;
+      <section class="card stack"><h2>Your records</h2><p>They are kept in <code style="overflow-wrap:anywhere">${esc(s.home)}</code>. Updates never move them, and Oracle makes a checked copy before each one.</p></section>
+      ${s.work ? "" : removal(s)}`;
+    if (!s.work) connectRemoval(s);
     connectNew(box, desk, s);
     desk.press(box.querySelector('[data-ap="check"]'), "appCheck");
     if (back) desk.press(box.querySelector('[data-ap="back"]'), "appBack", { version: back.id, endTest: ends });
