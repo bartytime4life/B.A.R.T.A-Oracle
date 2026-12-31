@@ -127,6 +127,7 @@ class EntryTests(unittest.TestCase):
         self.assertEqual(len(entries), 2)
         self.assertEqual(desktop_app.candidates(Versions(), entries), [records.resolve()])
 
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
     def test_records_are_found_again_after_a_first_opening_that_stopped_halfway(self):
         records = self.home / "elsewhere"
         records.mkdir()

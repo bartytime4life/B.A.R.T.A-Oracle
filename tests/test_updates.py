@@ -150,6 +150,7 @@ class DownloadTests(unittest.TestCase):
                 updates.fetch(API + "x", 2 ** 30)
 
 
+@unittest.skipUnless(sys.platform == "linux", "The installed app is for Linux")
 class PressTests(unittest.TestCase):
     """The page's actions, with a stand-in for the server and for the check of the new version."""
     def setUp(self):
@@ -240,7 +241,7 @@ class PressTests(unittest.TestCase):
 
     def test_a_locked_test_needs_a_second_answer(self):
         self.server.market = self.desk
-        self.server.managed = SimpleNamespace(**{**vars(self.desk), "_asking": type(self.server.job.gate)()})
+        self.server.managed = SimpleNamespace(**{**vars(self.desk), "_asking": threading.Lock()})
         self.book.tests = [{"by": {**self.ai, "digest": "d"}}]
         self.do("appCheck")
         self.ai = {**self.ai, "rules": "other"}
@@ -249,7 +250,7 @@ class PressTests(unittest.TestCase):
         self.assertEqual(self.server.leaving, store.SWITCH)
 
     def test_a_locked_test_with_the_same_ai_goes_on(self):
-        self.server.market, self.server.managed = self.desk, SimpleNamespace(**{**vars(self.desk), "_asking": type(self.server.job.gate)()})
+        self.server.market, self.server.managed = self.desk, SimpleNamespace(**{**vars(self.desk), "_asking": threading.Lock()})
         self.book.tests = [{"by": {**self.ai, "digest": "d"}}]
         self.do("appCheck")
         self.assertIsNone(self.update()["ends"])
