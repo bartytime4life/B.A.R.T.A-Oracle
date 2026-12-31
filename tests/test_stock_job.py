@@ -19,12 +19,12 @@ MONDAY, NEXT = date(2027, 1, 4), date(2027, 1, 11)
 class JobCase(WeeklyCase):
     def setUp(self):
         super().setUp()
-        self.told = []
+        self.told, self.warned = [], []
         self.job = self.new_job()
         self.desk.dispatch("managedJob", {"on": True})
 
     def new_job(self):
-        return sj.Job(self.desk, self.told.append)
+        return sj.Job(self.desk, self.told.append, self.warned.append)
 
     def reopen(self):
         self.desk.close()
@@ -247,6 +247,110 @@ class WeekTests(JobCase):
         self.assertEqual(book.status(self.now)["forecasts"]["rows"][-1]["id"], min(old))
 
 
+class HelpTests(JobCase):
+    def down(self):
+        return patch.object(self.feed, "look", side_effect=ValueError("Alpaca is down"))
+
+    def test_a_normal_week_asks_for_no_help(self):
+        self.job.tick()
+        for day, clock in ((MONDAY, (16, 0)), (date(2027, 1, 5), (10, 0)), (date(2027, 1, 5), (18, 0))):
+            self.at(day, clock)
+            self.job.tick()
+        self.assertEqual(self.warned, [])
+
+    def test_one_failure_that_fixes_itself_is_not_mentioned(self):
+        with self.down():
+            self.job.tick()
+        self.at(MONDAY, (10, 30))
+        self.job.tick()
+        self.assertEqual((self.warned, self.found()["runs"][0]["state"]), ([], "done"))
+
+    def test_the_second_failure_is_told_once_while_there_is_time(self):
+        with self.down():
+            for clock, warned in (((10, 0), []), ((10, 30), ["failed"]), ((11, 0), ["failed"]), ((15, 45), ["failed"])):
+                self.at(MONDAY, clock)
+                self.assertTrue(self.job.tick())
+                self.assertEqual(self.warned, warned)
+        for clock in ((16, 0), (17, 0)):
+            self.at(MONDAY, clock)
+            self.job.tick()
+        self.assertEqual(self.warned, ["failed", "missed"])
+
+    def test_the_first_failure_is_told_when_no_try_is_left(self):
+        self.at(MONDAY, (15, 45))
+        with self.down():
+            self.job.tick()
+        self.assertEqual(self.warned, ["failed"])
+
+    def test_an_ai_that_keeps_failing_is_told_before_the_plain_mix_is_used(self):
+        with patch.object(self.desk, "_ask", side_effect=ValueError("The local AI model did not answer.")):
+            for clock, warned, told in (((10, 0), [], 0), ((10, 30), ["failed"], 0), ((11, 0), ["failed"], 1)):
+                self.at(MONDAY, clock)
+                self.job.tick()
+                self.assertEqual((self.warned, len(self.told)), (warned, told))
+
+    def test_a_missed_week_is_told_once_after_a_late_start(self):
+        self.at(date(2027, 1, 6))
+        self.job.tick()
+        self.job.tick()
+        self.assertEqual(self.warned, ["missed"])
+        self.at(date(2027, 1, 12))
+        self.job.tick()
+        self.assertEqual(self.warned, ["missed", "missed"])  # The week of January 11 was missed as well.
+
+    def test_the_owner_stopping_the_account_is_no_reason_for_a_note(self):
+        self.desk.dispatch("managedStop", {"stopped": True})
+        self.at(MONDAY, (16, 0))
+        self.job.tick()
+        self.desk.dispatch("managedStop", {"stopped": False})
+        self.desk.dispatch("managedJob", {"on": False})
+        self.at(NEXT, (16, 0))
+        self.job.tick()
+        self.assertEqual(self.warned, [])
+
+    def test_an_unexpected_error_waits_half_an_hour_and_is_told(self):
+        with patch.object(self.desk, "job_check", side_effect=KeyError("bid")):
+            with self.assertRaises(KeyError):
+                self.job.tick()
+            self.now += 60
+            self.assertFalse(self.job.tick())
+            self.at(MONDAY, (10, 30))
+            with self.assertRaises(KeyError):
+                self.job.tick()
+        self.assertEqual((self.warned, len(self.found()["runs"])), (["failed"], 2))
+        self.at(MONDAY, (11, 0))
+        self.assertTrue(self.job.tick())
+        self.assertEqual(self.found()["runs"][0]["state"], "done")
+
+    def test_the_pause_starts_when_a_slow_try_fails(self):
+        def slow():
+            self.now += 40 * 60
+            raise KeyError("bid")
+        with patch.object(self.desk, "job_check", side_effect=slow):
+            with self.assertRaises(KeyError):
+                self.job.tick()
+            self.now += 20 * 60  # 11:00, outside the quiet minutes
+            self.assertFalse(self.job.tick())
+        self.assertEqual(len(self.found()["runs"]), 1)
+
+    def test_opening_oracle_again_does_not_repeat_a_note(self):
+        with self.down():
+            for clock in ((10, 0), (10, 30), None, (11, 0), (11, 30)):
+                if clock is None:
+                    self.job = sj.Job(self.desk, self.told.append, self.warned.append)
+                    continue
+                self.at(MONDAY, clock)
+                self.job.tick()
+        self.assertEqual(self.warned, ["failed"])
+        self.at(MONDAY, (17, 0))
+        for damaged in (False, False, True):
+            if damaged:  # An unreadable file repeats a note rather than hiding one.
+                self.desk.path.with_name("managed-notes.json").write_text("[", encoding="utf-8")
+            self.job = sj.Job(self.desk, self.told.append, self.warned.append)
+            self.job.tick()
+        self.assertEqual(self.warned, ["failed", "missed", "missed"])
+
+
 class PowerTests(JobCase):
     def test_it_can_only_write_its_own_kinds_of_record(self):
         self.assertFalse(sj.KINDS & {"fill", "reject", "miss", "setup", "stop", "ai", "job", "lock"})
@@ -293,9 +397,11 @@ class PowerTests(JobCase):
         self.assertFalse(sj.Job(plain).tick())
 
     def test_the_desktop_note_has_no_amounts(self):
-        self.assertNotIn("$", inspect.getsource(linux_desktop.notify))
+        self.assertNotIn("$", inspect.getsource(linux_desktop.notify) + str(linux_desktop.NEEDS_HELP))
         with patch.dict("sys.modules", {"gi.repository": None}), patch("builtins.print"):
             linux_desktop.notify(2)  # A missing desktop is not an error.
+            linux_desktop.notify_help("failed")
+            linux_desktop.notify_help("missed")
 
 
 class FreshCardTests(JobCase):

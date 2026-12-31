@@ -350,8 +350,8 @@ class OracleServer(ThreadingHTTPServer):
 
     def serve_forever(self, poll_interval=0.5) -> None:
         if self.market is not None:
-            from linux_desktop import notify
-            self.job = Job(self.market, notify)
+            from linux_desktop import notify, notify_help
+            self.job = Job(self.market, notify, notify_help)
             self.job.start()
         super().serve_forever(poll_interval)
 
