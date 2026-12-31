@@ -351,6 +351,15 @@ class CopyTests(JobCase):
         self.assertEqual({**self.status(), "job": 0}, {**before, "job": 0})
         self.assertEqual(self.found()["runs"], before["job"]["runs"])
 
+    def test_a_change_in_the_same_second_as_a_copy_is_copied_later(self):
+        self.at(MONDAY, (10, 45))
+        self.assertTrue(self.job.copy())
+        self.desk.dispatch("managedStop", {"stopped": True})
+        self.at(MONDAY, (17, 45))
+        self.assertTrue(self.job.copy())
+        self.at(date(2027, 1, 5), (9, 0))
+        self.assertFalse(self.job.copy())  # One more copy settles it.
+
     def test_only_old_automatic_copies_are_dropped(self):
         own = self.desk.dispatch("managedBackup", {})["name"]
         with patch.object(sp, "COPIES", 2):

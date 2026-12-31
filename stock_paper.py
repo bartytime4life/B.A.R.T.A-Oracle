@@ -823,7 +823,8 @@ class StockPaper:
         """Save a checked copy if there is something new, then drop the oldest automatic ones."""
         book, now = self._read(), _now()
         last = max((at for at, _ in self._copies() if at <= now), default=0)
-        if not self.prices.real or not book.job.on or book.time <= last or now - last < COPY_AFTER:
+        # A record from the same second as the copy may have come just after it, so it counts as new.
+        if not self.prices.real or not book.job.on or book.time < last or now - last < COPY_AFTER:
             return False
         self._managedBackup({}, auto=True)
         for _, path in self._copies()[:-COPIES]:
