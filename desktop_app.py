@@ -14,9 +14,9 @@ import socket
 import subprocess
 import sys
 
-from versions import ROOT, Problem, Versions, inspect, label, need, read_folder, write_safely
+from versions import ROOT, Problem, Versions, holding, inspect, label, need, read_folder, timer_uses, write_safely
 
-COMMAND = "/usr/bin/barta-oracle"
+COMMAND, PACKAGE = "/usr/bin/barta-oracle", "barta-oracle"
 MARKER = "X-BARTA-Oracle-Launcher=true"
 LOGIN = "BARTA-Oracle.desktop"
 OURS = ("Start-Kalshi.sh", "Start-Oracle.command", "oracle.py", COMMAND)
@@ -203,6 +203,102 @@ def probe(home) -> dict:
     return {"heads": inspect(Path(home)), "ai": {"model": analyst.MODEL, "rules": rules(), "prices": Eodhd.id}}
 
 
+# Uninstall. Oracle's server is closed while this runs.
+
+def contents(home) -> list:
+    """What is in the records folder, so the owner sees what deleting would take."""
+    try:
+        return sorted(p.name for p in home.iterdir())
+    except OSError:
+        return []
+
+
+def removable(versions, home, records):
+    """Stop if the weather study needs something that would go."""
+    for number in versions.known():
+        need(not timer_uses(versions.slot(number)), "The weather study runs from this installed version, so removing Oracle would end it. "
+             "Stop the study in Forecast center first. Nothing was removed.")
+    if records:
+        import field55
+        need(not timer_uses(home, "--home") and not field55.watching(home / "forward55"), "The weather study saves its readings in your records folder, so deleting it would end the study. "
+             "Keep the records, or stop the study first. Nothing was removed.")
+        need(home.is_dir() and not home.is_symlink() and home not in (Path.home(), *Path.home().parents) and not (home / ".git").exists(),
+             "Oracle's records share a folder with other files, so Oracle will not delete it. Nothing was removed.")
+
+
+def drop_package():
+    """Ubuntu asks for the password. Oracle never sees it."""
+    known = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${Status}", PACKAGE], capture_output=True, check=False)
+    if b"install ok installed" not in known.stdout:
+        return
+    done = subprocess.run(["/usr/bin/pkexec", "/usr/bin/apt-get", "remove", "--yes", PACKAGE],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=False)
+    need(done.returncode not in (126, 127), "Ubuntu did not get your password, so nothing was removed.")
+    need(done.returncode == 0, "Ubuntu could not remove the package. Another installation may be running. Nothing was removed.")
+
+
+def drop_keys() -> list:
+    """Remove every saved key and the SEC contact. Returns the names of those that are still there."""
+    from connections import Connections, Refused
+    desk = Connections()
+
+    def saved():
+        return [s for s in desk.dispatch("connections", {})["services"] if s["state"] != "none" and s["where"] != "environment"]
+    try:
+        for _ in range(3):  # Kalshi's key can be in two places. Removing one leaves the other to choose.
+            for service in saved():
+                name = {"service": service["service"]}
+                try:
+                    if service["copies"]:
+                        desk.dispatch("connectionChoose", {**name, "use": service["copies"][0]})
+                    desk.dispatch("connectionRemove", {**name, "confirm": "remove"})
+                except Refused:
+                    pass  # It is still listed below.
+        return [s["name"] for s in saved()]
+    except Refused:
+        return ["the saved keys"]
+    finally:
+        desk.close()
+
+
+def uninstall() -> dict:
+    """Do what the owner chose on the page. The records stay where they are unless a second answer said otherwise."""
+    versions = Versions()
+    with versions.alone():
+        state = versions.state()
+        leave, home = state["leave"], Path(state["home"])
+        need(leave, "Choose Uninstall on the Settings page first.")
+        versions.save(leave=None)  # If this stops halfway, only a new press goes on.
+        gone = leave["records"] == "delete"
+        removable(versions, home, gone)
+        with holding(home):  # No weather check is in the middle of writing.
+            pass
+        drop_package()
+        said = ["Oracle was removed."]
+        left = drop_keys() if leave["keys"] else []
+        if left:
+            said.append(f"These could not be removed: {', '.join(left)}. You can delete them in Passwords and Keys.")
+        start_at_login(False)
+        write_safely(versions.folder / "kept.json", {"home": str(home)})
+        for name in ("versions", "state.json", "updates.json"):
+            path = versions.folder / name
+            shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+        if gone:
+            for folder, what in ((home, "Your records"), (versions.folder, "Oracle's own copies of them")):
+                done = subprocess.run(["/usr/bin/gio", "trash", "--", str(folder)], check=False, stdout=subprocess.DEVNULL)
+                said.append(f"{what} are in the Trash. Empty the Trash to delete them for good." if done.returncode == 0
+                            else f"{what} could not be moved to the Trash. They are still in\n{folder}")
+        else:
+            said.append(f"Your records are still in\n{home}\nIf you install Oracle again, it will find them.")
+            if versions.copies.is_dir():
+                said.append(f"Older copies of them are in\n{versions.copies}")
+        if not leave["keys"]:
+            said.append("Saved keys were not removed.")
+        said.append("Ollama and its models were not touched.")
+    window("--info", "--no-markup", "--width=520", "--text=" + "\n\n".join(said))
+    return {"said": said}
+
+
 def main() -> int:
     os.umask(0o077)
     try:
@@ -215,6 +311,8 @@ def main() -> int:
                 print(json.dumps(repair()))
             case ["switch"]:
                 print(json.dumps({"start": Versions().switch()}))
+            case ["uninstall"]:
+                print(json.dumps(uninstall()))
             case ["recover"]:
                 print(json.dumps({"start": Versions().recover()}))
             case _:

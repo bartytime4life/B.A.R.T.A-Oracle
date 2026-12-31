@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
@@ -156,6 +156,111 @@ class EntryTests(unittest.TestCase):
             Versions().save(current=2)
             with self.assertRaisesRegex(Problem, "newest package"):
                 desktop_app.repair()
+
+    def leave(self, **leave):
+        """Uninstall with a stand-in for Ubuntu's own programs. Returns what the last window said."""
+        self.calls = []
+
+        def run(command, **_):
+            self.calls.append(command[0].rsplit("/")[-1])
+            stuck = command[-1] == self.stuck
+            if command[0].endswith("gio") and not stuck:
+                shutil.rmtree(command[-1])
+            return Mock(returncode=int(stuck) or self.codes.get(self.calls[-1], 0), stdout=b"install ok installed")
+        Versions().save(leave=leave or None)
+        with patch.object(desktop_app.subprocess, "run", run), patch.object(desktop_app, "window") as window, \
+                patch.object(desktop_app, "holding"), patch.object(desktop_app, "timer_uses", lambda *a: a in self.uses), \
+                patch.object(desktop_app, "drop_keys", return_value=["Kalshi"]) as self.keys:
+            desktop_app.uninstall()
+        return window.call_args[0][-1]
+
+    def installed(self):
+        self.codes, self.uses, self.stuck, self.records = {}, [], None, self.home / "records"
+        self.records.mkdir(exist_ok=True)
+        (self.records / "oracle.sqlite3").write_text("x")
+        Versions().add(1, {"oracle.py": (b"", False)}, "")
+        Versions().save(current=1, home=str(self.records))
+        desktop_app.start_at_login(True)
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_uninstall_keeps_the_records_and_the_keys(self):
+        self.installed()
+        said = self.leave(records="keep", keys=False)
+        self.assertIn(str(self.records), said)
+        self.assertTrue((self.records / "oracle.sqlite3").exists())
+        self.assertFalse(desktop_app.login_entry().exists() or Versions().slots.exists() or Versions().state())
+        self.keys.assert_not_called()
+        self.assertNotIn("gio", self.calls)
+        self.assertEqual(desktop_app.candidates(Versions(), {}), [self.records.resolve()])  # Found again later
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_uninstall_everything(self):
+        self.installed()
+        said = self.leave(records="delete", keys=True)
+        self.assertIn("Trash", said)
+        self.assertIn("could not be removed: Kalshi", said)
+        self.assertFalse(self.records.exists() or Versions().folder.exists())
+        self.keys.assert_called_once_with()
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_uninstall_says_where_each_folder_is(self):
+        self.installed()
+        self.stuck = str(Versions().folder)
+        said = self.leave(records="delete", keys=False)
+        self.assertIn("Your records are in the Trash", said)
+        self.assertIn(f"still in\n{Versions().folder}", said)
+        self.assertNotIn(str(self.records), said)
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_a_weather_watch_in_a_terminal_keeps_the_records(self):
+        import field55
+        self.installed()
+        watch = self.records / "forward55/watch"
+        watch.mkdir(parents=True, mode=0o700)
+        (self.records / "forward55").chmod(0o700)
+        with field55.guard(watch), self.assertRaisesRegex(Problem, "weather study"):
+            self.leave(records="delete", keys=False)
+        self.assertTrue((self.records / "oracle.sqlite3").exists())
+
+    def test_every_copy_of_a_key_is_removed(self):
+        import connections
+        places, refuse, chosen = ["store", "folder"], set(), []
+
+        def dispatch(action, payload):
+            if action == "connectionChoose":
+                chosen.append(payload["use"])
+            elif action == "connectionRemove":
+                if payload["service"] in refuse:
+                    raise connections.Refused("no")
+                places.remove(chosen.pop() if chosen else places[0])
+            states = [("kalshi", "Kalshi", places), ("alpaca", "Alpaca", ["store"] if refuse else [])]
+            return {"services": [{"service": s, "name": n, "state": "attention" if p else "none", "where": None, "copies": list(p) if s == "kalshi" else []}
+                                 for s, n, p in states]}
+        with patch.object(connections, "Connections") as desk:
+            desk.return_value.dispatch.side_effect = dispatch
+            self.assertEqual(desktop_app.drop_keys(), [])
+            self.assertEqual(places, [])
+            refuse.add("alpaca")
+            self.assertEqual(desktop_app.drop_keys(), ["Alpaca"])
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_uninstall_stops_before_it_removes_anything(self):
+        self.installed()
+        whole = lambda: self.records.exists() and Versions().check(1) and desktop_app.login_entry().exists()
+        for codes, uses, words in (({"pkexec": 126}, [], "password"), ({"pkexec": 100}, [], "could not remove"),
+                                   ({}, [(Versions().slot(1),)], "weather study"), ({}, [(self.records, "--home")], "weather study")):
+            self.codes, self.uses = codes, uses
+            with self.subTest(words), self.assertRaisesRegex(Problem, words):
+                self.leave(records="delete", keys=True)
+            self.assertTrue(whole())
+            self.keys.assert_not_called()
+        self.codes, self.uses = {}, []
+        with self.assertRaisesRegex(Problem, "Settings page"):
+            self.leave()  # Nobody pressed Uninstall.
+        (self.records / ".git").mkdir()
+        with self.assertRaisesRegex(Problem, "other files"):
+            self.leave(records="delete", keys=False)
+        self.assertTrue(whole())
 
     def test_other_programs_entries_are_left_alone(self):
         folder = self.home / "d/applications"

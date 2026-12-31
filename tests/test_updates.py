@@ -292,6 +292,14 @@ class PressTests(unittest.TestCase):
         self.do("appBack", version=1, endTest=False)
         self.assertEqual((self.versions.state()["wish"], self.server.leaving), (1, store.SWITCH))
 
+    def test_uninstall_needs_a_second_answer_to_delete(self):
+        for payload in ({"records": "delete", "confirm": ""}, {"records": "keep", "confirm": "delete"}, {"records": "", "confirm": ""}):
+            with self.subTest(payload), self.assertRaises(Problem):
+                self.do("appUninstall", keys=False, **payload)
+        self.assertEqual(self.server.leaving, 0)
+        self.do("appUninstall", keys=True, records="keep", confirm="")
+        self.assertEqual((self.server.leaving, self.versions.state()["leave"]), (store.UNINSTALL, {"records": "keep", "keys": True}))
+
     def test_the_daily_look(self):
         self.app._stop = MagicMock()
         looks = lambda n: setattr(self.app._stop.wait, "side_effect", [False] * n + [True]) or self.app._loop()

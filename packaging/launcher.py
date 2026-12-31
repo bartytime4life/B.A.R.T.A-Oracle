@@ -87,7 +87,12 @@ def main():
             if "problem" in found:
                 say(found["problem"])
         elif code == UNINSTALL:
-            return step(slot(now["current"]), "uninstall").get("problem")
+            found = step(slot(now["current"]), "uninstall")
+            if "problem" not in found:
+                return None
+            say(found["problem"])
+            if not (slot(now["current"]) / "oracle.py").is_file():
+                return None
         else:
             return None
         options = []  # Show the owner how it went.

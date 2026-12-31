@@ -133,7 +133,7 @@ class Versions:
         return found if type(found) is dict and type(found.get("current")) is int and type(found.get("home")) is str else {}
 
     def save(self, **changes) -> dict:
-        state = {"format": 1, "previous": None, "proven": True, "heads": {}, "wish": None, "last": None, **self.state(), **changes}
+        state = {"format": 1, "previous": None, "proven": True, "heads": {}, "wish": None, "leave": None, "last": None, **self.state(), **changes}
         write_safely(self.folder / "state.json", state)
         return state
 
@@ -356,13 +356,17 @@ def holding(home, wait=60):
         yield
 
 
-def timer_uses(folder) -> bool:
-    """Whether the weather timer runs from this folder. If that can't be told, assume it does."""
+def timer_uses(folder, option="") -> bool:
+    """Whether the weather timer runs from this folder, or has it as an option. If that can't be told, assume it does."""
     if not Path("/run/systemd/system").exists():
         return False  # No timers here at all
     try:
-        shown = subprocess.run(["/usr/bin/systemctl", "--user", "show", TIMER, "--property=ExecStart"],
-                               capture_output=True, timeout=10, check=False)
+        run, timer = (subprocess.run(["/usr/bin/systemctl", "--user", "show", unit, f"--property={part}"],
+                                     capture_output=True, timeout=10, check=False)
+                      for unit, part in ((TIMER, "ExecStart"), (TIMER.replace(".service", ".timer"), "ActiveState")))
     except (OSError, subprocess.SubprocessError):
         return True
-    return shown.returncode != 0 or f"{folder}/" in shown.stdout.decode("utf-8", "replace")
+    command = run.stdout.decode("utf-8", "replace")
+    if run.returncode or timer.returncode or "field55.py" not in command and b"=active" in timer.stdout:
+        return True
+    return f"{option} {folder} " in command if option else f"{folder}/" in command
