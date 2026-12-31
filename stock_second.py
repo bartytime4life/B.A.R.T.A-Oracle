@@ -24,6 +24,7 @@ class Second:
     def __init__(self, home, ours, keep, setting=SETTING):
         """`ours(folder)` lists (time, path) of this record's automatic copies in a folder, oldest first."""
         self.home, self._ours, self._keep, self._setting = Path(home), ours, keep, setting
+        self.same = lambda folder: None  # Refuses, with a ValueError, a folder with copies of a record that was lost since
         self._lock = threading.Lock()  # For the setting only. A folder that hangs never holds it.
 
     def status(self) -> dict | None:
@@ -45,16 +46,23 @@ class Second:
 
     def choose(self, text, copies):
         """Send the newest copy first. The folder is kept only if that worked."""
+        self.keep(self.place(text, copies))
+
+    def place(self, text, copies=None) -> dict:
+        """Check a folder and, with copies, send the newest one. It returns the setting without saving it."""
         folder = Path(text.strip()).expanduser()
         if not folder.is_absolute():
             raise ValueError("Enter the full path of a folder, such as /media/you/drive/oracle.")
         try:
             self._check(folder, known=False)
-            at = self._put(folder, copies)
+            at = self._put(folder, copies) if copies else 0
         except OSError as problem:
             raise ValueError("The folder was not saved. " + self._words(problem)) from None
+        return {"folder": str(folder), "at": at, "problem": ""}
+
+    def keep(self, setting):
         with self._lock:
-            self._save({"folder": str(folder), "at": at, "problem": ""})
+            self._save(setting)
 
     def forget(self):
         """Copies already sent stay where they are."""
@@ -89,6 +97,7 @@ class Second:
             raise ValueError(SAME)
         if known and not self._ours(folder):
             raise ValueError(EMPTY)
+        self.same(folder)
 
     def _put(self, folder, copies) -> int:
         at, source = copies[-1]
