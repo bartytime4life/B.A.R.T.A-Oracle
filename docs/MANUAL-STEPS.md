@@ -28,7 +28,7 @@ In a normal week the managed account asks for one thing: **Approve** or **Reject
 | Data discovery | Private price file | Kept in the archive, for the same reason |
 | Data discovery | Discovery report | Kept in the archive. It belongs to a finished study. |
 
-Restoring a backup is done by copying a file while Oracle is stopped. [How to restore](MANAGED.md#records-and-backups).
+After a lost disk, one window brings all records back from the second copies. [How to bring them back](MANAGED.md#bring-your-records-back). Restoring one of your own backups is done by copying a file while Oracle is stopped. [How to restore](MANAGED.md#records-and-backups).
 
 ## Pages you load yourself
 

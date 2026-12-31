@@ -13,6 +13,8 @@ Use encrypted private storage. Keep one writer per home. Choose a private local 
 | Public weather receipts | Station journal backup | [Verify the tip and restore into a new private home](../FORWARD55.md#receipt-design-and-recovery) |
 | Offline reader | Export before leaving | An export cannot restore a database |
 
+On the Linux desktop, one folder on another drive can hold checked copies of all five records, and one window brings them back: [second copies of all records](../MANAGED.md#second-copies-of-all-records).
+
 ## Safe rehearsal
 
 Use a fictional ledger. Save a receipt separately, close the writer, verify a copy and restore only into an unused directory. Point a separate launch at that directory. Check the share count, stop, cash and latest record against the receipt. Keep both copies if anything differs. Never replay a pending approval. For an automated rehearsal use the [core tests](../../tests/test_core.py).

@@ -1,4 +1,4 @@
-"""A second place for the automatic copies of the real price account, in a folder the owner chose.
+"""A second place for the automatic copies of one record, in a folder the owner chose.
 
 Only copies that already passed their check are sent, byte for byte. The folder must be on another file
 system than Oracle's own, and that is checked again every time: without its drive, the folder of a USB
@@ -21,22 +21,22 @@ EMPTY = "The folder for the second copy no longer holds the earlier copies, so i
 
 
 class Second:
-    def __init__(self, home, ours, keep):
-        """`ours(folder)` lists (time, path) of Oracle's automatic copies in a folder, oldest first."""
-        self.home, self._ours, self._keep = Path(home), ours, keep
+    def __init__(self, home, ours, keep, setting=SETTING):
+        """`ours(folder)` lists (time, path) of this record's automatic copies in a folder, oldest first."""
+        self.home, self._ours, self._keep, self._setting = Path(home), ours, keep, setting
         self._lock = threading.Lock()  # For the setting only. A folder that hangs never holds it.
 
     def status(self) -> dict | None:
         """The folder, the time of the newest copy there, and the last problem. It never touches the folder."""
         try:
-            d = json.loads((self.home / SETTING).read_text(encoding="utf-8"))
+            d = json.loads((self.home / self._setting).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
         good = isinstance(d, dict) and set(d) == {"folder", "at", "problem"} and all(isinstance(d[k], str) for k in ("folder", "problem"))
         return d if good and type(d["at"]) is int else None
 
     def _save(self, d):
-        path = self.home / SETTING
+        path = self.home / self._setting
         part = path.with_suffix(".part")
         part.unlink(missing_ok=True)
         with os.fdopen(os.open(part, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
@@ -59,7 +59,7 @@ class Second:
     def forget(self):
         """Copies already sent stay where they are."""
         with self._lock:
-            (self.home / SETTING).unlink(missing_ok=True)
+            (self.home / self._setting).unlink(missing_ok=True)
 
     def send(self, copies) -> bool:
         """Send the newest copy unless it is there already. Returns whether it is there now."""

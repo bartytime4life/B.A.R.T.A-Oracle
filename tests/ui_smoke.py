@@ -1,6 +1,6 @@
 """Optional full UI exercise. Only uses an isolated temp home and browser profile."""
 from pathlib import Path
-import datetime, os, re, sys, tempfile, threading, json
+import contextlib, datetime, os, re, sys, tempfile, threading, json
 from time import perf_counter, sleep, time
 from unittest.mock import Mock, patch
 from playwright.sync_api import sync_playwright, expect
@@ -541,6 +541,7 @@ def check_real_prices(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
 
 def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
     """A pretend month on the first page. Prices, sources, keys and the AI are stand-ins."""
+    from record_files import LEDGERS
     from stock_job import Job
     from stock_paper import StockPaper
     from stock_prices import stamp
@@ -656,18 +657,29 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.fill('#deSecond [name="folder"]', tmp)
             p.click('#deSecond [type="submit"]')
             expect(p.locator("#deNotice")).to_contain_text("on the same disk as Oracle")
-            with tempfile.TemporaryDirectory() as drive, patch.multiple(server.market.second, _check=lambda *_, **_k: None, _put=lambda *_: at(1, 4)):
-                p.fill('#deSecond [name="folder"]', drive)
+            other = tempfile.TemporaryDirectory()
+            seconds = [server.copies.second(k) for k in LEDGERS]
+            with contextlib.ExitStack() as stack:
+                for one in seconds:
+                    stack.enter_context(patch.object(one, "_check", lambda *_, **_k: None))
+                p.fill('#deSecond [name="folder"]', other.name)
                 p.click('#deSecond [type="submit"]')
-                expect(p.locator("#deNotice")).to_contain_text("Second copy saved and checked")
-                expect(p.locator("#deActivity")).to_contain_text("Newest second copy: Jan 4, 10:00 AM")
-            server.market.job_second()
+                expect(p.locator("#deNotice")).to_contain_text("Second copies saved and checked")
+                expect(p.locator("#deCopies")).to_contain_text(re.compile("(Furthest behind|The oldest): the .*, copied Jan 4, 10:00 AM"))
+            other.cleanup()
+            for one in seconds:
+                one.send([(at(1, 4), Path(tmp))])
             look()
-            expect(p.locator("#deActivity .red")).to_contain_text("could not be reached")
+            expect(p.locator("#deCopies .red")).to_contain_text("could not be reached")
+            expect(p.locator('[data-key="second"]')).to_contain_text("not encrypted")
             p.click('[data-key="second"] summary')
             fits("second")
+            with patch("record_copies.subprocess.Popen") as opened:
+                p.click("#deRestore")
+                expect(p.locator("#deNotice")).to_contain_text("A separate window is open")
+            assert opened.call_count == 1
             p.click("#deSecondOff")
-            expect(p.locator("#deActivity")).to_contain_text("Second copy · not set up")
+            expect(p.locator("#deCopies")).to_contain_text("Second copy · not set up")
 
             # A week without a view. The price moves before one approval, and one order expires.
             clock.return_value = at(1, 5)

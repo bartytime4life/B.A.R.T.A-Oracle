@@ -26,6 +26,7 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
+from record_copies import Copies
 from stock_feed import Alpaca, Eodhd
 from stock_job import Job
 from stock_paper import StockPaper
@@ -242,6 +243,10 @@ class Handler(BaseHTTPRequestHandler):
                     if desk is None:
                         return self._error(403, "Real prices are only available in the Linux desktop app.")
                 result = desk.dispatch(action, payload)
+            elif action in ("recordCopies", "recordCopyFolder", "recordRestore"):
+                if self.server.copies is None:
+                    return self._error(403, "Copies on another drive are only available in the Linux desktop app.")
+                result = self.server.copies.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
                 result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
@@ -346,6 +351,7 @@ class OracleServer(ThreadingHTTPServer):
             self.managed = StockPaper(self.fleet_home, public=public)
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
+            self.copies = Copies(self) if kalshi_balance is True else None
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
@@ -365,6 +371,7 @@ class OracleServer(ThreadingHTTPServer):
             from linux_desktop import notify, notify_help
             self.job = Job(self.market, notify, notify_help)
             self.job.start()
+            self.copies.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)
@@ -374,6 +381,8 @@ class OracleServer(ThreadingHTTPServer):
             self.app.close()
         if getattr(self, "job", None) is not None:
             self.job.close()
+        if getattr(self, "copies", None) is not None:
+            self.copies.close()
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()

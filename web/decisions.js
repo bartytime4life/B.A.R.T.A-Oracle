@@ -20,7 +20,7 @@ function decisions() {
     return;
   }
   const real = document.body.dataset.kalshiBalance === "yes";  // The desktop app has the real price account.
-  const ask = (action, payload = {}) => api(action, real ? { ...payload, prices: "real" } : payload);
+  const ask = (action, payload = {}) => api(action, real && action.startsWith("managed") ? { ...payload, prices: "real" } : payload);
   main.insertAdjacentHTML("beforeend", `<div id="decisions" class="stack">
     <div id="deBar" class="split"></div><div id="deNew"></div>
     <p id="deNotice" class="note" role="status">Opening the account…</p>
@@ -31,7 +31,7 @@ function decisions() {
   const when = seconds => minute.format(new Date(seconds * 1000)) + " New York time";
   const cash = (cents, n = 2) => usd(cents / 100, n), shares = n => `${num(n, 0)} ${n === 1 ? "share" : "shares"}`;
   const open = new Set();
-  let working = false, seen = "", keys = null, model = null, typed = null, timer = 0, first = true;
+  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, timer = 0, first = true;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -65,6 +65,7 @@ function decisions() {
     let s;
     try {
       s = await ask("managedStatus");
+      if (real) copies = await ask("recordCopies");
     } catch (err) {
       if (view.isConnected && !working) say(words(err), true);
       timer = setTimeout(load, 20000);
@@ -73,7 +74,7 @@ function decisions() {
     if (!view.isConnected || working) return;
     clearTimeout(timer);
     timer = setTimeout(load, s.live ? 3000 : 20000);
-    const now = JSON.stringify({ ...s, now: 0, live: 0 });
+    const now = JSON.stringify([{ ...s, now: 0, live: 0 }, { ...copies, now: 0 }]);
     showLive(s);
     if (force || now !== seen && !body.contains(document.activeElement?.closest("form"))) {
       if (first) say("");
@@ -264,11 +265,23 @@ function decisions() {
       ${rows.length > 5 ? `<details data-key="past"><summary>Earlier · ${rows.length - 5}</summary><div class="stack">${rows.slice(5).join("")}</div></details>` : ""}</section>` : "";
   }
 
-  function second(d) {
-    return `<details data-key="second"><summary>Second copy · ${d ? esc(d.folder) : "not set up"}</summary>
-        <p>Oracle can also keep its copies in a folder on another drive or computer. They hold the pretend account's record, never a key.</p>
-        <form id="deSecond" class="row"><label>Folder <input name="folder" maxlength="1000" required autocomplete="off" spellcheck="false" placeholder="/media/you/drive/oracle" value="${esc(d?.folder || "")}"></label>
-          <button type="submit">Save and copy now</button>${d ? '<button type="button" id="deSecondOff">Stop second copies</button>' : ""}</form></details>`;
+  // Where the second copies of all records are, and which one is furthest behind.
+  function second() {
+    if (!copies) return "";
+    const d = copies, last = d.behind || d.records.reduce((a, r) => r.at < a.at ? r : a, d.records[0]);
+    const line = !d.folder ? "Not set up. If this computer’s disk fails, every record is lost."
+      : d.problem ? d.problem : d.behind ? "" : "Nothing was saved since the last copies.";
+    const age = d.folder ? last.at === null ? `The ${last.name} has no copy there yet.` : `${d.behind ? "Furthest behind" : "The oldest"}: the ${last.name}, copied ${when(last.at)}.` : "";
+    return `<section class="card stack" id="deCopies"><h2>Copies of your records</h2>
+      <p class="${d.problem ? "red" : ""}">${esc(line)} ${esc(age)}</p>
+      <details data-key="second"><summary>Second copy · ${d.folder ? esc(d.folder) : "not set up"}</summary>
+        <p>Choose a folder on another drive or a connected share, once. Oracle copies every record there: ${esc(d.records.map(r => r.name).join(", "))}. It looks every half hour and copies what changed, at most every six hours.</p>
+        <p>The copies are not encrypted, and the main ledger may hold notes you wrote. Anyone who can open that folder can read them. They never hold a key.</p>
+        <form id="deSecond" class="row"><label>Folder <input name="folder" maxlength="1000" required autocomplete="off" spellcheck="false" placeholder="/media/you/drive/oracle" value="${esc(d.folder || "")}"></label>
+          <button type="submit">Save and copy now</button>${d.folder ? '<button type="button" id="deSecondOff">Stop second copies</button>' : ""}</form>
+        <h3>After a lost or damaged disk</h3>
+        <p>Oracle can bring all records back from such a folder. A window asks for the folder first. Nothing here is deleted.</p>
+        <div><button type="button" id="deRestore">Bring records back…</button></div></details></section>`;
   }
 
   function activity(s) {
@@ -284,9 +297,8 @@ function decisions() {
       .sort((a, b) => a[0] < b[0] ? 1 : -1).map(r => r[1]);
     return `<section class="card stack" id="deActivity"><h2>What Oracle did</h2>
       <p>${s.job.copied ? `Last automatic copy of this record: ${when(s.job.copied)}.` : "No automatic copy of this record yet."}</p>
-      ${s.job.second ? `<p class="${s.job.second.problem ? "red" : ""}">${s.job.second.problem ? esc(s.job.second.problem) + " " : ""}Newest second copy: ${when(s.job.second.at)}.</p>` : ""}${rows.slice(0, 6).join("")}
-      ${rows.length > 6 ? `<details data-key="older"><summary>Earlier · ${rows.length - 6}</summary>${rows.slice(6).join("")}</details>` : ""}
-      ${second(s.job.second)}</section>`;
+      ${rows.slice(0, 6).join("")}
+      ${rows.length > 6 ? `<details data-key="older"><summary>Earlier · ${rows.length - 6}</summary>${rows.slice(6).join("")}</details>` : ""}</section>`;
   }
 
   function render(s) {
@@ -298,6 +310,7 @@ function decisions() {
       ${!real && !s.setup ? '<section class="card stack"><h2>No account yet</h2><p>Practice with invented prices under Managed account. Real prices and weekly work need the Linux desktop app.</p></section>' : ""}
       ${s.waiting.length ? [...s.waiting].reverse().map(o => card(s, o)).join("") : nothing(s)}
       ${s.setup ? compare(s) + past(s) + activity(s) : ""}
+      ${second()}
       <details class="card stack" data-key="self"><summary>Do it yourself</summary>
         <p>Check prices, ask the AI, make a plan, write your own order, back up or start over.</p>
         <div><button type="button" id="deManual">Open Managed account</button></div></details>`;
@@ -339,9 +352,10 @@ function decisions() {
     if ($("#deSecond")) $("#deSecond").onsubmit = e => {
       e.preventDefault();
       e.stopPropagation();
-      send("managedCopyFolder", { folder: e.target.elements.folder.value }, () => "Second copy saved and checked. Oracle now keeps that folder up to date.");
+      send("recordCopyFolder", { folder: e.target.elements.folder.value }, () => "Second copies saved and checked. Oracle now keeps that folder up to date.");
     };
-    if ($("#deSecondOff")) $("#deSecondOff").onclick = () => send("managedCopyFolder", { folder: "" }, () => "Second copies are off. Copies already there were left alone.");
+    if ($("#deRestore")) $("#deRestore").onclick = () => send("recordRestore", {}, () => "A separate window is open. Choose the folder there.");
+    if ($("#deSecondOff")) $("#deSecondOff").onclick = () => send("recordCopyFolder", { folder: "" }, () => "Second copies are off. Copies already there were left alone.");
     body.querySelectorAll(".deCard").forEach(el => {
       const id = Number(el.dataset.id);
       el.querySelector('[data-do="approve"]').onclick = () => {
