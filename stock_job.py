@@ -86,6 +86,7 @@ class Runs:
 class Job:
     """One thread. It wakes a few times a minute and starts the day's work when it is due."""
     WAKE = 15
+    _copy_wait = 0
 
     def __init__(self, desk, tell=lambda count: None):
         self.desk, self.tell = desk, tell
@@ -100,10 +101,20 @@ class Job:
 
     def _loop(self):
         while not self._stop.wait(self.WAKE):
-            try:
-                self.tick()
-            except Exception as problem:  # Say what kind, never the details, and try again at the next wake.
-                print(f"Oracle's weekly work was interrupted ({type(problem).__name__}).", file=sys.stderr)
+            for work in (self.tick, self.copy):
+                try:
+                    work()
+                except Exception as problem:  # Say what kind, never the details, and try again at a later wake.
+                    print(f"Oracle's weekly work was interrupted ({type(problem).__name__}).", file=sys.stderr)
+
+    def copy(self) -> bool:
+        """Keep a checked copy of the record. It only looks every half hour, also while the market is closed."""
+        desk = self.desk
+        now = desk.now()
+        if now < self._copy_wait or quiet(now) or not self.desk.path.exists():
+            return False
+        self._copy_wait = now + RETRY
+        return desk.job_copy()
 
     def tick(self) -> bool:
         now = self.desk.now()

@@ -259,7 +259,7 @@ function decisions() {
   }
 
   function activity(s) {
-    if (!s.job || !s.job.runs.length && !s.job.missed.length) return "";
+    if (!s.job || !s.job.on && !s.job.runs.length && !s.job.missed.length) return "";
     const said = r => r.steps.map(([step, result, text]) => {
       const p = s.plans[r.plan], more = step === "scores" && result === "done" ? text === "0" ? "none due" : `${text} scored`
         : step === "orders" && result === "done" ? text === "0" ? p?.notes.join(" ") || `none needed, every fund is within ${p?.small ?? 2} points of its target` : `${text} written` : text;
@@ -269,7 +269,8 @@ function decisions() {
         <p><small>Started ${when(r.started)}${r.ended ? `, ended ${when(r.ended)}` : ""}</small></p>${r.steps.length ? lines(said(r)) : "<p>No steps were saved, because Oracle closed before the end.</p>"}</details>`]),
       ...s.job.missed.map(m => [m.day + "~", `<p><b>${date(m.day, true)} · Missed week</b> · ${missedWhy[m.why]} It is never filled in.</p>`])]
       .sort((a, b) => a[0] < b[0] ? 1 : -1).map(r => r[1]);
-    return `<section class="card stack" id="deActivity"><h2>What Oracle did</h2>${rows.slice(0, 6).join("")}
+    return `<section class="card stack" id="deActivity"><h2>What Oracle did</h2>
+      <p>${s.job.copied ? `Last automatic copy of this record: ${when(s.job.copied)}.` : "No automatic copy of this record yet."}</p>${rows.slice(0, 6).join("")}
       ${rows.length > 6 ? `<details data-key="older"><summary>Earlier · ${rows.length - 6}</summary>${rows.slice(6).join("")}</details>` : ""}</section>`;
   }
 
