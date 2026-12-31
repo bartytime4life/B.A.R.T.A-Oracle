@@ -181,6 +181,7 @@ class EntryTests(unittest.TestCase):
         Versions().save(current=1, home=str(self.records))
         desktop_app.start_at_login(True)
 
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
     def test_uninstall_keeps_the_records_and_the_keys(self):
         self.installed()
         said = self.leave(records="keep", keys=False)
@@ -191,6 +192,7 @@ class EntryTests(unittest.TestCase):
         self.assertNotIn("gio", self.calls)
         self.assertEqual(desktop_app.candidates(Versions(), {}), [self.records.resolve()])  # Found again later
 
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
     def test_uninstall_everything(self):
         self.installed()
         said = self.leave(records="delete", keys=True)
@@ -199,6 +201,7 @@ class EntryTests(unittest.TestCase):
         self.assertFalse(self.records.exists() or Versions().folder.exists())
         self.keys.assert_called_once_with()
 
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
     def test_uninstall_stops_before_it_removes_anything(self):
         self.installed()
         whole = lambda: self.records.exists() and Versions().check(1) and desktop_app.login_entry().exists()
