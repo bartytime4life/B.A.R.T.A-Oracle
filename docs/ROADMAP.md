@@ -22,7 +22,7 @@ The studies below stay as a research archive. New studies come after this work u
 
 ## Expansion signals
 
-[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. SEC figures and events [matched the filings](NEWS.md#live-checks) for three companies. The last documented attempts did not save counts. Per-carrier holds are implemented. A fresh operator check remains open. The study below found no forecasting value in capital spending.
+[Expansion signals](NEWS.md#expansion-signals) shows first-filed annual figures, a year of grouped filings and truck counts for [ten carriers](FLEET.md#carriers). There is no score. SEC figures and events [matched the filings](NEWS.md#live-checks) for three companies. The first [truck counts](FLEET.md) were saved for all ten on December 31, 2026, and four were compared with their federal pages. Growth needs a later form to compare. The study below found no forecasting value in capital spending.
 
 ## Investment and revenue study · failed
 

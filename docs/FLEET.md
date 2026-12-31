@@ -48,7 +48,9 @@ If a carrier is missing, listed twice, has an unreadable field, fails its identi
 
 The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit. If Oracle rejects the reply, the page names the check that failed. The reason is saved with the attempt and never quotes the reply. For an unreadable form date it gives only the shape, with 9 for a digit and A for a letter.
 
-Form dates are read year first, as `20250707`, `20250707 1200` or `2025-07-07`, with or without a time. Other orders are refused, because month and day could be swapped. On December 31, 2026 one approved live check reached the registry but loaded no counts: Oracle then accepted only `20250707 1200`, and none of the ten dates matched. The format the registry sent was not saved. No live check has loaded counts yet.
+Form dates are read year first, as `20250707`, `20250707 1200` or `2025-07-07`, with or without a time. Other orders are refused, because month and day could be swapped. On December 31, 2026 a live check loaded no counts, because Oracle then accepted only `20250707 1200` and none of the ten dates matched.
+
+Later that day one check with this fix saved the first counts for all ten carriers. Trucks, drivers and form dates for ODFL, JBHT, SAIA and XPO matched their federal pages. The other six were not compared. This is a single reading, so it shows no growth or shrinkage yet. The forms of ARCB, JBHT, KNX and WERN were more than a year old, and a change from such a form is marked **Stale form**.
 
 ### Offline delivery
 
