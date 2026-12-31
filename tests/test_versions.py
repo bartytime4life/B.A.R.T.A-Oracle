@@ -163,9 +163,10 @@ class EntryTests(unittest.TestCase):
 
         def run(command, **_):
             self.calls.append(command[0].rsplit("/")[-1])
-            if command[0].endswith("gio"):
+            stuck = command[-1] == self.stuck
+            if command[0].endswith("gio") and not stuck:
                 shutil.rmtree(command[-1])
-            return Mock(returncode=self.codes.get(self.calls[-1], 0), stdout=b"install ok installed")
+            return Mock(returncode=int(stuck) or self.codes.get(self.calls[-1], 0), stdout=b"install ok installed")
         Versions().save(leave=leave or None)
         with patch.object(desktop_app.subprocess, "run", run), patch.object(desktop_app, "window") as window, \
                 patch.object(desktop_app, "holding"), patch.object(desktop_app, "timer_uses", lambda *a: a in self.uses), \
@@ -174,7 +175,7 @@ class EntryTests(unittest.TestCase):
         return window.call_args[0][-1]
 
     def installed(self):
-        self.codes, self.uses, self.records = {}, [], self.home / "records"
+        self.codes, self.uses, self.stuck, self.records = {}, [], None, self.home / "records"
         self.records.mkdir(exist_ok=True)
         (self.records / "oracle.sqlite3").write_text("x")
         Versions().add(1, {"oracle.py": (b"", False)}, "")
@@ -200,6 +201,47 @@ class EntryTests(unittest.TestCase):
         self.assertIn("could not be removed: Kalshi", said)
         self.assertFalse(self.records.exists() or Versions().folder.exists())
         self.keys.assert_called_once_with()
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_uninstall_says_where_each_folder_is(self):
+        self.installed()
+        self.stuck = str(Versions().folder)
+        said = self.leave(records="delete", keys=False)
+        self.assertIn("Your records are in the Trash", said)
+        self.assertIn(f"still in\n{Versions().folder}", said)
+        self.assertNotIn(str(self.records), said)
+
+    @unittest.skipUnless(LINUX, "The installed app is for Linux")
+    def test_a_weather_watch_in_a_terminal_keeps_the_records(self):
+        import field55
+        self.installed()
+        watch = self.records / "forward55/watch"
+        watch.mkdir(parents=True, mode=0o700)
+        (self.records / "forward55").chmod(0o700)
+        with field55.guard(watch), self.assertRaisesRegex(Problem, "weather study"):
+            self.leave(records="delete", keys=False)
+        self.assertTrue((self.records / "oracle.sqlite3").exists())
+
+    def test_every_copy_of_a_key_is_removed(self):
+        import connections
+        places, refuse, chosen = ["store", "folder"], set(), []
+
+        def dispatch(action, payload):
+            if action == "connectionChoose":
+                chosen.append(payload["use"])
+            elif action == "connectionRemove":
+                if payload["service"] in refuse:
+                    raise connections.Refused("no")
+                places.remove(chosen.pop() if chosen else places[0])
+            states = [("kalshi", "Kalshi", places), ("alpaca", "Alpaca", ["store"] if refuse else [])]
+            return {"services": [{"service": s, "name": n, "state": "attention" if p else "none", "where": None, "copies": list(p) if s == "kalshi" else []}
+                                 for s, n, p in states]}
+        with patch.object(connections, "Connections") as desk:
+            desk.return_value.dispatch.side_effect = dispatch
+            self.assertEqual(desktop_app.drop_keys(), [])
+            self.assertEqual(places, [])
+            refuse.add("alpaca")
+            self.assertEqual(desktop_app.drop_keys(), ["Alpaca"])
 
     @unittest.skipUnless(LINUX, "The installed app is for Linux")
     def test_uninstall_stops_before_it_removes_anything(self):

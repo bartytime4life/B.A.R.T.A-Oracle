@@ -219,8 +219,9 @@ def removable(versions, home, records):
         need(not timer_uses(versions.slot(number)), "The weather study runs from this installed version, so removing Oracle would end it. "
              "Stop the study in Forecast center first. Nothing was removed.")
     if records:
-        need(not timer_uses(home, "--home"), "The weather study saves its readings in your records folder, so deleting it would end the study. "
-             "Keep the records, or stop the study in Forecast center first. Nothing was removed.")
+        import field55
+        need(not timer_uses(home, "--home") and not field55.watching(home / "forward55"), "The weather study saves its readings in your records folder, so deleting it would end the study. "
+             "Keep the records, or stop the study first. Nothing was removed.")
         need(home.is_dir() and not home.is_symlink() and home not in (Path.home(), *Path.home().parents) and not (home / ".git").exists(),
              "Oracle's records share a folder with other files, so Oracle will not delete it. Nothing was removed.")
 
@@ -237,21 +238,27 @@ def drop_package():
 
 
 def drop_keys() -> list:
-    """Remove every saved key and the SEC contact. Returns the names of those that could not be removed."""
+    """Remove every saved key and the SEC contact. Returns the names of those that are still there."""
     from connections import Connections, Refused
-    left, desk = [], Connections()
+    desk = Connections()
+
+    def saved():
+        return [s for s in desk.dispatch("connections", {})["services"] if s["state"] != "none" and s["where"] != "environment"]
     try:
-        for service in desk.dispatch("connections", {})["services"]:
-            if service["state"] != "none" and service["where"] != "environment":
+        for _ in range(3):  # Kalshi's key can be in two places. Removing one leaves the other to choose.
+            for service in saved():
+                name = {"service": service["service"]}
                 try:
-                    desk.dispatch("connectionRemove", {"service": service["service"], "confirm": "remove"})
+                    if service["copies"]:
+                        desk.dispatch("connectionChoose", {**name, "use": service["copies"][0]})
+                    desk.dispatch("connectionRemove", {**name, "confirm": "remove"})
                 except Refused:
-                    left.append(service["name"])
+                    pass  # It is still listed below.
+        return [s["name"] for s in saved()]
     except Refused:
-        left.append("the saved keys")
+        return ["the saved keys"]
     finally:
         desk.close()
-    return left
 
 
 def uninstall() -> dict:
@@ -276,11 +283,11 @@ def uninstall() -> dict:
         for name in ("versions", "state.json", "updates.json"):
             path = versions.folder / name
             shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
-        if gone and all(subprocess.run(["/usr/bin/gio", "trash", "--", str(folder)], check=False, stdout=subprocess.DEVNULL).returncode == 0
-                        for folder in (home, versions.folder)):
-            said.append("Your records are in the Trash. Empty the Trash to delete them for good.")
-        elif gone:
-            said.append(f"Your records could not be moved to the Trash. They are still in\n{home}")
+        if gone:
+            for folder, what in ((home, "Your records"), (versions.folder, "Oracle's own copies of them")):
+                done = subprocess.run(["/usr/bin/gio", "trash", "--", str(folder)], check=False, stdout=subprocess.DEVNULL)
+                said.append(f"{what} are in the Trash. Empty the Trash to delete them for good." if done.returncode == 0
+                            else f"{what} could not be moved to the Trash. They are still in\n{folder}")
         else:
             said.append(f"Your records are still in\n{home}\nIf you install Oracle again, it will find them.")
             if versions.copies.is_dir():
