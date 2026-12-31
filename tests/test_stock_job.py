@@ -329,7 +329,7 @@ class HelpTests(JobCase):
         with patch.object(self.desk, "job_check", side_effect=slow):
             with self.assertRaises(KeyError):
                 self.job.tick()
-            self.now += 29 * 60
+            self.now += 20 * 60  # 11:00, outside the quiet minutes
             self.assertFalse(self.job.tick())
         self.assertEqual(len(self.found()["runs"]), 1)
 
