@@ -73,10 +73,17 @@ def old_entries() -> dict:
     return found
 
 
+def starts_at_login() -> bool:
+    try:
+        return MARKER in login_entry().read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return False
+
+
 def start_at_login(on):
     target = login_entry()
     if not on:
-        if target.exists() and MARKER in target.read_text(encoding="utf-8").splitlines():
+        if starts_at_login():
             target.unlink()
         return
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -108,6 +115,8 @@ def candidates(versions, entries) -> list:
         places.insert(0, Path(json.loads((versions.folder / "kept.json").read_text(encoding="utf-8"))["home"]))
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    if os.environ.get("ORACLE_HOME"):
+        places.append(Path(os.environ["ORACLE_HOME"]))
     for command in entries.values():
         if "--home" in command[:-1]:
             places.append(Path(command[command.index("--home") + 1]))
@@ -149,6 +158,7 @@ def first() -> dict:
             inspect(home)
         came = json.loads((ROOT.parent / "version.json").read_text(encoding="utf-8"))
         versions.add(came["version"], read_folder(ROOT), came["commit"])
+        write_safely(versions.folder / "kept.json", {"home": str(home)})  # If this stops halfway, the next try still finds them.
         at_login = any(path.parent.name == "autostart" for path in entries)
         aside = versions.folder / "old-entries"
         for path in entries:  # One Oracle in the menu, not two. The old entries are kept aside.
@@ -159,6 +169,23 @@ def first() -> dict:
         versions.save(current=came["version"], home=str(home))
         (versions.folder / "kept.json").unlink(missing_ok=True)
         return {"start": came["version"]}
+
+
+def repair() -> dict:
+    """The files of the running version are gone. Put back the ones that came with the package, if they are not older."""
+    versions = Versions()
+    came = json.loads((ROOT.parent / "version.json").read_text(encoding="utf-8"))
+    number, current = came["version"], versions.state()["current"]
+    need(number >= current, f"Version {label(current)} is missing on this computer, and the installed package is older. "
+                            "Install the newest package again. Your records are safe.")
+    with versions.alone():
+        versions.add(number, read_folder(ROOT), came["commit"])
+        if number != current:
+            versions.save(wish=number)
+    if number != current:
+        need(versions.switch() == number, "The new version could not be prepared. Your records are safe.")
+        versions.save(previous=None)
+    return {"start": number}
 
 
 # Steps between versions
@@ -184,6 +211,8 @@ def main() -> int:
                 print(json.dumps(probe(home)))
             case ["first"]:
                 print(json.dumps(first()))
+            case ["repair"]:
+                print(json.dumps(repair()))
             case ["switch"]:
                 print(json.dumps({"start": Versions().switch()}))
             case ["recover"]:

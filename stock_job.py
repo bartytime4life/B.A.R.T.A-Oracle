@@ -93,6 +93,7 @@ class Job:
         self.desk, self.tell, self.warn = desk, tell, warn
         self._wait, self._failures, self._looked = 0, ("", 0), None
         self._stop, self._thread = threading.Event(), None
+        self.gate = threading.Lock()  # Held while it works, and by an update that closes Oracle
 
     def start(self):
         self._thread = threading.Thread(target=self._loop, name="oracle-weekly", daemon=True)
@@ -105,7 +106,10 @@ class Job:
         while not self._stop.wait(self.WAKE):
             for work in (self.tick, self.copy):
                 try:
-                    work()
+                    with self.gate:
+                        if self._stop.is_set():
+                            return
+                        work()
                 except Exception as problem:  # Say what kind, never the details, and try again at a later wake.
                     print(f"Oracle's weekly work was interrupted ({type(problem).__name__}).", file=sys.stderr)
 

@@ -210,7 +210,9 @@ def run(args, server_type) -> int:
                 server.daemon_threads = False
                 server.service_actions = lambda: activation.poll(server.launch_url)
                 if here:
+                    from updates import Updates
                     here.prove()
+                    server.app = Updates(server, here)
                 if not args.no_browser and not open_dashboard(server.launch_url):
                     return alert("Could not open the local browser. Check the default browser and try again.")
                 print("Oracle is ready locally. Use Shut down Oracle to stop.", flush=True)

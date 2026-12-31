@@ -1,0 +1,122 @@
+"use strict";
+
+// The installed app: its version, updates and start at login. A press here is the only thing that starts a change.
+// Notes come from GitHub, so they are always shown as plain text.
+const changeSteps = { download: "Downloading the new version", check: "Trying the version on a copy of your records",
+  wait: "Waiting a few minutes for the weather study’s check to pass", switch: "Closing Oracle and changing the version" };
+const lastWords = {
+  changed: l => `Oracle now runs version ${l.name}. Your records were checked and are all there.`,
+  returned: l => `Version ${l.name} did not start, so Oracle went back to the one before it. Your records are unchanged.`,
+  stayed: l => `The version was not changed. ${l.words}`,
+};
+const reopening = "Oracle is closing and opens again in a new tab. You can close this one.";
+const clock = seconds => new Date(seconds * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+// Used by Settings and by the note on Decisions, so both work the same way.
+function versionDesk(box, draw, look = false) {
+  let timer = 0, leaving = false, busy = false;
+  async function run(action, payload = {}) {
+    clearTimeout(timer);
+    let s;
+    try {
+      s = await api(action, payload);
+    } catch (err) {
+      if (!box.isConnected) return;
+      if (leaving && err instanceof TypeError) return draw(null, reopening);
+      const text = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+      if (action === "appStatus") return draw(null, text);
+      return run("appStatus").then(() => { const p = box.querySelector(".apSaid"); if (p) p.textContent = text; });
+    }
+    if (!box.isConnected) return;
+    leaving = s.work?.step === "switch" || Boolean(s.work && leaving);
+    draw(s);
+    if (s.work) timer = setTimeout(run, 700, "appStatus");
+    else if (look && s.back?.fits === null) timer = setTimeout(run, 1000, "appLook");
+  }
+  // Only a real press counts, and a second one does nothing while the first is on its way.
+  const press = (el, action, payload) => {
+    if (el) el.onclick = async e => {
+      if (!e.isTrusted || busy) return;
+      busy = true;
+      box.querySelectorAll("button, input").forEach(b => { b.disabled = true; });
+      try { await run(action, payload); } finally { busy = false; }
+    };
+  };
+  return { run, press };
+}
+
+const working = w => `<div role="status"><p><b>${changeSteps[w.step]}</b>${w.step === "download" ? ` · ${w.done}%` : ""}</p>
+  <p>${w.step === "switch" ? reopening : "You can keep using Oracle until it closes. It opens again by itself."}</p></div>`;
+
+function newVersion(s) {
+  const n = s.new, ends = s.ends === n.id;
+  return `<h2>Version ${esc(n.name)} is ready</h2>
+    <div class="apNotes">${esc(n.notes.trim())}</div>
+    ${s.problem ? `<p class="red">${esc(s.problem)}</p>` : ""}
+    ${ends ? `<p class="gold"><b>This version would end the AI’s locked test.</b> It changes the AI or its rules, so the test you locked no longer fits. Its results stay in your record, but a new test starts from zero. You can also stay on this version for as long as you like.</p>` : ""}
+    ${s.wait ? `<p>${esc(s.wait)}</p>` : `<p>Oracle checks the download, tries it on a copy of your records, closes, and opens again. If the new version does not start, the old one comes back.</p>`}
+    <div class="row"><button type="button" class="${ends ? "danger" : "primary"}" data-ap="${ends ? "end" : "update"}" ${s.wait ? "disabled" : ""}>${ends ? "End the test and update" : "Update"}</button>
+      <button type="button" data-ap="later">Later</button></div><p class="apSaid red" role="status"></p>`;
+}
+
+function connectNew(box, desk, s) {
+  const on = name => box.querySelector(`[data-ap="${name}"]`), version = s.new?.id;
+  desk.press(on("update"), "appUpdate", { version, endTest: false });
+  desk.press(on("end"), "appUpdate", { version, endTest: true });
+  desk.press(on("later"), "appLater", { version });
+}
+
+// On the first page: a new version, a change on its way, or how the last one went.
+function versionNote(box) {
+  if (!connected || document.body.dataset.kalshiBalance !== "yes") return;
+  const desk = versionDesk(box, (s, text) => {
+    const show = s ? s.work || s.last || s.new && !s.new.later : text === reopening;
+    box.innerHTML = !show ? "" : `<section class="card stack" id="apNote">${!s ? `<p role="status">${text}</p>` : s.work ? working(s.work)
+      : s.last ? `<p role="status">${esc(lastWords[s.last.what](s.last))}</p><div><button type="button" data-ap="seen">OK</button></div>` : newVersion(s)}</section>`;
+    if (!s) return;
+    connectNew(box, desk, s);
+    desk.press(box.querySelector('[data-ap="seen"]'), "appSeen");
+  });
+  desk.run("appStatus");
+}
+
+function settingsPage() {
+  main.innerHTML = title("Settings", "Version, updates and start at login");
+  if (!connected || document.body.dataset.kalshiBalance !== "yes") {
+    main.innerHTML += '<section class="card stack"><h2>Not available here</h2><p>These settings belong to the installed Linux desktop app.</p></section>';
+    return;
+  }
+  main.insertAdjacentHTML("beforeend", '<div id="settings" class="stack"><p class="note" role="status">Opening…</p></div>');
+  const box = $("#settings");
+  const desk = versionDesk(box, (s, text) => {
+    if (!s) box.innerHTML = `<p class="note" role="status">${esc(text)}</p>`;
+    else if (!s.installed) box.innerHTML = `<section class="card stack"><h2>This copy runs from a folder</h2>
+      <p>It was not installed from the Oracle package, so it can’t update itself here. The Start guide explains how to install it with a click. Your records stay where they are.</p></section>`;
+    else show(s);
+  }, true);
+  desk.run("appStatus");
+
+  function show(s) {
+    const back = s.back, busy = s.work ? "disabled" : "", ends = back && s.ends === back.id;
+    box.innerHTML = `<section class="card stack" id="apVersion"><div class="split"><h2>Version ${esc(s.version)}</h2>${s.new || s.checkProblem || !s.checked ? "" : tag("Up to date", "glow")}</div>
+        ${s.last ? `<p>${esc(lastWords[s.last.what](s.last))}</p>` : ""}
+        ${s.work ? working(s.work) : ""}
+        ${s.problem && !s.new ? `<p class="red">${esc(s.problem)}</p>` : ""}
+        <p>${s.checked ? `Last looked ${clock(s.checked)}. ` : ""}Oracle asks GitHub once a day. It sends nothing about you, and never installs anything by itself.</p>
+        ${s.checkProblem ? `<p class="red">${esc(s.checkProblem)}</p>` : ""}
+        <div><button type="button" data-ap="check" ${busy}>Check for updates</button></div>${s.new && !s.work ? "" : '<p class="apSaid red" role="status"></p>'}</section>
+      ${s.new && !s.work ? `<section class="card stack" id="apNew">${newVersion(s)}</section>` : ""}
+      ${back && !s.work ? `<section class="card stack" id="apBack"><h2>Go back to version ${esc(back.name)}</h2>
+        <p>${back.fits === null ? "Checking whether it can read your records…" : back.fits ? esc(s.wait) || "It can read all of your records. Nothing you saved is lost."
+          : `This is off, because the older version can’t read your records as they are now. ${esc(back.why)}`}</p>
+        ${ends ? '<p class="gold"><b>Going back would end the AI’s locked test,</b> because the older version has a different AI or different rules.</p>' : ""}
+        <div><button type="button" class="${ends ? "danger" : ""}" data-ap="back" ${back.fits && !s.wait ? "" : "disabled"}>${ends ? "End the test and go back" : "Go back"}</button></div></section>` : ""}
+      <section class="card stack" id="apLogin"><h2>Start at login</h2>
+        <label class="labCheck"><input type="checkbox" ${s.login ? "checked" : ""} ${busy}> Start Oracle quietly when I log in, so the weekly work can run with no window open.</label></section>
+      <section class="card stack"><h2>Your records</h2><p>They are kept in <code style="overflow-wrap:anywhere">${esc(s.home)}</code>. Updates never move them, and Oracle makes a checked copy before each one.</p></section>`;
+    connectNew(box, desk, s);
+    desk.press(box.querySelector('[data-ap="check"]'), "appCheck");
+    if (back) desk.press(box.querySelector('[data-ap="back"]'), "appBack", { version: back.id, endTest: ends });
+    desk.press(box.querySelector("#apLogin input"), "appLogin", { on: !s.login });
+  }
+}

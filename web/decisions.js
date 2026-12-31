@@ -22,7 +22,7 @@ function decisions() {
   const real = document.body.dataset.kalshiBalance === "yes";  // The desktop app has the real price account.
   const ask = (action, payload = {}) => api(action, real ? { ...payload, prices: "real" } : payload);
   main.insertAdjacentHTML("beforeend", `<div id="decisions" class="stack">
-    <div id="deBar" class="split"></div>
+    <div id="deBar" class="split"></div><div id="deNew"></div>
     <p id="deNotice" class="note" role="status">Opening the account…</p>
     <div id="deLive" role="status"></div><div id="deBody" class="stack"></div></div>`);
   const view = $("#decisions"), bar = $("#deBar"), notice = $("#deNotice"), live = $("#deLive"), body = $("#deBody");
@@ -357,4 +357,5 @@ function decisions() {
   }
 
   load(true);
+  versionNote($("#deNew"));
 }

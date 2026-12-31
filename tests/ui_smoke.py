@@ -2,7 +2,7 @@
 from pathlib import Path
 import datetime, os, re, sys, tempfile, threading, json
 from time import perf_counter, sleep, time
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from connections import STOCKS
@@ -738,6 +738,71 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.close()
             server.shutdown()
             server.market.close()
+
+
+def check_settings(browser):
+    """The installed app's update note and settings. The changes themselves are tested without a page."""
+    state = {"installed": True, "version": "1.1", "home": "/records", "new": None, "checked": None, "checkProblem": "", "back": None,
+             "login": False, "wait": "", "work": None, "problem": "", "ends": None, "last": None}
+    new = {"id": 2, "name": "1.2", "notes": "- <img src=x onerror=alert(1)>", "size": 9, "later": False}
+    calls = []
+
+    def answer(action, payload):
+        if action not in ("appStatus", "appLook"):
+            calls.append((action, payload))
+        if action == "appCheck":
+            state.update(new=new, checked=1799074800)
+        if action == "appLater":
+            state["new"] = {**new, "later": True}
+        if action == "appLogin":
+            state["login"] = payload["on"]
+        if action == "appUpdate":
+            state.update({"ends": 2} if not payload["endTest"] else {"work": {"step": "switch", "done": 0}})
+        return state
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections"), patch("oracle.BalanceReader"), patch("oracle.Job"), \
+            OracleServer(Path(tmp), kalshi_balance=True) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        p = browser.new_page(viewport={"width": 1300, "height": 850})
+        p.set_default_timeout(5000)
+        errors = []
+        p.on("pageerror", lambda error: errors.append(str(error)))
+        settings = lambda: p.click('nav [data-action="go:settings"]')
+        try:
+            p.goto(server.launch_url)
+            settings()
+            expect(p.locator("#settings")).to_contain_text("This copy runs from a folder")
+            server.app = Mock(ACTIONS={"appStatus", "appCheck", "appLook", "appLater", "appLogin", "appUpdate", "appBack", "appSeen"})
+            server.app.dispatch.side_effect = answer
+            settings()
+            expect(p.locator("#apVersion h2")).to_have_text("Version 1.1")
+            p.click('[data-ap="check"]')
+            expect(p.locator(".apNotes")).to_have_text(new["notes"])
+            expect(p.locator(".apNotes img")).to_have_count(0)
+            p.evaluate("document.querySelector('[data-ap=update]').click()")  # Not a press by a person
+            p.check("#apLogin input")
+            expect(p.locator("#apLogin input")).to_be_checked()
+            assert calls == [("appCheck", {}), ("appLogin", {"on": True})], calls
+            state["wait"] = "The weekly work is due today."
+            p.click('nav [data-action="go:decisions"]')
+            expect(p.locator('#apNote [data-ap="update"]')).to_be_disabled()
+            p.click('#apNote [data-ap="later"]')
+            expect(p.locator("#apNote")).to_have_count(0)
+            state.update(wait="", new=new, back={"id": 1, "name": "1.0", "fits": False, "why": "It could not read them."})
+            settings()
+            expect(p.locator('[data-ap="back"]')).to_be_disabled()
+            for width in (390, 1300):
+                p.set_viewport_size({"width": width, "height": 850})
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+            p.click('[data-ap="update"]')
+            expect(p.locator("#apNew")).to_contain_text("would end the AI’s locked test")
+            p.click('[data-ap="end"]')
+            expect(p.locator("#apVersion")).to_contain_text("opens again in a new tab")
+            assert calls[-2:] == [("appUpdate", {"version": 2, "endTest": False}), ("appUpdate", {"version": 2, "endTest": True})], calls
+            assert not errors, errors
+            print("PASS settings and updates, stand-in")
+        finally:
+            p.close()
+            server.shutdown()
 
 
 def check_connections(browser):
@@ -1857,6 +1922,7 @@ if __name__=='__main__':
         try:
             b=pw.chromium.launch(executable_path=os.getenv('ORACLE_TEST_BROWSER') or None)
             check_private_view(b)
+            check_settings(b)
             check_connections(b)
             check_real_prices(b)
             check_cpi_lock(b)

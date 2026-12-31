@@ -1,0 +1,33 @@
+# After every check passed on main, this builds the next version of Oracle as a draft release.
+# Nobody gets it until the owner opens the draft on GitHub and presses "Publish release".
+name: Prepare a version
+on:
+  workflow_run:
+    workflows: ["Verify offline research build", "Verify on macOS", "Keep personal data out"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: version
+jobs:
+  prepare:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python packaging/prepare.py "$COMMIT"

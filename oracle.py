@@ -48,6 +48,7 @@ STATIC = {
     "/managed.js": "managed.js",
     "/decisions.js": "decisions.js",
     "/connections.js": "connections.js",
+    "/settings.js": "settings.js",
     "/news.js": "news.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
@@ -256,6 +257,15 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.connections.dispatch(action, payload)
                 if result["services"]:
                     self.server.balance_ready = result["services"][0]["state"] == "saved"
+            elif re.fullmatch("app[A-Z][a-z]+", action):
+                if self.server.app is None:
+                    if (action, payload) != ("appStatus", {}):
+                        return self._error(403, "This copy was not installed from the Oracle package.")
+                    result = {"installed": False}
+                elif action not in self.server.app.ACTIONS:
+                    raise ValueError("Unknown action.")
+                else:
+                    result = self.server.app.dispatch(action, payload)
             elif action == "shutdownOracle":
                 if self.server.balance is None or payload != {"confirm": "shutdown"}:
                     return self._error(403, "Confirm shutdown in the private dashboard.")
@@ -340,6 +350,7 @@ class OracleServer(ThreadingHTTPServer):
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True
+            self.app = None  # Updates and settings of the installed app. The desktop start sets it.
             self.leaving = 0  # The code this program ends with. The starter of the installed app reads it.
             self._resources = ExitStack()
             self._resources.enter_context(exclusive_ledger(self.fleet_home))
@@ -354,9 +365,13 @@ class OracleServer(ThreadingHTTPServer):
             from linux_desktop import notify, notify_help
             self.job = Job(self.market, notify, notify_help)
             self.job.start()
+        if self.app is not None:
+            self.app.start()
         super().serve_forever(poll_interval)
 
     def server_close(self) -> None:
+        if getattr(self, "app", None) is not None:
+            self.app.close()
         if getattr(self, "job", None) is not None:
             self.job.close()
         super().server_close()
