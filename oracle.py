@@ -340,6 +340,7 @@ class OracleServer(ThreadingHTTPServer):
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
             self.balance_ready = True
+            self.leaving = 0  # The code this program ends with. The starter of the installed app reads it.
             self._resources = ExitStack()
             self._resources.enter_context(exclusive_ledger(self.fleet_home))
             self.core = Core(self.fleet_home / "oracle.sqlite3", LAB_PRICE)

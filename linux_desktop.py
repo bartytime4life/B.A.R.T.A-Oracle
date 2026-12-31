@@ -193,11 +193,15 @@ def run(args, server_type) -> int:
     import resource
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
+    from desktop_app import installed
+    here = installed()
     activation = Activation(_address())
     try:
         with activation.listener:
             if not activation.claim(args.home):
                 return 0
+            if here:
+                here.reopen()
             error = preflight()
             with server_type(args.home, args.port, kalshi_balance=True) as server:
                 # A missing or unusable key turns off the private balance, not Oracle.
@@ -205,11 +209,13 @@ def run(args, server_type) -> int:
                 # Finish outstanding requests before releasing the ledger.
                 server.daemon_threads = False
                 server.service_actions = lambda: activation.poll(server.launch_url)
+                if here:
+                    here.prove()
                 if not args.no_browser and not open_dashboard(server.launch_url):
                     return alert("Could not open the local browser. Check the default browser and try again.")
                 print("Oracle is ready locally. Use Shut down Oracle to stop.", flush=True)
                 server.serve_forever(poll_interval=0.25)
-                return 0
+                return server.leaving
     except _DesktopStop:
         # Only acknowledge after the HTTP listener, ledger lock and activation socket close.
         try:
@@ -218,6 +224,8 @@ def run(args, server_type) -> int:
             pass
         return 0
     except (OSError, ValueError, subprocess.SubprocessError):
+        if here and not here.state()["proven"]:
+            return 1  # A new version did not open. The starter goes back to the old one, which tells the owner.
         return alert("Oracle could not start or reopen. Check the running session and local ledger.")
     finally:
         if activation.stop_reply is not None:

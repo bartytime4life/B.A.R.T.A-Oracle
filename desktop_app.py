@@ -1,0 +1,202 @@
+"""The installed Oracle: first opening, menu and login entries, and the steps between two versions.
+
+The small starter in /usr/lib/barta-oracle runs these commands. Each prints one line of JSON.
+Nothing here runs in a copy of the code that was downloaded with Git.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+
+from versions import ROOT, Problem, Versions, inspect, label, need, read_folder, write_safely
+
+COMMAND = "/usr/bin/barta-oracle"
+MARKER = "X-BARTA-Oracle-Launcher=true"
+LOGIN = "BARTA-Oracle.desktop"
+OURS = ("Start-Kalshi.sh", "Start-Oracle.command", "oracle.py", COMMAND)
+TITLE = "--title=B.A.R.T.A Oracle"
+
+
+def installed() -> Versions | None:
+    """The version folders, if this code runs from one of them."""
+    versions = Versions()
+    return versions if ROOT.parent == versions.slots.resolve() and versions.state() else None
+
+
+# Windows
+
+def window(*options) -> str | None:
+    """What the owner chose, or None if the window was closed."""
+    done = subprocess.run(["/usr/bin/zenity", TITLE, *options], stdin=subprocess.DEVNULL, capture_output=True, check=False)
+    return done.stdout.decode().strip() if done.returncode == 0 else None
+
+
+# Entries in the app menu, on the desktop and at login
+
+def config_folder() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def login_entry() -> Path:
+    return config_folder() / "autostart" / LOGIN
+
+
+def _command(text) -> list:
+    """The command of a desktop entry, or nothing if it can't be read."""
+    line = next((row[5:] for row in text.splitlines() if row.startswith("Exec=")), "")
+    try:
+        return shlex.split(line.replace("\\\\", "\\").replace("\\$", "$").replace("\\`", "`").replace("%%", "%"))
+    except ValueError:
+        return []
+
+
+def old_entries() -> dict:
+    """{entry: its command} for every Oracle entry this user has, whichever way it was made."""
+    from install_desktop import desktop
+    found = {}
+    for folder in (config_folder() / "autostart", Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications",
+                   desktop()):
+        for path in sorted(folder.glob("*.desktop")) if folder.is_dir() else ():
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            command = _command(text)
+            if (MARKER in text.splitlines() or "oracle" in path.name.lower()) and any(Path(part).name == Path(o).name for part in command for o in OURS):
+                found[path] = command
+    return found
+
+
+def start_at_login(on):
+    target = login_entry()
+    if not on:
+        if target.exists() and MARKER in target.read_text(encoding="utf-8").splitlines():
+            target.unlink()
+        return
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # TryExec makes the desktop skip this entry once the program is gone.
+    lines = ["[Desktop Entry]", "Type=Application", "Version=1.0", MARKER, "Name=B.A.R.T.A Oracle",
+             "Comment=Start Oracle quietly, so the weekly work runs with no window open",
+             f"Exec={COMMAND} --no-browser", f"TryExec={COMMAND}", "Terminal=false"]
+    new = target.with_name("." + target.name)
+    new.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.replace(new, target)
+
+
+# First opening
+
+def running() -> bool:
+    from linux_desktop import _address
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+        try:
+            peer.connect(_address())
+            return True
+        except OSError:
+            return False
+
+
+def candidates(versions, entries) -> list:
+    """Folders on this computer that hold Oracle records."""
+    places = [Path.home() / ".barta-oracle"]
+    try:
+        places.insert(0, Path(json.loads((versions.folder / "kept.json").read_text(encoding="utf-8"))["home"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    for command in entries.values():
+        if "--home" in command[:-1]:
+            places.append(Path(command[command.index("--home") + 1]))
+        places += [Path(part).parent.parent / ".oracle-local" for part in command if Path(part).name in OURS]
+    found = []
+    for place in places:
+        place = place.expanduser()
+        if place.is_absolute() and (place / "oracle.sqlite3").is_file() and place.resolve() not in found:
+            found.append(place.resolve())
+    return found
+
+
+def choose(found) -> Path | None:
+    """Ask before using records that are already here. Never start a second set without saying so."""
+    if not found:
+        return Path.home() / ".barta-oracle"
+    if len(found) == 1:
+        yes = window("--question", "--no-markup", "--width=520", "--ok-label=Use my records", "--cancel-label=Not now",
+                     f"--text=Oracle found your records in\n{found[0]}\n\nThey stay in that folder. Oracle only opens them there.")
+        return found[0] if yes is not None else None
+    picked = window("--list", "--width=640", "--height=320", "--text=Oracle found more than one set of records. Choose the one to use. "
+                    "The others stay as they are.", "--column=Folder", *map(str, found))
+    return next((place for place in found if str(place) == picked), None)
+
+
+def first() -> dict:
+    """Set up the version that came with the package, once. The records are opened where they are."""
+    need(sys.platform == "linux" and os.geteuid() != 0, "Run Oracle as your normal Linux desktop user.")
+    versions = Versions()
+    with versions.alone():
+        if versions.state():
+            return {"start": versions.state()["current"]}
+        need(not running(), "Oracle is already open from its old folder. Close it with Shut down Oracle, then open it again from the app menu.")
+        entries = old_entries()
+        home = choose(candidates(versions, entries))
+        if home is None:
+            return {"start": None}
+        if (home / "oracle.sqlite3").exists():
+            inspect(home)
+        came = json.loads((ROOT.parent / "version.json").read_text(encoding="utf-8"))
+        versions.add(came["version"], read_folder(ROOT), came["commit"])
+        at_login = any(path.parent.name == "autostart" for path in entries)
+        aside = versions.folder / "old-entries"
+        for path in entries:  # One Oracle in the menu, not two. The old entries are kept aside.
+            aside.mkdir(mode=0o700, exist_ok=True)
+            shutil.move(path, aside / f"{path.parent.name}-{path.name}")
+        if at_login:
+            start_at_login(True)
+        versions.save(current=came["version"], home=str(home))
+        (versions.folder / "kept.json").unlink(missing_ok=True)
+        return {"start": came["version"]}
+
+
+# Steps between versions
+
+def probe(home) -> dict:
+    """Open a copy of the records in this version, close it, and say what it read."""
+    import analyst
+    from oracle import STATIC, WEB, OracleServer
+    from stock_feed import Eodhd
+    from stock_forecasts import rules
+    need(all((WEB / name).is_file() for name in STATIC.values()), "A page is missing.")
+    with OracleServer(Path(home)) as server:
+        need(server.core.dispatch("status", {})["verified"], "The records did not open.")
+        server.managed._read()
+    return {"heads": inspect(Path(home)), "ai": {"model": analyst.MODEL, "rules": rules(), "prices": Eodhd.id}}
+
+
+def main() -> int:
+    os.umask(0o077)
+    try:
+        match sys.argv[1:]:
+            case ["probe", home]:
+                print(json.dumps(probe(home)))
+            case ["first"]:
+                print(json.dumps(first()))
+            case ["switch"]:
+                print(json.dumps({"start": Versions().switch()}))
+            case ["recover"]:
+                print(json.dumps({"start": Versions().recover()}))
+            case _:
+                raise Problem("Unknown command.")
+        return 0
+    except Problem as found:
+        print(json.dumps({"problem": str(found)}))
+    except Exception as found:
+        print(json.dumps({"problem": f"Oracle could not finish ({type(found).__name__}). Nothing was removed."}))
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
