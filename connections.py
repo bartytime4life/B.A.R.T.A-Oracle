@@ -45,7 +45,8 @@ class Connections:
         self._lock = threading.Lock()
         self._window = None
         self._notice = ""
-        self._saved = "Key saved."
+        self._saved, self._service = "Key saved.", ""
+        self.changed = lambda service: None  # The desktop app hears which key was replaced or removed.
 
     def _run(self, command: str) -> dict:
         try:
@@ -105,6 +106,8 @@ class Connections:
             return True
         with self._window.stdout as pipe:
             said = pipe.read(16)
+        if said == b"saved\n":
+            self.changed(self._service)
         self._notice = {b"saved\n": self._saved, b"cancelled\n": "No change made."}.get(said, WINDOW_FAILED)
         self._window = None
         return False
@@ -138,7 +141,7 @@ class Connections:
                 except OSError:
                     raise Refused(WINDOW_FAILED) from None
                 busy = True
-                self._saved = SAVED[payload["service"]]
+                self._saved, self._service = SAVED[payload["service"]], payload["service"]
             elif action == "connectionRemove" and payload["service"] == "sec":
                 try:
                     sec_contact.remove()
@@ -151,6 +154,7 @@ class Connections:
                 self._stock(payload["service"], "remove")
             elif action == "connectionRemove":
                 self._run("remove")
+                self.changed("kalshi")
             elif action == "connectionMove":
                 self._run("move")
             elif action == "connectionChoose":

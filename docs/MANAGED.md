@@ -152,6 +152,30 @@ With invented prices the scores only show that the counting works. They will mea
 
 [What still needs you](MANUAL-STEPS.md) lists every other manual step in Oracle, and why it stays.
 
+### Needs you
+
+In the Linux desktop app, a list at the top of **Decisions** holds everything else that needs you, the most urgent first. Each line says what is wrong, what it costs, and has one button that helps.
+
+| It shows | Until | Button |
+|---|---|---|
+| The weather checks stopped | They are on again | **Turn checks back on**, which also runs one check |
+| The checks run, but the last good one is more than 65 minutes old | A good check | **Check now** |
+| A Kalshi paper order waits | You answer it or it expires | **Look at the order** |
+| The [New York high rules](NYC-HIGH-PROTOCOL.md) are locked, tonight's forecast too, and the order is not prepared | It is prepared, or 8 PM New York time | **Prepare tonight's order** |
+| Weekly or daily work failed, or a week was missed | You open it, or later work finishes | **Open what happened** |
+| A service refused a key | It accepts one, or you replace the key | **Connections** |
+| Weekly work is due within three days and a key, the AI or a setup step is missing | It is there | The step that fixes it |
+| The second copies are old, or their folder cannot be reached | A new copy is there | **Try again** or **Choose the folder** |
+| Your records have no second copy | You choose a folder | **Choose the folder** |
+| A Kalshi contract ended more than a day ago and has no result | You look it up | **Look up the result** |
+| A new version is ready | You update, or choose later | The update note |
+
+The setup steps and the update note are not repeated in the list. If nothing is wrong, one line says so, with the next thing Oracle will do. If Oracle cannot check something, it names that part and never says that all is well.
+
+Looking at the list starts nothing, writes to no record, and asks no price service, Kalshi, the SEC or the Weather Service. What you opened, which key was refused and which notes were shown are kept in `needs.json` beside the records.
+
+**Desktop notes** come from the same list: at most one a day for each problem, without amounts. A new version and a folder you never chose get no note. Oracle can show a note only while it is running. If the computer is off, or Oracle is closed, you see the problem when you open it again.
+
 ## Weekly work
 
 On the real price account, Oracle can do the routine itself. It is off until you turn it on in **Decisions**, and one switch turns it off again. Turning it on also turns on the AI, which still needs its [locked test](#ask-the-ai).

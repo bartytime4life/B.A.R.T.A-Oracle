@@ -26,6 +26,7 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from news import NewsDesk, Unavailable as NewsUnavailable
+from needs import NAMES, Needs
 from record_copies import Copies
 from stock_feed import Alpaca, Eodhd
 from stock_job import Job
@@ -243,7 +244,11 @@ class Handler(BaseHTTPRequestHandler):
                     if desk is None:
                         return self._error(403, "Real prices are only available in the Linux desktop app.")
                 result = desk.dispatch(action, payload)
-            elif action in ("recordCopies", "recordCopyFolder", "recordRestore"):
+            elif action in ("needs", "needsSeen"):
+                if self.server.needs is None:
+                    return self._error(403, "This list is only available in the Linux desktop app.")
+                result = self.server.needs.dispatch(action, payload)
+            elif action in ("recordCopies", "recordCopyFolder", "recordCopyAgain", "recordRestore"):
                 if self.server.copies is None:
                     return self._error(403, "Copies on another drive are only available in the Linux desktop app.")
                 result = self.server.copies.dispatch(action, payload)
@@ -254,7 +259,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(403, "Private balance access is off for this session.")
                 if not self.server.balance_ready:
                     return self._error(403, "Private balance is off. Open Connections to check the key.")
-                result = self.server.balance.read(payload, verify_only=action == "kalshiVerify")
+                try:
+                    result = self.server.balance.read(payload, verify_only=action == "kalshiVerify")
+                except KalshiUnavailable as exc:
+                    if self.server.needs is not None:
+                        self.server.needs.heard("kalshi", str(exc))
+                    raise
+                if self.server.needs is not None:
+                    self.server.needs.heard("kalshi")
             elif action in ("connections", "connectionAdd", "connectionRemove", "connectionMove",
                             "connectionChoose", "connectionCheck"):
                 if self.server.connections is None:
@@ -352,9 +364,16 @@ class OracleServer(ThreadingHTTPServer):
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
             self.copies = Copies(self) if kalshi_balance is True else None
+            self.needs = None
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
+            if kalshi_balance is True:
+                import stock_feed
+                from linux_desktop import notify_need
+                self.needs = Needs(self, notify_need)
+                stock_feed.heard = self.needs.heard
+                self.connections.changed = lambda service: service in NAMES and self.needs.heard(service)
             self.balance_ready = True
             self.app = None  # Updates and settings of the installed app. The desktop start sets it.
             self.leaving = 0  # The code this program ends with. The starter of the installed app reads it.
@@ -372,6 +391,7 @@ class OracleServer(ThreadingHTTPServer):
             self.job = Job(self.market, notify, notify_help)
             self.job.start()
             self.copies.start()
+            self.needs.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)
@@ -383,6 +403,8 @@ class OracleServer(ThreadingHTTPServer):
             self.job.close()
         if getattr(self, "copies", None) is not None:
             self.copies.close()
+        if getattr(self, "needs", None) is not None:
+            self.needs.close()
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()

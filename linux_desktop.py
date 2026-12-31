@@ -63,6 +63,11 @@ def notify_help(kind: str):
     _note(*NEEDS_HELP[kind])
 
 
+def notify_need(title: str):
+    """A desktop note about one line of the list on the first page. Its words are fixed and hold no amounts."""
+    _note(title, "Open Oracle. The first page shows what to do.")
+
+
 def _note(title: str, body: str):
     try:
         from gi.repository import Gio, GLib

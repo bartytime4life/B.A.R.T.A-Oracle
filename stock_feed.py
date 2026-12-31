@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parent
 HELPERS = {"alpaca": alpaca.ERRORS, "eodhd": eodhd.ERRORS}
 
 
+def heard(service, problem=""):
+    """The desktop app listens here, so the first page can show a key that was refused until one is accepted."""
+
+
 def ask(service, *command, env) -> dict:
     """Run one helper once. Only its fixed codes come back as messages."""
     errors = HELPERS[service]
@@ -22,12 +26,17 @@ def ask(service, *command, env) -> dict:
         done = subprocess.run([sys.executable, "-I", "-B", str(ROOT / f"{service}.py"), *command],
                               stdin=subprocess.DEVNULL, capture_output=True, timeout=40, check=False, env=env)
         if done.returncode:
-            raise ValueError(errors.get(done.stderr.decode("ascii", "replace").strip(), errors["failed"]))
+            said = errors.get(done.stderr.decode("ascii", "replace").strip(), errors["failed"])
+            if said == errors["auth"]:
+                heard(service, said)
+            raise ValueError(said)
         result = json.loads(done.stdout)
     except (subprocess.SubprocessError, OSError, json.JSONDecodeError, UnicodeDecodeError):
         raise ValueError(errors["failed"]) from None
     if type(result) is not dict:
         raise ValueError(errors["failed"])
+    if command[0] != "status":  # That only looks whether a key is saved.
+        heard(service)
     return result
 
 

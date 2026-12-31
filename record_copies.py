@@ -108,9 +108,9 @@ class Copies:
 
     # Making copies
 
-    def tick(self) -> bool:
+    def tick(self, asked=False) -> bool:
         now = self.now()
-        if now < self._wait or quiet(now) or self.folder() is None or not self._busy.acquire(blocking=False):
+        if now < self._wait or quiet(now) and not asked or self.folder() is None or not self._busy.acquire(blocking=False):
             return False
         try:
             self._wait, self._began = now + RETRY, now
@@ -219,6 +219,8 @@ class Copies:
     def dispatch(self, action, payload) -> dict:
         if action == "recordCopies" and payload == {}:
             return self.status()
+        if action == "recordCopyAgain" and payload == {}:
+            return self.again()
         if action == "recordRestore" and payload == {}:
             return self.ask()
         text = payload.get("folder")
@@ -242,6 +244,16 @@ class Copies:
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=helper_env(window=True))
         except OSError:
             raise ValueError("The window could not be opened.") from None
+        return self.status()
+
+    def again(self) -> dict:
+        """The owner connected the drive and does not want to wait for the next look."""
+        if self.folder() is None:
+            raise ValueError("Choose the folder first.")
+        if self.server.market.second.status():
+            self.server.market.job_second()
+        self._wait = 0
+        self.tick(asked=True)
         return self.status()
 
     def choose(self, text):

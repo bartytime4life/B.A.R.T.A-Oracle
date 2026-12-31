@@ -22,16 +22,16 @@ function decisions() {
   const real = document.body.dataset.kalshiBalance === "yes";  // The desktop app has the real price account.
   const ask = (action, payload = {}) => api(action, real && action.startsWith("managed") ? { ...payload, prices: "real" } : payload);
   main.insertAdjacentHTML("beforeend", `<div id="decisions" class="stack">
-    <div id="deBar" class="split"></div><div id="deNew"></div>
+    <div id="deBar" class="split"></div><div id="deNeeds" role="status"></div><div id="deNew"></div>
     <p id="deNotice" class="note" role="status">Opening the account…</p>
     <div id="deLive" role="status"></div><div id="deBody" class="stack"></div></div>`);
-  const view = $("#decisions"), bar = $("#deBar"), notice = $("#deNotice"), live = $("#deLive"), body = $("#deBody");
+  const view = $("#decisions"), bar = $("#deBar"), notice = $("#deNotice"), live = $("#deLive"), body = $("#deBody"), list = $("#deNeeds");
   const minute = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     timeZone: "America/New_York" });
   const when = seconds => minute.format(new Date(seconds * 1000)) + " New York time";
   const cash = (cents, n = 2) => usd(cents / 100, n), shares = n => `${num(n, 0)} ${n === 1 ? "share" : "shares"}`;
   const open = new Set();
-  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, timer = 0, first = true;
+  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, needs = null, status = null, timer = 0, first = true;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -44,10 +44,11 @@ function decisions() {
     if (working) return;
     working = true;
     seen = "";  // Draw again afterwards, whatever happened.
-    view.querySelectorAll("button, input, select").forEach(el => { el.disabled = true; });
+    view.querySelectorAll("button, input, select").forEach(el => { el.disabled = !el.closest("#deNew"); });
+    delete list.dataset.html;
     let text, bad = false;
     try {
-      const data = await ask(action, payload);
+      const data = await (typeof action === "function" ? action() : ask(action, payload));
       text = done(data);
       if (action === "managedSetup") typed = null;
     } catch (err) {
@@ -65,17 +66,19 @@ function decisions() {
     let s;
     try {
       s = await ask("managedStatus");
-      if (real) copies = await ask("recordCopies");
     } catch (err) {
       if (view.isConnected && !working) say(words(err), true);
       timer = setTimeout(load, 20000);
       return;
     }
+    if (real) try { copies = await ask("recordCopies"); } catch { copies = null; }  // The list names it.
     if (!view.isConnected || working) return;
     clearTimeout(timer);
     timer = setTimeout(load, s.live ? 3000 : 20000);
     const now = JSON.stringify([{ ...s, now: 0, live: 0 }, { ...copies, now: 0 }]);
+    status = s;
     showLive(s);
+    lookAround(force);
     if (force || now !== seen && !body.contains(document.activeElement?.closest("form"))) {
       if (first) say("");
       first = false;
@@ -83,6 +86,65 @@ function decisions() {
       render(s);
     }
     if (force && real && (missing(s).length || await modelMoved())) look();
+  }
+
+  // The list of what needs the owner. It has its own request, so a slow part never holds up the decisions.
+  async function lookAround(fresh) {
+    if (!real) return;
+    let found;
+    try { found = await api("needs", fresh ? { fresh: true } : {}); } catch (err) { found = { failed: words(err), rows: [], unknown: [], next: null }; }
+    if (!view.isConnected || working) return;
+    needs = found;
+    showNeeds();
+  }
+
+  function showNeeds() {
+    if (!needs || !status) return;
+    const left = missing(status), waits = status.waiting.length;
+    // A problem that the setup steps or the update note already show is not repeated.
+    const rows = needs.rows.filter(r => r.kind === "version" ? !$("#apNote") : !(r.step && (left.includes(r.step) || r.step === "setup" && left.length)));
+    const unknown = needs.failed || needs.unknown.length && `Oracle could not check ${needs.unknown.join(", ")} just now. It tries again by itself.`;
+    const following = needs.next ? `Next: ${needs.next.what} on ${when(needs.next.at)}.` : "Oracle has nothing planned.";
+    const html = rows.length || unknown ? `<section class="card stack" id="deNeedsCard"><div class="split"><h2>Needs you</h2>${rows.length ? tag(rows.length, "gold") : ""}</div>
+        ${rows.map(r => `<article class="stack" data-need="${r.kind}"><p><b>${esc(r.text)}</b>${r.cost ? " " + esc(r.cost) : ""}${r.at ? ` <small>${esc(r.when || "Last good check")}: ${when(r.at)}.</small>` : ""}</p>
+          <div><button type="button" ${waits ? "" : 'class="primary"'}>${esc(r.button)}</button></div></article>`).join("")}
+        ${unknown ? `<p id="deUnknown" class="gold">${esc(unknown)}</p>` : ""}</section>`
+      : needs.rows.length || left.length ? "" : `<p id="deAllWell"><b>${waits ? "Nothing else needs you." : "Nothing needs you."}</b> ${esc(following)}</p>`;
+    if (list.dataset.html === html) return;
+    list.dataset.html = html;
+    list.innerHTML = html;
+    list.querySelectorAll("[data-need] button").forEach((el, i) => { el.onclick = () => fix(rows[i]); });
+  }
+
+  // Each button goes straight to what helps. None approves an order, or changes a limit or a lock.
+  function fix(r) {
+    const show = (el, focus) => { el?.scrollIntoView({ block: "start" }); focus?.focus(); };
+    const checked = () => api("field55", { mode: "weather", confirm: "weather-once" });
+    const does = {
+      weatherOn: () => { say("Turning the weather checks on…"); send(async () => {
+        await api("field55", { mode: "enable", confirm: "enable-public-timer" });
+        try { await checked(); return true; } catch { return false; }  // The timer runs its own check soon.
+      }, {}, ok => "The weather checks are on. " + (ok ? "One ran just now." : "The next one runs at 10 or 40 minutes past the hour.")); },
+      weatherNow: () => { say("Checking the weather…"); send(checked, {}, () => "The check ran. If it was good, it leaves the list."); },
+      paperRule: () => { say("Preparing tonight’s order…"); send(() => api("paperRule", { optIn: true }), {}, d => d.rule.why ? "Skipped. " + d.rule.why : "The order is written. It waits for your answer."); },
+      paperOrders: () => guard(() => navigate("paperOrders")),
+      connections: () => guard(() => navigate("connections")),
+      key: () => send(() => api("connectionAdd", { service: r.service }), {}, () => "A separate window is open. Finish there."),
+      again: () => { say("Looking again…"); lookAround(true).then(() => say("")); },
+      copyAgain: () => { say("Copying…"); send(() => api("recordCopyAgain"), {}, d => d.problem || "The copies are up to date."); },
+      folder: () => { const el = $('[data-key="second"]'); if (el) el.open = true; show($("#deCopies"), $("#deSecond input")); },
+      setup: () => show($("#deSetup") || $("#deBar")),
+      version: () => show($("#deNew")),
+      week: async () => {
+        const run = status.job.runs.find(x => x.day === r.day);
+        const el = run && $(`[data-key="run-${run.id}"]`);
+        if (el) el.open = true;
+        show($("#deActivity"));
+        try { needs = await api("needsSeen", { day: r.day }); } catch (err) { return say(words(err), true); }
+        if (view.isConnected) showNeeds();
+      },
+    };
+    does[r.do]();
   }
 
   // Keys and the model are only looked at while the setup is unfinished.
@@ -371,5 +433,6 @@ function decisions() {
   }
 
   load(true);
+  new MutationObserver(showNeeds).observe($("#deNew"), { childList: true });
   versionNote($("#deNew"));
 }
