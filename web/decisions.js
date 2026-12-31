@@ -31,7 +31,7 @@ function decisions() {
   const when = seconds => minute.format(new Date(seconds * 1000)) + " New York time";
   const cash = (cents, n = 2) => usd(cents / 100, n), shares = n => `${num(n, 0)} ${n === 1 ? "share" : "shares"}`;
   const open = new Set();
-  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, needs = null, status = null, timer = 0, first = true;
+  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, needs = null, status = null, timer = 0, first = true, failed = false;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -67,9 +67,11 @@ function decisions() {
     try {
       s = await ask("managedStatus");
     } catch (err) {
-      if (view.isConnected && !working) say(words(err), true);
+      if (!view.isConnected || working) return;
+      say(words(err), true);
+      failed = true;
       timer = setTimeout(load, 20000);
-      return;
+      return withoutAccount(force);
     }
     if (real) try { copies = await ask("recordCopies"); } catch { copies = null; }  // The list names it.
     if (!view.isConnected || working) return;
@@ -77,6 +79,8 @@ function decisions() {
     timer = setTimeout(load, s.live ? 3000 : 20000);
     const now = JSON.stringify([{ ...s, now: 0, live: 0 }, { ...copies, now: 0 }]);
     status = s;
+    if (failed) say("");
+    failed = false;
     showLive(s);
     lookAround(force);
     if (force || now !== seen && !body.contains(document.activeElement?.closest("form"))) {
@@ -86,6 +90,22 @@ function decisions() {
       render(s);
     }
     if (force && real && (missing(s).length || await modelMoved())) look();
+  }
+
+  // The account can't be read, perhaps because its file is damaged. Everything else is still shown, and so is the way back.
+  async function withoutAccount(force) {
+    if (!real) return;
+    lookAround(force);
+    if (status) return;
+    let found = null;
+    try { found = await ask("recordCopies"); } catch { /* The list names it. */ }
+    const now = JSON.stringify({ ...found, now: 0 });
+    if (!view.isConnected || working || status || now === seen || !force && body.contains(document.activeElement?.closest("form"))) return;
+    [copies, seen] = [found, now];
+    body.querySelectorAll("details[data-key]").forEach(el => open[el.open ? "add" : "delete"](el.dataset.key));
+    body.innerHTML = second();
+    body.querySelectorAll("details[data-key]").forEach(el => { el.open = open.has(el.dataset.key); });
+    connectCopies();
   }
 
   // The list of what needs the owner. It has its own request, so a slow part never holds up the decisions.
@@ -99,8 +119,8 @@ function decisions() {
   }
 
   function showNeeds() {
-    if (!needs || !status) return;
-    const left = missing(status), waits = status.waiting.length;
+    if (!needs || !status && !failed) return;
+    const left = status ? missing(status) : [], waits = status ? status.waiting.length : 0;
     // A problem that the setup steps or the update note already show is not repeated.
     const rows = needs.rows.filter(r => r.kind === "version" ? !$("#apNote") : !(r.step && (left.includes(r.step) || r.step === "setup" && left.length)));
     const unknown = needs.failed || needs.unknown.length && `Oracle could not check ${needs.unknown.join(", ")} just now. It tries again by itself.`;
@@ -109,7 +129,7 @@ function decisions() {
         ${rows.map(r => `<article class="stack" data-need="${r.kind}"><p><b>${esc(r.text)}</b>${r.cost ? " " + esc(r.cost) : ""}${r.at ? ` <small>${esc(r.when || "Last good check")}: ${when(r.at)}.</small>` : ""}</p>
           <div><button type="button" ${waits ? "" : 'class="primary"'}>${esc(r.button)}</button></div></article>`).join("")}
         ${unknown ? `<p id="deUnknown" class="gold">${esc(unknown)}</p>` : ""}</section>`
-      : needs.rows.length || left.length ? "" : `<p id="deAllWell"><b>${waits ? "Nothing else needs you." : "Nothing needs you."}</b> ${esc(following)}</p>`;
+      : failed || needs.rows.length || left.length ? "" : `<p id="deAllWell"><b>${waits ? "Nothing else needs you." : "Nothing needs you."}</b> ${esc(following)}</p>`;
     if (list.dataset.html === html) return;
     list.dataset.html = html;
     list.innerHTML = html;
@@ -136,7 +156,7 @@ function decisions() {
       setup: () => show($("#deSetup") || $("#deBar")),
       version: () => show($("#deNew")),
       week: async () => {
-        const run = status.job.runs.find(x => x.day === r.day);
+        const run = status?.job.runs.find(x => x.day === r.day);
         const el = run && $(`[data-key="run-${run.id}"]`);
         if (el) el.open = true;
         show($("#deActivity"));
@@ -380,6 +400,16 @@ function decisions() {
     connect(s);
   }
 
+  function connectCopies() {
+    if ($("#deSecond")) $("#deSecond").onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      send("recordCopyFolder", { folder: e.target.elements.folder.value }, () => "Second copies saved and checked. Oracle now keeps that folder up to date.");
+    };
+    if ($("#deRestore")) $("#deRestore").onclick = () => send("recordRestore", {}, () => "A separate window is open. Choose the folder there.");
+    if ($("#deSecondOff")) $("#deSecondOff").onclick = () => send("recordCopyFolder", { folder: "" }, () => "Second copies are off. Copies already there were left alone.");
+  }
+
   function connect(s) {
     $("#deManual").onclick = () => {
       managedReal = real;
@@ -411,13 +441,7 @@ function decisions() {
       e.stopPropagation();
       send("managedLock", { confirm: "lock" }, () => "Test locked. It cannot be changed.");
     };
-    if ($("#deSecond")) $("#deSecond").onsubmit = e => {
-      e.preventDefault();
-      e.stopPropagation();
-      send("recordCopyFolder", { folder: e.target.elements.folder.value }, () => "Second copies saved and checked. Oracle now keeps that folder up to date.");
-    };
-    if ($("#deRestore")) $("#deRestore").onclick = () => send("recordRestore", {}, () => "A separate window is open. Choose the folder there.");
-    if ($("#deSecondOff")) $("#deSecondOff").onclick = () => send("recordCopyFolder", { folder: "" }, () => "Second copies are off. Copies already there were left alone.");
+    connectCopies();
     body.querySelectorAll(".deCard").forEach(el => {
       const id = Number(el.dataset.id);
       el.querySelector('[data-do="approve"]').onclick = () => {

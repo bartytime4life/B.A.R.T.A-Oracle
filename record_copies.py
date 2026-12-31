@@ -39,6 +39,7 @@ HANGS = 600             # A share that is gone can hold up a copy for a long tim
 SPARE = 2 ** 30         # Bytes. The weather checks need free space more than the copies do.
 UNREAD = "This record could not be read or did not pass its check, so no new copy was made."
 TIGHT = "Less than 1 GiB is free on Oracle's own disk, so no new copies are made."
+WATCHED = "The weather checks run in a terminal window. Press Ctrl+C there, then try again. Nothing was changed."
 OTHERS = ("This folder already holds copies of other records, perhaps from before a loss. Choose an empty folder, "
           "or bring those records back first. The guide on managed accounts shows how.")
 
@@ -76,9 +77,12 @@ class Copies:
         self.server, self.home = server, Path(server.fleet_home)
         self.seconds = {key: Second(self.home, lambda folder, key=key: copies(folder, key), KEEP, f"second-copy-{LABELS[key][:-5].lower()}.json")
                         for key in LEDGERS if key != REAL}
+        for key in LEDGERS:  # Also the real price account, which its own thread sends
+            self.second(key).same = lambda folder, key=key: self._same(folder, key)
         self.problems, self.tried = {}, False
         self._wait, self._began, self._window = 0, None, None
         self._busy, self._stop = threading.Lock(), threading.Event()
+        self._ended, self._saving = 0, threading.Lock()  # How often the owner ended the copies. Held only for a moment.
 
     def start(self):
         threading.Thread(target=self._loop, name="oracle-copies", daemon=True).start()
@@ -125,7 +129,9 @@ class Copies:
 
     def _one(self, key, folder):
         """Copy one record and send it. A problem with one never holds up the others."""
-        second = self.second(key)
+        second, ended = self.second(key), self._ended
+        if self.folder() != folder:
+            return  # The owner ended the copies in the meantime.
         try:
             if key == REAL:
                 if second.status():
@@ -141,12 +147,20 @@ class Copies:
         if state is None:  # A record that is new since the owner chose the folder
             try:
                 self._known(folder)
-                self._same(folder, key)
-                second.choose(folder, found)
+                self._keep({key: second.place(folder, found)}, ended)
             except ValueError as problem:
                 self.problems[key] = str(problem)
         elif not (state["at"] == found[-1][0] and not state["problem"] and self._there(folder, found[-1][1])):
             second.send(found)
+
+    def _keep(self, places, ended) -> bool:
+        """Save the folder, unless the owner ended the copies while they were being sent."""
+        with self._saving:
+            if ended != self._ended:
+                return False
+            for key, setting in places.items():
+                self.second(key).keep(setting)
+            return True
 
     @staticmethod
     def _there(folder, copy) -> bool:
@@ -167,14 +181,19 @@ class Copies:
         raise ValueError(EMPTY if Path(folder).is_dir() else AWAY)
 
     def _same(self, folder, key):
-        """Never let the copies of a new, empty record push out the copies of a lost one."""
-        try:
-            found = copies(folder, key)
-            head = inspect(found[-1][1], key)["head"] if found else None
-        except (ValueError, OSError, sqlite3.Error):
-            return  # A damaged copy protects nothing.
-        if found and set(head) != {"0"} and not holds(self.home / key, key, head):
-            raise ValueError(OTHERS)
+        """Never let the copies of a new or older record push out the copies of a lost one."""
+        for _, copy in reversed(copies(folder, key)):
+            try:
+                head = inspect(copy, key)["head"]
+            except (ValueError, sqlite3.Error):
+                continue  # A damaged copy protects nothing. The one before it may be good.
+            try:
+                same = set(head) == {"0"} or holds(self.home / key, key, head)
+            except sqlite3.Error:
+                raise ValueError(UNREAD) from None
+            if not same:
+                raise ValueError(OTHERS)
+            return
 
     def _real(self, fresh=False) -> list:
         desk = self.server.market
@@ -227,8 +246,10 @@ class Copies:
         if action != "recordCopyFolder" or set(payload) != {"folder"} or not isinstance(text, str) or len(text) > 1000 or "\0" in text:
             raise ValueError("Enter a folder.")
         if not text.strip():
-            for key in LEDGERS:
-                self.second(key).forget()
+            with self._saving:  # It never waits for a slow drive.
+                self._ended += 1
+                for key in LEDGERS:
+                    self.second(key).forget()
             self.problems.clear()
         else:
             self.choose(text)
@@ -261,17 +282,20 @@ class Copies:
             raise ValueError("Oracle is still copying. Try again in a minute.")
         try:
             self._began = self.now()
-            folder = Path(text.strip()).expanduser()
-            existing = self.existing()
-            if folder.is_absolute():  # Otherwise the first record below says what is wrong.
-                for key in existing:
-                    self._same(folder, key)
+            existing, places, ended = self.existing(), {}, self._ended
+            for key in existing:
+                self.second(key).place(text)  # Look first, so a folder that is refused gets no copies.
             for key in existing:
                 try:
                     found = self._real(fresh=True) if key == REAL else self._local(key, fresh=True)
                 except (OSError, sqlite3.Error):
                     raise ValueError(f"The {WORDS[key]} could not be copied. " + UNREAD) from None
-                self.second(key).choose(text, found)
+                places[key] = self.second(key).place(text, found)
+            if not self._keep(places, ended):  # All records change to the new folder together, or none does.
+                raise ValueError("Second copies were turned off in the meantime, so the folder was not saved.")
+            for key in LEDGERS:
+                if key not in places:
+                    self.second(key).forget()
             self.problems.clear()
             self.tried = True
         finally:
@@ -298,6 +322,7 @@ class Copies:
 
 def restore(folder, home, wait=5) -> dict:
     """Bring back the newest good copy of every record. Records that are there now are moved aside, never deleted."""
+    import field55
     from versions import holding
     folder, home = Path(folder).expanduser(), Path(home).expanduser().resolve()
     if not any(copies(folder, key) for key in LEDGERS):
@@ -326,6 +351,8 @@ def restore(folder, home, wait=5) -> dict:
         aside = None
         if home.exists():
             with holding(home, wait=wait):  # Oracle is closed and no weather check is writing.
+                if field55.watching(home / "forward55"):
+                    raise ValueError(WATCHED)
                 if any(home.iterdir()):
                     aside = home.with_name(f"{home.name}-before-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}")
                     os.rename(home, aside)
