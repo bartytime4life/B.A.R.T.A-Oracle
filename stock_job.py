@@ -7,6 +7,7 @@ None of them approves an order, changes a limit, locks a test, or turns anything
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 import sys
 import threading
 
@@ -116,7 +117,7 @@ class Job:
         except Exception:
             # Something unexpected. Without a pause it would start over at every wake.
             if not self._stop.is_set():
-                self._wait = now + RETRY
+                self._wait = self.desk.now() + RETRY  # From the failure, not from the start of a slow try.
                 self._failed()
             raise
 
@@ -129,7 +130,7 @@ class Job:
         book.pass_weeks(now)
         self._looked = day
         if any(m["day"] == str(day) and m["why"] != "stopped" for m in book.job.missed):
-            self.warn("missed")
+            self._warn("missed", str(day))
 
     def _failed(self):
         """One note a day: after the second failed try, or the first if no try is left. One failure often fixes itself."""
@@ -138,7 +139,23 @@ class Job:
         self._failures = (day, self._failures[1] + 1 if self._failures[0] == day else 1)
         last = now + RETRY >= market.next_close(now)
         if self._failures[1] == 2 or self._failures[1] == 1 and last:
-            self.warn("failed")
+            self._warn("failed", day)
+
+    def _warn(self, kind, day):
+        """Show a note once for that day, also when Oracle is closed and opened again. The file holds only dates."""
+        path = self.desk.path.with_name("managed-notes.json")
+        try:
+            told = json.loads(path.read_text(encoding="utf-8"))
+            told = told if isinstance(told, dict) else {}
+        except (OSError, ValueError):
+            told = {}
+        if told.get(kind) == day:
+            return
+        self.warn(kind)
+        try:
+            path.write_text(json.dumps({**told, kind: day}), encoding="utf-8")
+        except OSError:
+            pass  # At worst the same note appears again.
 
     def _work(self, now) -> bool:
         if not ready(now) or quiet(now):

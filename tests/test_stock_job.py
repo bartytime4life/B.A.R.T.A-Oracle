@@ -322,6 +322,34 @@ class HelpTests(JobCase):
         self.assertTrue(self.job.tick())
         self.assertEqual(self.found()["runs"][0]["state"], "done")
 
+    def test_the_pause_starts_when_a_slow_try_fails(self):
+        def slow():
+            self.now += 40 * 60
+            raise KeyError("bid")
+        with patch.object(self.desk, "job_check", side_effect=slow):
+            with self.assertRaises(KeyError):
+                self.job.tick()
+            self.now += 29 * 60
+            self.assertFalse(self.job.tick())
+        self.assertEqual(len(self.found()["runs"]), 1)
+
+    def test_opening_oracle_again_does_not_repeat_a_note(self):
+        with self.down():
+            for clock in ((10, 0), (10, 30), None, (11, 0), (11, 30)):
+                if clock is None:
+                    self.job = sj.Job(self.desk, self.told.append, self.warned.append)
+                    continue
+                self.at(MONDAY, clock)
+                self.job.tick()
+        self.assertEqual(self.warned, ["failed"])
+        self.at(MONDAY, (17, 0))
+        for damaged in (False, False, True):
+            if damaged:  # An unreadable file repeats a note rather than hiding one.
+                self.desk.path.with_name("managed-notes.json").write_text("[", encoding="utf-8")
+            self.job = sj.Job(self.desk, self.told.append, self.warned.append)
+            self.job.tick()
+        self.assertEqual(self.warned, ["failed", "missed", "missed"])
+
 
 class PowerTests(JobCase):
     def test_it_can_only_write_its_own_kinds_of_record(self):
