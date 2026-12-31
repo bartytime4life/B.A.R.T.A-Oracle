@@ -1,4 +1,38 @@
-# Start and stop Oracle
+# Install, start and stop Oracle
+
+## Install with clicks
+
+For Ubuntu 26.04 and similar desktops with Python 3.12 or newer. You need no terminal.
+
+1. Open the [newest version](https://github.com/bartytime4life/B.A.R.T.A-Oracle/releases/latest) on GitHub and download the file that ends in `.deb`.
+2. Open the downloaded file, press **Install** and enter your password. Ubuntu may warn that the file does not come from its own store.
+3. Open **B.A.R.T.A Oracle** from the app menu. If Oracle finds records from before, it asks whether to use them. They stay in their folder.
+4. The first page, **Decisions**, lists what is still missing, such as the two keys, Ollama or the AI model, with a button for each step you can do there.
+
+This was tested on Ubuntu 24.04. Opening the file by double-click on a real Ubuntu 26.04 desktop is not tested yet. If nothing offers to install it, use the command under [For developers](#for-developers).
+
+### Update
+
+Once a day Oracle asks GitHub whether there is a newer version. It sends nothing about you. When there is one, **Decisions** shows what changed. Press **Update** or **Later**. Oracle downloads it, checks every file against this repository, tries it on a copy of your records, closes, and opens again. If the new version does not start, the old one comes back and says so. Nothing is ever installed without your press.
+
+Update is off while the weekly work runs or is due that day, while an order waits, and while the AI answers. If a version would end the AI's locked test, Oracle says so and asks again.
+
+The checks prove that a download is what is on this project's main branch. They do not protect against someone who takes over the project's GitHub account.
+
+### Settings
+
+| Button | What it does |
+| --- | --- |
+| **Check for updates** | Looks now instead of tomorrow |
+| **Go back** | Returns to the version before. It is off if that one cannot read your records as they are now. |
+| **Start at login** | Starts Oracle quietly, so the weekly work can run with no window open |
+| **Uninstall** | Removes the program. **Keep my records** is already chosen. Deleting them takes a second answer and moves them to the Trash. Saved keys are a separate choice. Ollama and its models always stay. |
+
+If the weather study runs from the installed app, uninstalling stops and explains why.
+
+## For developers
+
+Install a downloaded package from a terminal with `sudo apt install ./barta-oracle_1.N_all.deb`. Build one from a commit with `python3 packaging/build.py 1 HEAD /tmp/oracle`. The rest of this page runs Oracle from a checkout, which never updates itself.
 
 Use a fresh, empty directory outside Git. A regular launch may reuse an existing ledger. For this exercise use an explicit disposable home. Keep the entire checkout together. Python 3.12+ with SQLite is enough for the standard app.
 

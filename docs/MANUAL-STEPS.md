@@ -10,7 +10,14 @@ In a normal week the managed account asks for one thing: **Approve** or **Reject
 | Choose an amount and limits | These are your decisions. Starting values are filled in. |
 | Lock the AI's test | It cannot be undone, so it has its own confirmation. |
 | Turn on the weekly work | Oracle may not start this by itself. |
-| [Start Oracle at login](MANAGED.md#keep-it-running) | Optional. It changes what your computer starts. |
+| [Start Oracle at login](MANAGED.md#keep-it-running) | Optional. It changes what your computer starts. In the installed app it is a switch in **Settings**. |
+
+## Now and then
+
+| Step | Why it stays |
+|---|---|
+| Press **Update** when a new version is ready | Oracle never changes its own program without you. |
+| Publish a version on GitHub (project owner) | GitHub prepares a draft after every check passed. Only the owner makes it public. |
 
 ## File pickers
 
