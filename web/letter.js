@@ -24,10 +24,9 @@ function letterText(d) {
     })));
   }
   if (d.wrong) part("What it got most wrong", `<p>It gave ${fundWords[d.wrong.fund]} a ${d.wrong.probability}% chance of a gain. The result was ${signed(d.wrong.change)}.</p>`);
-  if (d.arena) {
-    const a = d.arena;
-    part("In the practice arena", `<p>${num(a.n, 0)} ${a.n === 1 ? "question" : "questions"} settled. The AI scored ${num(a.ai, 3)}, the usual rate ${num(a.usual, 3)} and the simple rule ${num(a.simple, 3)}. Lower is better.</p>
-      ${a.worst ? `<p>Its worst call: ${esc(a.worst.text)} It said ${a.worst.said}%, and the answer was ${a.worst.won ? "Yes" : "No"}.</p>` : ""}`);
+  if (d.arena.length) {
+    part("In the practice arena", d.arena.map(a => `<p>${a.current ? "" : "With the earlier model or rules: "}${num(a.n, 0)} ${a.n === 1 ? "question" : "questions"} settled. The AI scored ${num(a.ai, 3)}, the usual rate ${num(a.usual, 3)} and the simple rule ${num(a.simple, 3)}. Lower is better.</p>
+      ${a.worst ? `<p>Its worst call: ${esc(a.worst.text)} It said ${a.worst.said}%, and the answer was ${a.worst.won ? "Yes" : "No"}.</p>` : ""}`).join(""));
   }
   if (d.account) {
     const a = d.account;

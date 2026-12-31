@@ -276,8 +276,10 @@ class Asking:
             return "No. Your records have no second copy, so if this computer’s disk fails, they are lost.", link
         if d["state"] != "ok":
             return "Not fully. " + (d["problem"] or "The second copies are more than a day old."), link
-        oldest = min((r["at"] for r in d["records"] if r["at"]), default=None)
-        return "Yes. Every record has a second copy" + (f", the oldest from {_at(oldest)}." if oldest else ".") + " Oracle can bring them back.", link
+        bare = [r["name"] for r in d["records"] if not r["at"]]
+        if bare or not d["records"]:
+            return "Not fully. " + (f"No second copy exists yet of: {', '.join(bare)}." if bare else "There is no record to copy yet."), link
+        return f"Yes. Every record has a second copy, the oldest from {_at(min(r['at'] for r in d['records']))}." + " Oracle can bring them back.", link
 
     def _advice(self, now, found):
         s = self._status()

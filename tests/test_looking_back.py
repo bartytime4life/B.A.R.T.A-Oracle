@@ -66,6 +66,7 @@ class TimeMachineTests(BackCase):
     def test_nothing_later_is_even_read(self):
         """A broken entry after that evening changes nothing, because the replay stopped before it."""
         self.job.tick()
+        self.at(MONDAY, (18, 0))  # Orders expire in the afternoon.
         then = self.look(MONDAY)
         self.at(NEXT)
         self.job.tick()
@@ -77,6 +78,13 @@ class TimeMachineTests(BackCase):
         self.assertEqual(self.look(MONDAY), then)
         with self.assertRaises(ValueError):
             self.look(NEXT)
+
+    def test_today_is_shown_as_it_is_now(self):
+        self.job.tick()
+        self.assertTrue(self.desk.dispatch("managedStatus", {})["waiting"])
+        self.assertEqual({o["state"] for o in self.look(MONDAY)["orders"]}, {"waiting"})
+        self.at(NEXT)
+        self.assertEqual({o["state"] for o in self.look(MONDAY)["orders"]}, {"expired"})
 
     def test_only_days_with_a_record(self):
         for day in ("2027-01-03", "2027-01-05", "x", "", None, 5):
@@ -104,7 +112,7 @@ class LetterTests(BackCase):
         self.at(date(2027, 1, 10))
         d = self.back.dispatch("letter", {"day": "2027-01-10"})
         self.assertEqual((d["from"], d["to"], d["quiet"], d["work"]), ("2027-01-03", "2027-01-09", False, "done"))
-        self.assertEqual((len(d["expected"]), d["happened"], d["wrong"], d["arena"]), (3, [], None, None))
+        self.assertEqual((len(d["expected"]), d["happened"], d["wrong"], d["arena"]), (3, [], None, []))
         self.assertEqual(d["next"], [["work", "2027-01-11"]])
         self.assertEqual(d["account"]["account"]["week"], d["account"]["account"]["start"])
 
@@ -121,6 +129,19 @@ class LetterTests(BackCase):
         self.assertTrue(any(d["arena"] for d in letters))
         weeks = [d["account"]["account"] for d in reversed(letters)]
         self.assertEqual(sum(w["week"] for w in weeks), weeks[-1]["start"])
+
+    def test_a_week_with_two_counts_shows_both(self):
+        self.job.tick()
+        self.arena.dispatch("arenaLock", {"understood": True})
+        self.arena.dispatch("arenaSwitch", {"on": True})
+        for i in range(7):
+            if i == 3:
+                self.arena.model = lambda: "b" * 64
+                self.arena.dispatch("arenaLock", {"understood": True})
+            self.at(MONDAY + timedelta(days=i), (18, 0))
+            self.arena.tick()
+        d = self.back.dispatch("letter", {"day": "2027-01-10"})
+        self.assertEqual([(a["n"] > 0, a["current"]) for a in d["arena"]], [(True, False), (True, True)])
 
     def test_a_quiet_and_a_missed_week(self):
         self.at(date(2027, 1, 10))

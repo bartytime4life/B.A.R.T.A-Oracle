@@ -94,10 +94,11 @@ class LookingBack:
 
     def look(self, day) -> dict:
         until = end_of(day)
+        at = min(until - 1, self.desk().now())  # Today is shown as it is now, not as tonight will be.
         account, quiz = self._books(until)
         shown = {"day": str(day), "account": None, "forecasts": [], "orders": [], "arena": None}
         if account is not None and account.setup is not None:
-            s = account.status(until - 1)
+            s = account.status(at)
             shown.update(
                 account={"equity": s["equity"], "cash": s["cash"], "start": account.setup["dollars"] * 100, "stopped": s["stopped"], "marked": s["marked"],
                          "positions": s["positions"], "compare": {k: v["end"] for k, v in s["compare"]["rows"].items() if v}},
@@ -107,7 +108,7 @@ class LookingBack:
                             "evidence": [[e["date"], e["source"], e["text"]] for e in f["evidence"]]} for f in s["forecasts"]["rows"][:9]])
         if quiz is not None and quiz.count:
             rows = [q for q in quiz.count.rows.values() if q["won"] is None and not q["void"]]
-            mine = arena.report(quiz.count, until - 1)
+            mine = arena.report(quiz.count, at)
             shown["arena"] = {"settled": mine["settled"], "score": mine["score"], "open": [
                 {"text": q["text"], "ai": q["answer"] and q["answer"]["ai"], "guess": q["guess"]} for q in rows if q["guess"] is not None or q["closes"] < self.desk().now()][:12]}
         return shown
@@ -130,7 +131,7 @@ class LookingBack:
         until, since = end_of(sunday - timedelta(days=1)), end_of(sunday - timedelta(days=8))
         account, quiz = self._books(until)
         letter = {"day": str(sunday), "from": str(sunday - timedelta(days=7)), "to": str(sunday - timedelta(days=1)),
-                  "expected": [], "happened": [], "wrong": None, "account": None, "work": None, "next": [], "arena": None}
+                  "expected": [], "happened": [], "wrong": None, "account": None, "work": None, "next": [], "arena": []}
         if account is not None and account.setup is not None:
             before, _ = self._books(since)
             old = before.forecasts.rows if before else {}
@@ -157,13 +158,13 @@ class LookingBack:
                     letter["next"].append(["work", now["job"]["next"]])
             letter["next"] += [["due", f["due"], f["fund"]] for f in account.forecasts.rows.values()
                                if not f["result"] and f["due"] <= str(sunday + timedelta(days=6))]
-        if quiz is not None and quiz.count:
-            done = [q for q in quiz.count.settled() if q["settled"] >= since]
+        for count in quiz.counts if quiz is not None else []:  # One entry for each set of rules, because their scores don't mix.
+            done = [q for q in count.settled() if q["settled"] >= since]
             if done:
-                error = lambda who: round(sum(score.brier(quiz.count.said(q, who), q["won"]) for q in done) / len(done), 4)
+                error = lambda who: round(sum(score.brier(count.said(q, who), q["won"]) for q in done) / len(done), 4)
                 answered = [q for q in done if q["answer"] and q["answer"]["ai"] is not None]
                 worst = max(answered, key=lambda q: score.brier(q["answer"]["ai"], q["won"]), default=None)
-                letter["arena"] = {"n": len(done), "ai": error("ai"), "usual": error("usual"), "simple": error("simple"),
-                                   "worst": worst and {"text": worst["text"], "said": worst["answer"]["ai"], "won": worst["won"]}}
+                letter["arena"].append({"n": len(done), "ai": error("ai"), "usual": error("usual"), "simple": error("simple"), "current": count is quiz.count,
+                                        "worst": worst and {"text": worst["text"], "said": worst["answer"]["ai"], "won": worst["won"]}})
         letter["quiet"] = not (letter["expected"] or letter["happened"] or letter["arena"])
         return letter

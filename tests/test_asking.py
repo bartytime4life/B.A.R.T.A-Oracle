@@ -98,6 +98,8 @@ class AnswerTests(JobCase):
     def test_weather_and_copies(self):
         self.assertIn("January 4, 2027 at 10:40 AM New York time", self.say("Are the weather checks running?"))
         self.assertIn("no second copy", self.say("Are my records backed up?"))
+        self.copies = {"state": "ok", "problem": "", "records": [{"at": self.now, "name": "main ledger"}, {"at": None, "name": "practice arena"}]}
+        self.assertRegex(self.say("Are my records backed up?"), "Not fully.*practice arena")
         self.copies = {"state": "ok", "problem": "", "records": [{"at": self.now}]}
         self.assertTrue(self.say("Are my records backed up?").startswith("Yes"))
 
