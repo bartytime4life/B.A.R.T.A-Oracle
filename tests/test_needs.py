@@ -1,8 +1,10 @@
 """The list of what needs the owner. Every row is shown for its own reason and leaves when that is gone."""
 from datetime import date, datetime, timedelta, timezone
 import json
+import sys
 import threading
 from types import SimpleNamespace
+import unittest
 from unittest.mock import patch
 
 import field55
@@ -22,6 +24,7 @@ SATURDAY = date(2027, 1, 9)
 FINE = {"state": "ok", "problem": "", "behind": None}
 
 
+@unittest.skipUnless(sys.platform == "linux", "Part of the Linux desktop app")
 class NeedsCase(JobCase):
     def setUp(self):
         super().setUp()
