@@ -24,7 +24,9 @@ Historical data includes daily ECB exchange rates, Treasury yields and selected 
 
 ## Start here
 
-Extract the full checkout. With Python 3.12+ and SQLite, run `python3 oracle.py` from this folder, or `py -3 oracle.py` on Windows. Keep the private launch link on this computer. Press Ctrl+C in the terminal to stop the standard server. For a fresh practice directory, launchers and recovery see [Start](docs/guide/Start.md).
+**On Ubuntu, install with clicks:** open the [newest version](https://github.com/bartytime4life/B.A.R.T.A-Oracle/releases/latest), download the file that ends in `.deb`, open it, press **Install** and enter your password. Then open **B.A.R.T.A Oracle** from the app menu. Updates, going back and uninstalling are buttons in Oracle under **Settings**. [All click steps](docs/guide/Start.md#install-with-clicks) · [Windows and Mac](docs/WINDOWS-MAC.md)
+
+**For developers, and on Windows and Mac:** extract the full checkout. With Python 3.12+ and SQLite, run `python3 oracle.py` from this folder, or `py -3 oracle.py` on Windows. Keep the private launch link on this computer. Press Ctrl+C in the terminal to stop the standard server. For a fresh practice directory, launchers and recovery see [Start](docs/guide/Start.md).
 
 ## A five-minute evaluation
 
