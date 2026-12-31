@@ -1,7 +1,7 @@
 """A second copy of every record, in one folder the owner chose, and the way back from it.
 
-The real price account already makes its own automatic copies. This module does the same for the other four
-records and keeps all five in the same folder. A copy is a SQLite snapshot that was replayed from its first
+The real price account already makes its own automatic copies. This module does the same for the other
+records and keeps all of them in the same folder. A copy is a SQLite snapshot that was replayed from its first
 entry before it got its name. The weather check is never locked out: a snapshot takes a moment, and none
 starts near minutes 10 and 40 of the hour. Nothing here writes to a record.
 
@@ -27,9 +27,9 @@ from record_files import LEDGERS, inspect
 from stock_job import quiet
 from stock_second import AWAY, EMPTY, Second
 
-MAIN, PRACTICE, REAL, PAPER, WEATHER = LEDGERS
-LABELS = {MAIN: "Oracle-auto", PRACTICE: "Managed-practice-auto", REAL: "Managed-real-auto", PAPER: "Kalshi-paper-auto", WEATHER: "Weather-auto"}
-WORDS = {MAIN: "main ledger", PRACTICE: "practice account", REAL: "real price account", PAPER: "Kalshi paper orders", WEATHER: "weather journal"}
+MAIN, PRACTICE, REAL, PAPER, WEATHER, ARENA = LEDGERS
+LABELS = {MAIN: "Oracle-auto", PRACTICE: "Managed-practice-auto", REAL: "Managed-real-auto", PAPER: "Kalshi-paper-auto", WEATHER: "Weather-auto", ARENA: "Arena-auto"}
+WORDS = {MAIN: "main ledger", PRACTICE: "practice account", REAL: "real price account", PAPER: "Kalshi paper orders", WEATHER: "weather journal", ARENA: "practice arena"}
 KEEP = 4                # In the second folder. Each copy holds everything since the first day, so older ones add nothing.
 HERE = 2                # On this computer, to send from
 COPY_AFTER = 6 * 3600   # Seconds between two copies of one record, as for the real price account
@@ -107,7 +107,7 @@ class Copies:
         return [key for key in LEDGERS if (self.home / key).is_file()]
 
     def folder(self) -> str | None:
-        """The one folder for all records. A choice made before the other four were copied still counts."""
+        """The one folder for all records. A choice made before the others were copied still counts."""
         return next((d["folder"] for key in (REAL, *self.seconds) if (d := self.second(key).status())), None)
 
     # Making copies

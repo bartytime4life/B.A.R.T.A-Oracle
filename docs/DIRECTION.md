@@ -53,6 +53,8 @@ Each stage works before the next one starts.
 
 Expect that result until shown otherwise. In [one test of six models over 91 runs](https://arxiv.org/pdf/2611.19530), none had a significant edge after market exposure was removed.
 
+The [practice arena](ARENA.md) gives an earlier hint on quick public questions. It is a separate count and proves nothing about investments.
+
 ## A simpler menu
 
 The menu had 43 pages in six groups, most of them finished studies. Proposed order:

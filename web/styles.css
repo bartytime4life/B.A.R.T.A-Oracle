@@ -1362,6 +1362,17 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .deLive {margin:0;padding-left:20px;list-style:decimal}
 .deLive [aria-current] {font-weight:700}
 @media print {#decisions {display:none}}
+#arena :is(.card, label, details, td, li, article) {min-width:0;overflow-wrap:anywhere}
+#arena, #arBody, #arena .stack {grid-template-columns:minmax(0,1fr)}
+#arena .card, #arena .columns {align-items:start;align-content:start}
+#arena input[type="checkbox"] {width:auto;min-height:0}
+#arena ul {margin:0;padding-left:20px}
+#arena article + article {border-top:1px solid var(--line);padding-top:16px}
+#arena output {font-weight:700;display:inline}
+.arRules {margin:0;display:grid;gap:4px}
+.arRules dt {font-weight:700}
+.arRules dd {margin:0 0 10px;color:var(--muted)}
+@media print {#arena {display:none}}
 
 .review-strip,
 .review-strip > div:last-child {
