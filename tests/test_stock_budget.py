@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -33,7 +34,8 @@ class BudgetTests(unittest.TestCase):
             self.assertEqual(get.call_count, 20)
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT * FROM budget").fetchall(), [(1, "2027-01-04", 20)])
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        if os.name == "posix":  # Windows exposes ACLs rather than POSIX file modes.
+            self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
 
     def test_failed_requests_count_and_a_broken_counter_sends_nothing(self):
         with patch.object(eodhd, "read_json", side_effect=Failure("network")) as get:

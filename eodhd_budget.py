@@ -29,7 +29,8 @@ def reserve():
             fd = None
         if fd is not None:
             os.close(fd)
-        if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+        # Windows reports synthetic mode bits, not its ACL. Desktop credential helpers run on Linux.
+        if path.is_symlink() or not path.is_file() or os.name == "posix" and path.stat().st_mode & 0o077:
             raise OSError
         day = datetime.now(timezone.utc).date().isoformat()
         with closing(sqlite3.connect(path, timeout=5, isolation_level=None)) as db:
