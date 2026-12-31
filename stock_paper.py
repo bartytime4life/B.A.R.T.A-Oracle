@@ -24,6 +24,7 @@ import planner
 import stock_evidence
 from stock_forecasts import Forecasts, rules
 import stock_job
+import stock_second
 import stock_prices as market
 
 FILES = {False: "stock-practice.sqlite3", True: "stock-real-prices.sqlite3"}  # Real prices or not
@@ -401,7 +402,7 @@ class StockPaper:
     FIELDS = {"managedStatus": set(), "managedSetup": {"setup", "restart"}, "managedStop": {"stopped"},
               "managedBackup": set(), "managedCheck": set(), "managedReject": {"id"},
               "managedForecast": {"fund"}, "managedAI": set(), "managedAISwitch": {"on"}, "managedLock": {"confirm"},
-              "managedJob": {"on"}, "managedPlan": set(), "managedPlanOrders": {"plan"},
+              "managedJob": {"on"}, "managedCopyFolder": {"folder"}, "managedPlan": set(), "managedPlanOrders": {"plan"},
               "managedOrder": {"fund", "side", "shares", "limit", "reason"}, "managedApprove": {"id", "approved"}}
     ACTIONS = frozenset(FIELDS)
 
@@ -412,6 +413,7 @@ class StockPaper:
         _need(self.prices.id == self.rules["prices"], "These prices need their own ledger.")
         self.path = Path(home) / FILES[self.prices.real]
         self._public, self._ask, self._plan = public, ask, None
+        self.second = stock_second.Second(self.path.parent, self._copies, COPIES)
         self._lock, self._asking = threading.RLock(), threading.Lock()
         self._db = None
         self._closed = False
@@ -502,6 +504,7 @@ class StockPaper:
         shown = book.status(now)
         if shown["job"]:
             shown["job"]["copied"] = max((at for at, _ in self._copies()), default=None)
+            shown["job"]["second"] = self.second.status()
         return {**shown, "live": self.live, "real": self.prices.real, "names": self.prices.names,
                 "source": self.prices.source,
                 "ai": {"on": book.ai, "source": self.study.source, "model": analyst.MODEL}}
@@ -825,10 +828,10 @@ class StockPaper:
             yield "stop", {"stopped": p["stopped"]}
         return self._write(make)
 
-    def _copies(self) -> list:
+    def _copies(self, folder=None) -> list:
         """(time, path) of every automatic copy, oldest first. The owner's own backups have another name."""
         found = []
-        for path in (self.path.parent / "backups").glob("Managed-real-auto-*.sqlite3"):
+        for path in (folder or self.path.parent / "backups").glob("Managed-real-auto-*.sqlite3"):
             made = re.fullmatch(r"Managed-real-auto-(\d{8}T\d{6}Z)-[0-9a-f]{8}\.sqlite3", path.name)
             if made and path.is_file() and not path.is_symlink():
                 try:
@@ -849,6 +852,23 @@ class StockPaper:
         for _, path in self._copies()[:-COPIES]:
             path.unlink(missing_ok=True)
         return True
+
+    def job_second(self) -> bool:
+        """Send the newest automatic copy to the owner's second folder. A slow drive holds up nothing else."""
+        return self.second.send(self._copies())
+
+    def _managedCopyFolder(self, p):
+        """The owner's choice of a second place, tried at once. An empty one ends it."""
+        _need(self.prices.real, "Only the real price account has a second copy.")
+        _need(isinstance(p["folder"], str) and len(p["folder"]) <= 1000 and "\0" not in p["folder"], "Enter a folder.")
+        if not p["folder"].strip():
+            self.second.forget()
+        else:
+            _need(self._read().setup is not None, "Set up the account first.")
+            if not self._copies():
+                self._managedBackup({}, auto=True)
+            self.second.choose(p["folder"], self._copies())
+        return self._managedStatus({})
 
     def _managedBackup(self, _, auto=False):
         with self._lock:

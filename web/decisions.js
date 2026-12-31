@@ -264,6 +264,13 @@ function decisions() {
       ${rows.length > 5 ? `<details data-key="past"><summary>Earlier · ${rows.length - 5}</summary><div class="stack">${rows.slice(5).join("")}</div></details>` : ""}</section>` : "";
   }
 
+  function second(d) {
+    return `<details data-key="second"><summary>Second copy · ${d ? esc(d.folder) : "not set up"}</summary>
+        <p>Oracle can also keep its copies in a folder on another drive or computer. They hold the pretend account's record, never a key.</p>
+        <form id="deSecond" class="row"><label>Folder <input name="folder" maxlength="1000" required autocomplete="off" spellcheck="false" placeholder="/media/you/drive/oracle" value="${esc(d?.folder || "")}"></label>
+          <button type="submit">Save and copy now</button>${d ? '<button type="button" id="deSecondOff">Stop second copies</button>' : ""}</form></details>`;
+  }
+
   function activity(s) {
     if (!s.job || !s.job.on && !s.job.runs.length && !s.job.missed.length) return "";
     const said = r => r.steps.map(([step, result, text]) => {
@@ -276,8 +283,10 @@ function decisions() {
       ...s.job.missed.map(m => [m.day + "~", `<p><b>${date(m.day, true)} · Missed week</b> · ${missedWhy[m.why]} It is never filled in.</p>`])]
       .sort((a, b) => a[0] < b[0] ? 1 : -1).map(r => r[1]);
     return `<section class="card stack" id="deActivity"><h2>What Oracle did</h2>
-      <p>${s.job.copied ? `Last automatic copy of this record: ${when(s.job.copied)}.` : "No automatic copy of this record yet."}</p>${rows.slice(0, 6).join("")}
-      ${rows.length > 6 ? `<details data-key="older"><summary>Earlier · ${rows.length - 6}</summary>${rows.slice(6).join("")}</details>` : ""}</section>`;
+      <p>${s.job.copied ? `Last automatic copy of this record: ${when(s.job.copied)}.` : "No automatic copy of this record yet."}</p>
+      ${s.job.second ? `<p class="${s.job.second.problem ? "red" : ""}">${s.job.second.problem ? esc(s.job.second.problem) + " " : ""}Newest second copy: ${when(s.job.second.at)}.</p>` : ""}${rows.slice(0, 6).join("")}
+      ${rows.length > 6 ? `<details data-key="older"><summary>Earlier · ${rows.length - 6}</summary>${rows.slice(6).join("")}</details>` : ""}
+      ${second(s.job.second)}</section>`;
   }
 
   function render(s) {
@@ -327,6 +336,12 @@ function decisions() {
       e.stopPropagation();
       send("managedLock", { confirm: "lock" }, () => "Test locked. It cannot be changed.");
     };
+    if ($("#deSecond")) $("#deSecond").onsubmit = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      send("managedCopyFolder", { folder: e.target.elements.folder.value }, () => "Second copy saved and checked. Oracle now keeps that folder up to date.");
+    };
+    if ($("#deSecondOff")) $("#deSecondOff").onclick = () => send("managedCopyFolder", { folder: "" }, () => "Second copies are off. Copies already there were left alone.");
     body.querySelectorAll(".deCard").forEach(el => {
       const id = Number(el.dataset.id);
       el.querySelector('[data-do="approve"]').onclick = () => {
