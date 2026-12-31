@@ -903,6 +903,23 @@ def check_bad_day(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 expect(p.locator("#deUnknown")).to_contain_text("Oracle could not check the copies of your records just now.")
                 expect(p.locator("#deCompare")).to_be_visible()
                 expect(p.locator("#deAllWell")).to_have_count(0)
+            # An account that can't be read hides neither the list nor the way back.
+            timer[0] = "off"
+            server.needs._found.clear()
+            with patch.object(server.market, "_managedStatus", side_effect=ValueError("This record could not be read.")), patch("sys.stderr"):
+                look()
+                expect(p.locator("#deNotice")).to_have_text("This record could not be read.")
+                expect(need("weather")).to_be_visible()
+                expect(p.locator("#deAllWell")).to_have_count(0)
+                p.click('[data-key="second"] > summary')
+                expect(p.locator("#deRestore")).to_be_enabled()
+                with patch.object(server.copies, "ask", return_value={}) as asked:
+                    p.click("#deRestore")
+                    expect(p.locator("#deNotice")).to_contain_text("Choose the folder there.")
+                    assert asked.call_count == 1
+                expect(p.locator("#deRestore")).to_be_enabled()
+            look()
+            expect(p.locator("#deCompare")).to_be_visible()
             assert not errors, errors
             print(f"PASS a bad day, {len(presses)} presses for 5 problems")
         finally:
