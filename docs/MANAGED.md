@@ -128,6 +128,7 @@ This shows that it reads the evidence and ignores orders. It does not show that 
 - **Another try is stricter.** A new model, instruction or rule needs a new test, which starts from zero. Each try may pass by luck half as often as the one before, so all tries together stay under 5%. A replaced test ends for good, even if you return to its version.
 - **It may miss a good AI.** In a [simulation](../tests/ai_test_power.py), an AI that always knew 10 points more than the usual rate passed about 1 time in 8. At 20 points it passed about 3 times in 4. With 24 periods, 10 points passed 1 time in 20.
 - **Fixed usual rates.** One year of prices is too short to judge by. In the simulation, an AI that only repeated the long-run rate beat a one-year rate's error 1 time in 4. The fixed rates are the share of 21-day windows that gained up to December 2015: the whole US market since 1926 and developed markets outside the US since 1990, both from the [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html), which allows summary statistics, and a seven-year Treasury note since 1990, from [Treasury yields](https://home.treasury.gov/resource-center/data-chart-center/interest-rates). They stand in for the funds. Bond yields mostly fell in those years, so the bond rate may be on the high side.
+- **Leave the model alone.** Do not download `qwen4:35b-a3b` again with `ollama pull` or an app's update button, and do not remove it. A new copy may be a different file, and the locked test fits only the exact one. Updating Ollama itself keeps the model file, but do it only when you need to. If the file changes, **Decisions** shows **Finish the setup** with **Lock a new test for the AI**, and Oracle saves no forecast. Do not lock a new test right away, because that ends the old one for good. Getting the old file back lets the old test continue.
 - **Passing approves no real order.**
 
 **How it is scored.** Each forecast is saved before its outcome, together with its evidence and the starting price. With real prices, the starting price is that day's close, added when the forecast is scored. It cannot be changed, and starting over does not remove it. The AI looks at a fund once per trading day, so an unwelcome answer cannot be asked again. With real prices it is asked only on the [first trading day of each week](#a-fixed-day). Choose **Check prices** after the due day to record what happened.
@@ -237,3 +238,6 @@ Records are saved in `stock-practice.sqlite3`, or `stock-real-prices.sqlite3` fo
 python3 -W error -m unittest discover -s tests -p 'test_stock*.py'
 python3 tests/ui_smoke.py
 ```
+
+`tests/test_stock_pinned.py` holds fixed examples of the AI's evidence, the check of its replies, the sizes and the scores. While a test is locked, a change that makes it fail also changes what the test measures. Undo that change instead of editing the expected value.
+
