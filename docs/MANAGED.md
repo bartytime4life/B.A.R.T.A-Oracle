@@ -54,7 +54,7 @@ The AI never sees Alpaca's prices, and is not scored on them. Alpaca's data agre
 2. In **Connections**, choose **Add key** under **EODHD, prices for the AI**. The key goes to your desktop password store. The managed account's **Real prices** view has a button that opens Connections.
 3. In **Real prices**, lock the AI's test, then turn the AI on. Both are described in [Ask the AI](#ask-the-ai). Each account has its own switch.
 
-The free plan allows 20 requests a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
+The free plan allows 20 calls a day and one year of history. Oracle uses three per fund, once a day, and keeps the prices in memory only. Restarting Oracle asks again. Before every request, including a connection check or a failed read, Oracle saves one call in a private counter at `~/.barta-oracle/eodhd-requests.sqlite3`. All Oracle copies running as the same user share this counter, even with different account folders. It resets at midnight GMT, and blocks request 21 before contacting EODHD. If the counter cannot be read or saved, no request is sent. It stores only the date and count, never a key or price. Calls from other programs using the key are not counted, so EODHD may refuse a request earlier. The evidence and outcome of each forecast are saved with it. Check prices within a year of a forecast's due day, or it can no longer be scored. If a fund closes, its open forecasts stay unscored.
 
 Each forecast is scored from the close on the day you asked to the close on the due day, dividends included. The day's own close is never part of the evidence, because it is not known yet. If EODHD is missing the due day's close, the forecast waits for it. After ten later closes without it, Oracle takes the day as a sudden market closing and uses the next one.
 
@@ -190,6 +190,8 @@ It adds one standard login entry for your user. It needs no administrator rights
 If you keep your records in another place, add the same `--home` to both the shortcut and this command.
 
 EODHD's free plan allows [20 calls a day](https://eodhd.com/financial-apis/api-limits), and the job normally uses nine a week, plus three for each fund on days when a forecast is scored. Its [terms](https://eodhd.com/financial-apis/terms-conditions) allow private, non-commercial use and say nothing about scheduled requests. Alpaca allows [200 requests a minute](https://alpaca.markets/support/usage-limit-api-calls).
+
+The shared request counter limits retries and restarts too, not just successful weekly runs. If there are too few calls left to load all three endpoints, the load fails rather than supplying partial evidence. The counter does not change the locked AI test. Before enabling scheduled work, resolve the provider terms with the owner; silence about scheduling is not express permission.
 
 ## Make a plan
 

@@ -19,6 +19,7 @@ from alpaca import FUNDS  # noqa: E402
 from key_store import Failure  # noqa: E402
 from price_net import Key, STORE, number, read_json, run  # noqa: E402
 import stock_prices as market  # noqa: E402
+from eodhd_budget import reserve  # noqa: E402
 
 HOST = "eodhd.com"
 YEAR = 364      # Days of history on the free plan
@@ -30,6 +31,7 @@ ERRORS = {
     "key": "That does not look like an EODHD key. Copy it again from your EODHD settings.",
     "auth": "EODHD did not accept the key. Check it in Connections.",
     "limit": "EODHD’s daily limit was reached. Try again tomorrow.",
+    "budget": "Oracle could not check its saved EODHD request count. No request was sent. Check local storage.",
     "network": "Could not reach EODHD. Check the connection and try again.",
     "response": "EODHD sent a reply Oracle could not check. Nothing was saved.",
     "old": "EODHD’s closing prices are several days old. Nothing was saved.",
@@ -39,7 +41,10 @@ KEY = Key("eodhd", key=(r"(?!demo$)[A-Za-z0-9.]{8,80}", "key"))
 
 
 def getter(key):
-    return lambda path, **query: read_json(HOST, path, {**query, "fmt": "json", "api_token": key}, {}, list)
+    def get(path, **query):
+        reserve()
+        return read_json(HOST, path, {**query, "fmt": "json", "api_token": key}, {}, list)
+    return get
 
 
 def finished(now) -> date:

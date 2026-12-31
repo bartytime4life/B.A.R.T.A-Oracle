@@ -212,6 +212,8 @@ class KeyTests(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Windows has no resource module, and the helpers run only on Linux")
     def test_the_helpers_print_no_key(self):
+        self.addCleanup(patch.stopall)
+        patch("eodhd.reserve").start()  # The budget has separate tests; never touch an operator's counter.
         for module, what, values in ((alpaca, None, {"id": IDENT, "key": SECRET}), (eodhd, "us", {"key": SECRET})):
             Store.data = json.dumps(values).encode()
             commands = {"status": module.KEY.status, "verify": module.verify,
