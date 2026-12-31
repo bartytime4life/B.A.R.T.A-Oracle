@@ -46,7 +46,9 @@ If a carrier is missing, listed twice, has an unreadable field, fails its identi
 
 **Counts can be old.** The registry [suspended enforcement of its two-year update](https://www.fmcsa.dot.gov/registration/temporary-suspension-biennial-update-requirement) while it moves to a new system. The notice was last updated September 10, 2026 and gives no end date. An unchanged count means little.
 
-The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit. If Oracle rejects the reply, the page names the check that failed. The reason is saved with the attempt and never quotes the reply.
+The **News & filings** page can also run one check when you press **Check truck registry**. It shares the watcher's daily limit. If Oracle rejects the reply, the page names the check that failed. The reason is saved with the attempt and never quotes the reply. For an unreadable form date it gives only the shape, with 9 for a digit and A for a letter.
+
+Form dates are read year first, as `20250707`, `20250707 1200` or `2025-07-07`, with or without a time. Other orders are refused, because month and day could be swapped. On December 31, 2026 one approved live check reached the registry but loaded no counts: Oracle then accepted only `20250707 1200`, and none of the ten dates matched. The format the registry sent was not saved. No live check has loaded counts yet.
 
 ### Offline delivery
 

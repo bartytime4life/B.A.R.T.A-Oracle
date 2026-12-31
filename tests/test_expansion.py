@@ -208,11 +208,28 @@ class TruckTests(unittest.TestCase):
         self.assertIn("SAIA", physical.snapshot(double, date(2025, 1, 4))[1])
         self.assertEqual(physical.snapshot(self.rows({"ODFL", "SAIA"}), date(2025, 1, 4))[1]["JBHT"], "not in the reply")
 
+    def test_form_date_formats_and_the_shape_of_a_refused_one(self):
+        for text in ("20250707", "20250707 1200", "20250707 000", " 20250707 ", "2025-07-07", "2025-07-07T00:00:00.000", "2025-07-07 12:30:00"):
+            with self.subTest(text=text):
+                self.assertEqual(physical.form_date(text), date(2025, 7, 7))
+        # Month and day could be swapped in these, or the date does not exist. Never guess.
+        for text, shape in (("07/08/2025", "99/99/9999"), ("08-JUL-25", "99-AAA-99"), ("20250230", "99999999"),
+                            ("2025-13-01", "9999-99-99"), ("20250707<b>", "99999999?A?"), (" ", "blank"),
+                            ("7" * 60, "9" * 24), ("٢٠٢٥٠٧٠٧", "99999999")):
+            with self.subTest(text=text), self.assertRaises(physical.Rejected) as caught:
+                physical.form_date(text)
+            self.assertEqual(str(caught.exception), "form date is unreadable, shaped like "+shape)
+        rows = self.rows(set(physical.CARRIERS))
+        for row in rows:
+            row["mcs150_date"] = "20250102"
+        data, held = physical.snapshot(rows, date(2025, 1, 4))
+        self.assertEqual((len(data), held, data["ODFL"]["form"]), (10, {}, "2025-01-02"))
+
     def test_any_carrier_can_be_held_with_its_reason(self):
         day, everyone = date(2025, 1, 4), set(physical.CARRIERS)
         cases = [("power_units", None, "truck count is missing"), ("total_drivers", "", "driver count is missing"),
                  ("power_units", 100, "truck count is not text"), ("power_units", "-1", "truck count is not a number"),
-                 ("mcs150_date", "secret", "form date is unreadable"), ("mcs150_date", "20250201 0000", "form date is in the future"),
+                 ("mcs150_date", "secret", "form date is unreadable, shaped like AAAAAA"), ("mcs150_date", "20250201 0000", "form date is in the future"),
                  ("legal_name", "secret", "legal name differs"), ("status_code", "I", "status is not active")]
         for symbol in physical.COMPANIES:
             for field, value, reason in cases:
