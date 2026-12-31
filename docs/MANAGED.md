@@ -173,6 +173,7 @@ On the real price account, Oracle can do the routine itself. It is off until you
 - **It starts nothing heavy** from 5 to 14 and 35 to 44 minutes past the hour, when the weather study checks its sources.
 - **Oracle must be running.** Closing the browser tab is fine. Shutting Oracle down is not. See [keep it running](#keep-it-running).
 - **A desktop note** such as "Oracle has 2 decisions for you" appears when orders are written. It shows no amounts.
+- **A second kind of note** says that the day's work needs a look. It appears once a day, after two failed tries, or after the first if no time is left for another. If the market closes and the week is missed, a note says that too. Oracle cannot show a note while it is not running or the computer is off, so it tells you about this week's missed work when it next starts.
 - **Orders last one day.** An order written on Monday expires when the market closes that Monday, so look the same day.
 
 Because one buy order can use at most a quarter of the account, and only cash on hand, a new account takes a few weeks to reach its mix.

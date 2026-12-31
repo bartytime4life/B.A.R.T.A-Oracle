@@ -48,16 +48,29 @@ def open_dashboard(url: str) -> bool:
         return webbrowser.open(url)
 
 
+NEEDS_HELP = {  # Fixed words. The reason stays inside Oracle.
+    "failed": ("Oracle’s work today needs a look", "Open Oracle to see what failed."),
+    "missed": ("Oracle missed this week’s work", "Open Oracle to see why. A missed week is never filled in.")}
+
+
 def notify(count: int):
     """A desktop note that decisions wait. No amounts, because others may see the screen."""
+    _note(f"Oracle has {count} decision{'s' * (count != 1)} for you", "Open Oracle to approve or reject.")
+
+
+def notify_help(kind: str):
+    """A desktop note that the weekly work could not do its job."""
+    _note(*NEEDS_HELP[kind])
+
+
+def _note(title: str, body: str):
     try:
         from gi.repository import Gio, GLib
         Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
             "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
-            GLib.Variant("(susssasa{sv}i)", ("B.A.R.T.A Oracle", 0, "", f"Oracle has {count} decision{'s' * (count != 1)} for you",
-                                             "Open Oracle to approve or reject.", [], {}, -1)),
+            GLib.Variant("(susssasa{sv}i)", ("B.A.R.T.A Oracle", 0, "", title, body, [], {}, -1)),
             None, Gio.DBusCallFlags.NONE, 5000, None)
-    except Exception:  # The cards still wait on the page.
+    except Exception:  # The page still shows it.
         print("The desktop note could not be shown.", file=sys.stderr)
 
 

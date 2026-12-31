@@ -87,8 +87,9 @@ class Job:
     """One thread. It wakes a few times a minute and starts the day's work when it is due."""
     WAKE = 15
 
-    def __init__(self, desk, tell=lambda count: None):
-        self.desk, self.tell = desk, tell
+    def __init__(self, desk, tell=lambda count: None, warn=lambda kind: None):
+        self.desk, self.tell, self.warn = desk, tell, warn
+        self._wait, self._failures, self._looked = 0, ("", 0), None
         self._stop, self._thread = threading.Event(), None
 
     def start(self):
@@ -107,7 +108,40 @@ class Job:
 
     def tick(self) -> bool:
         now = self.desk.now()
-        if not ready(now) or quiet(now) or not self.desk.path.exists():
+        if now < self._wait or not self.desk.path.exists():
+            return False
+        try:
+            self._look_back(now)
+            return self._work(now)
+        except Exception:
+            # Something unexpected. Without a pause it would start over at every wake.
+            if not self._stop.is_set():
+                self._wait = now + RETRY
+                self._failed()
+            raise
+
+    def _look_back(self, now):
+        """Once the asking day has closed, tell the owner if the week was missed."""
+        day = market.weekly(market.latest(now))
+        if self._looked == day or now < market.stamp(day, market.closing(day)):
+            return
+        book = self.desk._read()
+        book.pass_weeks(now)
+        self._looked = day
+        if any(m["day"] == str(day) and m["why"] != "stopped" for m in book.job.missed):
+            self.warn("missed")
+
+    def _failed(self):
+        """One note a day: after the second failed try, or the first if no try is left. One failure often fixes itself."""
+        now = self.desk.now()
+        day = str(market.latest(now))
+        self._failures = (day, self._failures[1] + 1 if self._failures[0] == day else 1)
+        last = now + RETRY >= market.next_close(now)
+        if self._failures[1] == 2 or self._failures[1] == 1 and last:
+            self.warn("failed")
+
+    def _work(self, now) -> bool:
+        if not ready(now) or quiet(now):
             return False
         book = self.desk._read()
         if book.setup is None or book.stopped or not book.job.due(now):
@@ -116,6 +150,8 @@ class Job:
             self._run(str(market.latest(now)))
         finally:
             self.desk.live = None
+        if self.desk._read().job.of(market.latest(now))[-1]["state"] == "retry":
+            self._failed()
         return True
 
     def _show(self, step, detail=""):
