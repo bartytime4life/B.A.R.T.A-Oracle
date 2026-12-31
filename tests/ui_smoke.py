@@ -635,11 +635,16 @@ def check_decisions(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
                 expect(first).to_contain_text(text)
             assert told == [p.locator(".deCard").count()]
             fits("week")
-            first.locator("summary").click()
+            first.locator(".deHow > summary").click()
             for text in ("Prices used", "Treasury yields", "86% chance", "Yields <b>fell</b> this month.", "Points from the AI",
                          "cut this order", "Not shown to beat the plain mix.", "0 of 52 periods"):
                 expect(first.locator(".deHow")).to_contain_text(text)
             fits("opened")
+            first.locator(".deHow details summary").click()
+            expect(first.locator(".deHow details")).to_contain_text("Request to the local model")
+            expect(first.locator(".deHow details pre").last).to_contain_text("Yields <b>fell</b> this month.")
+            expect(first.locator(".deHow details pre b")).to_have_count(0)
+            fits("exact-question")
             decide("approve")
             assert len(presses) == told[0], (presses, told)  # One press for each decision
             expect(p.locator("#dePast")).to_contain_text("Filled")

@@ -13,7 +13,7 @@ import threading
 
 import stock_prices as market
 
-KINDS = frozenset({"run", "ran", "mark", "outcome", "forecast", "plan", "order"})
+KINDS = frozenset({"run", "ran", "mark", "outcome", "forecast", "exchange", "plan", "order"})
 START = (10, 0)   # New York time. Half an hour after the open, prices have settled.
 RETRY = 1800      # Seconds between tries on the same day
 TRIES = 3         # For the AI and for scoring. Then the plan follows the plain mix. This also protects EODHD's 20 requests a day.
