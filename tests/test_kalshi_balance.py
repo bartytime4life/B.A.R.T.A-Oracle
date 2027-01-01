@@ -88,7 +88,8 @@ class BalanceTests(unittest.TestCase):
             output = StringIO()
             with patch.object(sys, "argv", ["reader"] + args), redirect_stdout(output), \
                     redirect_stderr(output), patch("sys.platform", "test"), \
-                    patch.object(kb.key_store, "SYSTEM_STORE", None):
+                    patch.object(kb.key_store, "SYSTEM_STORE", None), \
+                    patch.object(kb.key_store, "no_core_dump"):  # Windows has no such limit to set.
                 self.assertEqual(kb.main(), 0 if success else 1)
             if not args:
                 read.assert_not_called()
