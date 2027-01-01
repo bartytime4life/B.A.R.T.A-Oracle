@@ -9,14 +9,15 @@ import ssl
 import sys
 from urllib.parse import urlencode
 
-from key_store import Failure, PasswordStore, require_desktop_user
+from key_store import ERRORS, STORE_HELP, Failure, PasswordStore, no_core_dump, require_desktop_user
 
 MAX_BODY = 2 ** 20
 STORE = {
-    "platform": "Run Oracle as your normal Linux desktop user.",
+    "platform": "Run Oracle as your normal desktop user.",
     "locked": "Your desktop password store is locked. Unlock it, then try again.",
-    "store": "Could not reach the desktop password store. Check that it is running and the "
-             "python3-gi and gir1.2-secret-1 packages are installed.",
+    "store": STORE_HELP.get(sys.platform, "Could not reach the desktop password store. Check that it is running and "
+             "the python3-gi and gir1.2-secret-1 packages are installed."),
+    "denied": ERRORS["denied"],
 }
 
 
@@ -107,8 +108,7 @@ def number(value) -> Decimal:
 def run(commands, errors) -> int:
     """Run one command from the arguments. Print its JSON result, or a fixed code and nothing else."""
     try:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        no_core_dump()
         require_desktop_user()
         name, *rest = sys.argv[1:] or [""]
         if name not in commands:

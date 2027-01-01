@@ -1,4 +1,4 @@
-"""Find, check, save and remove an API key on this Linux desktop.
+"""Find, check, save and remove an API key on this computer.
 
 Only short-lived helper processes use this module. It never prints a key, a key
 ID or a file path. Its commands return fixed codes from ERRORS.
@@ -14,21 +14,33 @@ import secrets
 import stat
 import sys
 
+# Isolated mode leaves this folder off the path. Add it last so it cannot shadow a system module.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.append(str(Path(__file__).resolve().parent))
+
+from system_stores import Failure, MacStore, SERVICES, WindowsStore, no_core_dump  # noqa: E402
+
 FOLDER = ".barta-oracle-kalshi"
 ID_FILE, OLD_ID_FILE, KEY_FILE = "kalshi.key-id.txt", "key-id.txt", "kalshi.key"
 CHOICE_FILE = "use.txt"  # Which copy to use: "store", "folder" or "ask". Not a secret.
-SERVICES = {"kalshi": "Kalshi", "alpaca": "Alpaca paper", "eodhd": "EODHD"}
 PLACES = ("store", "folder")
 KEY_LIMIT = 16384
+# Only Linux can also keep a key in a private folder. Windows and Mac use the system's own store or nothing.
+SYSTEM_STORE = {"win32": WindowsStore, "darwin": MacStore}.get(sys.platform)
+STORE_HELP = {
+    "win32": "Could not reach Windows Credential Manager. Sign out of Windows, sign in and try again.",
+    "darwin": "Could not reach the macOS Keychain. Open Keychain Access, check the login keychain, then try again.",
+}
 
 # These are the only diagnostics allowed across the helper boundary.
 ERRORS = {
-    "platform": "Run as your normal Linux desktop user.",
+    "platform": "Run as your normal desktop user.",
     "none": "No Kalshi key is set up. Open Connections to add one.",
     "choose": "Oracle found a key it was not told to use. Open Connections and choose one.",
     "locked": "Your desktop password store is locked. Unlock it, then try again.",
-    "store": "Could not reach the desktop password store. Check that it is running and the "
-             "python3-gi and gir1.2-secret-1 packages are installed. The private folder still works.",
+    "store": STORE_HELP.get(sys.platform, "Could not reach the desktop password store. Check that it is running and "
+             "the python3-gi and gir1.2-secret-1 packages are installed. The private folder still works."),
+    "denied": "Your computer did not let Oracle read the saved key. Replace the key in Connections.",
     "folder": "Check ~/.barta-oracle-kalshi and make it private (chmod 700).",
     "files": "Use two private regular files in ~/.barta-oracle-kalshi with mode 600.",
     "id": "Check kalshi.key-id.txt. It must contain just the Kalshi API Key ID.",
@@ -42,12 +54,8 @@ ERRORS = {
 }
 
 
-class Failure(Exception):
-    """Carries a fixed error code, never a file path, response or key."""
-
-
 def require_desktop_user():
-    if sys.platform != "linux" or os.geteuid() == 0:
+    if sys.platform not in ("linux", "darwin", "win32") or hasattr(os, "geteuid") and os.geteuid() == 0:
         raise Failure("platform")
 
 
@@ -150,6 +158,8 @@ def folder_credentials():
 
 def _folder_in_use() -> bool:
     """Key files exist, even if they fail a later check."""
+    if SYSTEM_STORE:
+        return False
     try:
         names = os.listdir(Path.home() / FOLDER)
     except FileNotFoundError:
@@ -160,6 +170,8 @@ def _folder_in_use() -> bool:
 
 
 def _choice():
+    if SYSTEM_STORE:
+        return None
     try:
         directory = _open_folder()
     except (OSError, Failure):
@@ -380,6 +392,10 @@ class PasswordStore:
                 raise Failure("store") from None
 
 
+if SYSTEM_STORE:
+    PasswordStore = SYSTEM_STORE
+
+
 def _store_pair():
     try:
         value = json.loads(PasswordStore().read())
@@ -459,7 +475,7 @@ def save(key_id: bytes, pem: bytes, place: str):
     key_id, pem = key_id.strip(), pem.strip()
     parse_id(key_id)
     parse_key(pem)
-    if place not in PLACES:
+    if place not in PLACES or SYSTEM_STORE and place != "store":
         raise Failure("failed")
     choice, files, stored = _survey()
     other = files if place == "store" else stored in ("saved", "locked")
@@ -506,9 +522,7 @@ def main() -> int:
     try:
         if len(sys.argv) != 2 or sys.argv[1] not in commands:
             raise Failure("failed")
-        if sys.platform == "linux":
-            import resource
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        no_core_dump()
         print(json.dumps(commands[sys.argv[1]]() or {}))
         return 0
     except Exception as exc:
