@@ -43,6 +43,55 @@ Lower Brier loss is better. On 386 pairs, skill versus refit frequency is 2.37%,
 
 An exploratory independent SciPy refit gives Brier 0.161800 for cash/assets alone, 0.165959 for CFO/assets and 0.161979 together. No clear incremental benefit. Evaluation missingness was 83/261 below 10% cash/assets and 110/318 at or above, with 29/82 missing among issuers without cash values. This split cannot establish selection on financial weakness or justify weighting. No claims about causal missingness, bankruptcy prediction, investment returns, hardware speed or AI accuracy.
 
+## Last review of open scopes and shareholder terms
+
+On January 1, 2027, the open box in [#47](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/47) was turned into a list of 51 filings. An AI read the ones that the SEC's data did not already answer, once each. **No label, total or pinned file changes: 405 outcomes stay unknown.**
+
+### 21 filings with an unclear scope
+
+| Result | Cases |
+|---|---|
+| **The SEC's data gives one company-wide amount** (14). It is not used, because changing a label now would change a finished study. | Cellceutix −$710,314, Centenary −$14,614, Global Food Technologies −$445,248, HPIL −$122,328, Immobiliare −$9,320, Lithium Corp −$71,816, Nate's Food −$10,512, Neonode −$1,585,000, Non Invasive −$5,000, Retrophin −$7,333,433, Sichuan Leaders −$27,526, TX Holdings −$201,810 (continuing operations only), U.S. Rare Earth Minerals +$6,109, Xodtec −$69,236 |
+| **The data and the page disagree** (2) | Cardigant by $1. GeneThera prints −111 where the data has +111. |
+| **The page prints a dash** (2). No zero is assumed. | Inspired Builders, Technovative (formerly Horizon Energy) |
+| **Joint filing with a parent** (2) | Laclede Gas itself shows −$15.6 million and its group −$34.1 million. For Summit Materials the page shows only the parent, −$61.5 million. The subsidiary's statement is in an exhibit that was not read. |
+| **Wrong period** (1) | Quantum Materials gives nine months only |
+
+### 30 events without shareholder terms
+
+22 of the 23 mergers state what one common share received. Parts paid in shares depend on the buyer's price, so no dollar value is assumed.
+
+| Company | Completed | For each common share |
+|---|---|---|
+| [Advanced Photonix](https://www.sec.gov/Archives/edgar/data/869986/0001437749-15-009726.txt) | 2015-05-08 | 0.31782 Luna share |
+| [Allos](https://www.sec.gov/Archives/edgar/data/1097264/0001193125-12-381132.txt) | 2012-09-05 | $1.82. The extra right in the offer was declared worthless. |
+| [ArthroCare](https://www.sec.gov/Archives/edgar/data/1005010/0000950103-14-003960.txt) | 2014-05-29 | $48.25 |
+| [Avanir](https://www.sec.gov/Archives/edgar/data/858803/0001193125-15-008886.txt) | 2015-01-13 | $17.00 |
+| [Bullion Monarch](https://www.sec.gov/Archives/edgar/data/1497246/0001548123-12-000278.txt) | 2012-08-17 | $0.11 and 0.45 Eurasian share |
+| [CIG Wireless](https://www.sec.gov/Archives/edgar/data/1432754/0001144204-15-031707.txt) | 2015-05-15 | Nothing from the merger. Holders could ask for part of a separate fund. |
+| [Coast Distribution](https://www.sec.gov/Archives/edgar/data/728303/0001193125-15-296289.txt) | 2015-08-19 | $5.50 |
+| [Coca-Cola Enterprises](https://www.sec.gov/Archives/edgar/data/804055/0001341004-10-001684.txt) | 2010-10-02 | $10.00 and one share of the new company |
+| [Entropic](https://www.sec.gov/Archives/edgar/data/1227930/0001193125-15-162607.txt) | 2015-04-30 | $1.20 and 0.2200 MaxLinear share |
+| [Global Industries](https://www.sec.gov/Archives/edgar/data/895663/0001193125-11-327509.txt) | 2011-12-01 | $8.00 |
+| [Goodrich](https://www.sec.gov/Archives/edgar/data/42542/0001193125-12-328867.txt) | 2012-07-26 | $127.50 |
+| [ISTA](https://www.sec.gov/Archives/edgar/data/930553/0001193125-12-261683.txt) | 2012-06-06 | $9.10 |
+| [MAP](https://www.sec.gov/Archives/edgar/data/1401923/0001193125-13-088005.txt) | 2013-03-01 | $25.00, given as the offer price |
+| [Metals USA](https://www.sec.gov/Archives/edgar/data/1362491/0001193125-13-154150.txt) | 2013-04-12 | $20.65 |
+| [Peregrine Semiconductor](https://www.sec.gov/Archives/edgar/data/880177/0000880177-14-000171.txt) | 2014-12-12 | $12.50 |
+| [RF Monolithics](https://www.sec.gov/Archives/edgar/data/922204/0001193125-12-290959.txt) | 2012-07-01 | $1.78 |
+| [Schawk](https://www.sec.gov/Archives/edgar/data/719164/0000913849-14-000246.txt) | 2014-07-29 | $11.80 and 0.20582 Matthews share |
+| [Silicon Image](https://www.sec.gov/Archives/edgar/data/1003214/0001193125-15-087452.txt) | 2015-03-10 | $7.30 |
+| [Sport Chalet](https://www.sec.gov/Archives/edgar/data/892907/0001193125-14-314781.txt) | 2014-08-19 | $1.20 |
+| [Timberland](https://www.sec.gov/Archives/edgar/data/814361/0001104659-11-051470.txt) | 2011-09-13 | $43.00 |
+| [Volcano](https://www.sec.gov/Archives/edgar/data/1354217/0000950123-15-003061.txt) | 2015-02-17 | $18.00 |
+| [World Heart](https://www.sec.gov/Archives/edgar/data/1024520/0001193125-12-332358.txt) | 2012-08-02 | 0.003 HeartWare share |
+
+**GSI Commerce** is the exception: its filing points to the merger agreement without giving the amount.
+
+None of the seven Chapter 11 filings states a payout. **Dendreon** warns that shareholders will likely receive nothing. **Cal Dive, Dynegy Holdings, Energy Conversion Devices, GMX, KiOR and K-V** do not say.
+
+The terms are before tax and say nothing about when or whether a holder was paid. They are not added to the calculator above.
+
 ## Run and verify
 
 With Python 3.12 from the project directory, run the following commands with actual paths on approved local storage. Use a separate volume for closed backups. No GPU is required.
