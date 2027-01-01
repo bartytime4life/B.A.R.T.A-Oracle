@@ -59,9 +59,20 @@ The [practice arena](ARENA.md) scores the local AI on quick public questions. [A
 
 [Weather collection and replay](CONTINUITY56.md) isolate the weather transaction, record response clocks, and replay journal decisions against their historical inputs. The dashboard shows deadlines, coverage gaps and the direction of calibration errors. Public rate panels are unscored context. **ABSTAIN**.
 
-Live collection has started. Scheduled checks began on December 28, 2026. The afternoon window for the December 29 target was missed and stays missing. No result is reported here.
+Live collection has started. Scheduled checks began on December 28, 2026. The December 31, 2026 target is the first complete primary day. It has a qualifying afternoon forecast, no gap over 65 minutes overnight and an on-time climate report. The journal check passed afterwards.
 
-Next document the first qualifying afternoon and its full overnight chain. Count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
+Primary days through the January 1, 2027 target, counted separately:
+
+| State | Days | Targets |
+| --- | --- | --- |
+| Resolved | 1 | December 31 |
+| Disputed | 1 | December 30. A computer restart left an overnight gap and a late report. |
+| Void | 0 | |
+| No forecast locked | 2 | December 29, when collection was off. January 1, when no new forecast was issued in the window. |
+
+These days stay as they are. No score or forecast is reported here. The first formal review needs 365 resolved days.
+
+Next keep collecting, and count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
 
 ## Phase 55 · Prospective collection
 
