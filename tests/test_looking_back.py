@@ -18,6 +18,9 @@ class BackCase(JobCase):
     def setUp(self):
         super().setUp()
         self.world = World()
+        quick = patch("arena.SAFE", "OFF")  # Waiting for the disk after each of many entries takes minutes on Windows.
+        quick.start()
+        self.addCleanup(quick.stop)
         clock = patch("arena._now", lambda: self.now)
         clock.start()
         self.addCleanup(clock.stop)

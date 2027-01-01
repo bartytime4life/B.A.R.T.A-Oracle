@@ -7,6 +7,7 @@ so that a slow reply cannot hold up the stop button. Invented is both. Real pric
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 import hashlib
 from statistics import NormalDist
 import threading
@@ -31,7 +32,8 @@ def _easter(year) -> date:
     return date(year, month, day + 1)
 
 
-def holidays(year) -> set:
+@lru_cache
+def holidays(year) -> frozenset:
     """NYSE holidays by its standing rules. A special closing is not known here."""
     may = date(year, 5, 31)
     days = {_nth(year, 1, 0, 3), _nth(year, 2, 0, 3), _easter(year) - timedelta(days=2),
@@ -45,7 +47,7 @@ def holidays(year) -> set:
                 days.add(found - timedelta(days=1))
         else:
             days.add(found)
-    return days
+    return frozenset(days)
 
 
 def session(day: date) -> bool:
