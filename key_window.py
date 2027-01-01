@@ -35,7 +35,7 @@ def message(error) -> str:
 def read_download(path: str) -> bytes:
     """Read a picked key file once. Leave it where it is."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
         with os.fdopen(fd, "rb") as source:
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise key_store.Failure("key")

@@ -12,19 +12,25 @@ import subprocess
 import sys
 import threading
 
-from key_store import ERRORS, Failure, PLACES, SERVICES
+from key_store import ERRORS, Failure, PLACES, SERVICES, SYSTEM_STORE
 import sec_contact
 import stock_feed
 
 ROOT = Path(__file__).resolve().parent
 SESSION = ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
 DISPLAY = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_DATA_DIRS")
-WINDOW_FAILED = ("The setup window could not open. Install python3-gi, gir1.2-gtk-4.0 and "
+# What Windows itself needs to start a program. None of it is about keys.
+WINDOWS_BASE = ("SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP")
+WINDOW_FAILED = ("The setup window could not open. Install Python from python.org, which includes Tk, then try again."
+                 if SYSTEM_STORE else
+                 "The setup window could not open. Install python3-gi, gir1.2-gtk-4.0 and "
                  "python3-cryptography, then try again.")
 FAILED = "The key could not be checked. Try again."
 CONTACT_FAILED = "The SEC contact could not be removed. Try again."
 WINDOWS = {"kalshi": "key_window.py", "sec": "contact_window.py", "alpaca": "stock_key_window.py",
            "eodhd": "stock_key_window.py"}
+if SYSTEM_STORE:  # GTK is for Linux. Windows and Mac get the Tk window, and have no private file for the SEC contact.
+    WINDOWS = dict.fromkeys(("kalshi", "alpaca", "eodhd"), "tk_key_window.py")
 SAVED = {"kalshi": "Key saved.", "sec": "SEC contact saved.", "alpaca": "Paper key saved.", "eodhd": "EODHD key saved."}
 STOCKS = {"alpaca": "Alpaca paper account", "eodhd": "EODHD, prices for the AI"}
 
@@ -35,7 +41,7 @@ class Refused(Exception):
 
 def helper_env(*, window: bool = False) -> dict:
     """Pass a helper only what it needs to find the home folder and desktop session."""
-    names = SESSION + (DISPLAY if window else ())
+    names = WINDOWS_BASE if sys.platform == "win32" else SESSION + (DISPLAY if window else ())
     return {"HOME": str(Path.home()), "PATH": os.defpath, "LANG": "C.UTF-8",
             **{name: os.environ[name] for name in names if name in os.environ}}
 
@@ -135,7 +141,7 @@ class Connections:
                 try:
                     self._window = subprocess.Popen(
                         [sys.executable, "-I", "-B", str(ROOT / WINDOWS[payload["service"]]),
-                         *([payload["service"]] if payload["service"] in STOCKS else [])],
+                         *([payload["service"]] if SYSTEM_STORE or payload["service"] in STOCKS else [])],
                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                         env=helper_env(window=True))
                 except OSError:
@@ -164,7 +170,7 @@ class Connections:
             return {"window": False, "notice": self._notice, "services": [
                 {"service": "kalshi", "name": SERVICES["kalshi"], **self._status()},
                 *({"service": key, "name": name, **self._stock_key(key)} for key, name in STOCKS.items()),
-                {"service": "sec", "name": "SEC contact", **self._contact()}]}
+                *([] if SYSTEM_STORE else [{"service": "sec", "name": "SEC contact", **self._contact()}])]}
         finally:
             self._lock.release()
 
