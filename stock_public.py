@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import threading
+from urllib.error import HTTPError
 
 import feeds
 
@@ -21,8 +22,13 @@ def treasury(today) -> list:
     rows, first = [], today.replace(day=1)
     for _ in range(MONTHS):
         month = first.strftime("%Y%m")
-        # On the first business day of a month, its list is still empty until the afternoon.
-        rows = feeds.parse_month(feeds.fetch(month, today), month, today, empty=first.month == today.month) + rows
+        # On the first business day of a month, its list is missing (404) or empty until the afternoon.
+        current = first.month == today.month
+        try:
+            rows = feeds.parse_month(feeds.fetch(month, today), month, today, empty=current) + rows
+        except HTTPError as problem:
+            if problem.code != 404 or not current:
+                raise
         first = (first - timedelta(days=1)).replace(day=1)
     if date.fromisoformat(rows[-1]["date"]) < today - timedelta(days=OLDEST):
         raise ValueError("The latest yields are too old.")
