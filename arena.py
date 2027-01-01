@@ -31,6 +31,7 @@ OPEN, SHUT = (18, 0), (23, 30)   # New York time. Questions are written and answ
 LAST = 600                       # Seconds before a question closes. Later than this the AI is not asked.
 RETRY = 1800                     # Seconds before a source that failed is read again
 FULL = 3600                      # Seconds of work that make an evening count. Each source gets at least two tries.
+PAUSE = 900                      # A longer gap was not work: Oracle was closed, the arena was off, or other work came first.
 GUESSES = 3                      # The owner's guesses a day
 SAFE = "FULL"                    # Every entry reaches the disk before the next step. Long tests turn this off.
 THIN = 20                        # A week with fewer scored questions is shown, but not judged
@@ -339,10 +340,10 @@ class Arena:
     # Whether the evenings bring anything
 
     def _worked(self) -> dict:
-        """Each recent evening's first and last moment of work. Without the file, Oracle waits for two new evenings."""
+        """Each recent evening's first and last moment of work, and the seconds worked. Without the file, Oracle waits for two new evenings."""
         try:
             d = json.loads(self.path.with_name(EVENINGS).read_text(encoding="utf-8"))
-            return {str(date.fromisoformat(day)): (int(first), int(last)) for day, (first, last) in d.items()}
+            return {str(date.fromisoformat(day)): (int(first), int(last), int(worked)) for day, (first, last, worked) in d.items()}
         except (OSError, ValueError, TypeError, AttributeError):
             return {}
 
@@ -350,7 +351,9 @@ class Arena:
         """Remember that the arena worked this evening. The file is written once in ten minutes at most."""
         day, kept = str(day), self._evenings
         fresh = day not in kept
-        self._evenings = dict(sorted({**kept, day: (kept.get(day, (now,))[0], now)}.items())[-4:])
+        first, last, worked = kept.get(day, (now, now, 0))
+        worked += now - last if 0 <= now - last <= PAUSE else 0
+        self._evenings = dict(sorted({**kept, day: (first, now, worked)}.items())[-4:])
         if not fresh and 0 <= now - self._noted < 600:
             return
         self._noted = now
@@ -371,8 +374,8 @@ class Arena:
             book = self.read()
             if not book.on:
                 return None
-            done = [first for day, (first, last) in sorted(self._evenings.items())
-                    if first >= book.count.time and last - first >= FULL and now >= market.stamp(date.fromisoformat(day), SHUT)][-2:]
+            done = [first for day, (first, _, worked) in sorted(self._evenings.items())
+                    if first >= book.count.time and worked >= FULL and now >= market.stamp(date.fromisoformat(day), SHUT)][-2:]
             if len(done) < 2:
                 return None
             rows = book.count.rows.values()

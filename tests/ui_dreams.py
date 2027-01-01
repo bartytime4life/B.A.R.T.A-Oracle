@@ -45,11 +45,11 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click('nav [data-action="go:arena"]')
             expect(p.locator("#arNotice")).to_be_hidden()
 
-        def evenings(start, days, hours=(18,)):
+        def evenings(start, days, minutes=(0,)):
             with redirect_stderr(StringIO()):
                 for i in range(days):
-                    for hour in hours:
-                        now[0] = market.stamp(start + timedelta(days=i), (hour, 0))
+                    for minute in minutes:
+                        now[0] = market.stamp(start + timedelta(days=i), (18, 0)) + 60 * minute
                         arena.tick()
         try:
             p.goto(server.launch_url)
@@ -87,7 +87,7 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#arBody")).to_contain_text("<b>close</b>")
             fits("quarter")
             world.down = {"weather", "rates"}
-            evenings(first + timedelta(days=99), 2, (18, 19, 20))
+            evenings(first + timedelta(days=99), 2, range(0, 90, 5))
             now[0] += 6 * 3600
             server.needs.now = lambda: now[0]
             p.click('nav [data-action="go:decisions"]')

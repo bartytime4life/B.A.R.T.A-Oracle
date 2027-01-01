@@ -319,7 +319,7 @@ class StalledTests(ArenaCase):
     """Two evenings of work that bring nothing. Everything else is no problem."""
 
     def evening(self, day, minutes=90):
-        for start in range(0, minutes + 1, 30):
+        for start in range(0, minutes + 1, 5):
             self.tick(day, (18 + start // 60, start % 60))
 
     def stalled(self, day, clock=(12, 0)):
@@ -373,6 +373,24 @@ class StalledTests(ArenaCase):
         self.assertEqual(self.stalled(self.later(4))[0], "questions")
         self.arena.dispatch("arenaSwitch", {"on": False})
         self.assertIsNone(self.stalled(self.later(4)))
+
+    def test_only_time_at_work_counts(self):
+        """Opened for a moment at 6:00 and again at 7:30 PM is not an hour and a half."""
+        self.begin()
+        self.world.down = {"weather", "rates"}
+        for n in (0, 1):
+            self.tick(self.later(n), (18, 0))
+            self.arena.close()
+            self.arena = self.open()
+            self.tick(self.later(n), (19, 30))
+        self.assertIsNone(self.stalled(self.later(2)))
+        for n in (2, 3):  # A restart in between keeps most of what was worked.
+            self.evening(self.later(n), 40)
+            self.arena.close()
+            self.arena = self.open()
+            for clock in ((18, 45), (18, 55), (19, 0), (19, 15), (19, 30)):
+                self.tick(self.later(n), clock)
+        self.assertEqual(self.stalled(self.later(4))[0], "questions")
 
     def test_changed_rules_are_named_and_a_new_lock_starts_fresh(self):
         self.begin()
