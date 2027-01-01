@@ -1,6 +1,6 @@
 # Old accounting exceptions · January 1, 2027
 
-**59 of 78 quarterly gaps and 10 of 20 cash flow gaps now have an explanation.** 44 of 49 debt cases are still open. No study, receipt or published result changes.
+**59 of 78 quarterly gaps and 10 of 20 cash flow gaps now have an explanation.** 40 of 49 debt cases are still open. No study, receipt or published result changes.
 
 The [accounting proof](ACCOUNTING.md) and [financial trajectories](TRAJECTORIES.md) left cases where a company's own figures did not add up. For example, the first half less the second quarter did not equal the first quarter. This review compares each case with what the company filed later, using the SEC's own data by company.
 
@@ -32,7 +32,13 @@ Six filings were then read to test the method, and all six agreed:
 49 cases needed proof that a debt line covers what is due within a year. The check asks whether the same filing's repayment schedule gives the same amount.
 
 - **5 agree:** Quiksilver 2012, CTI Industries 2012, U.S. Steel 2010, Recovery Energy 2012 and Black Elk Energy 2013. This supports the amount. It does not approve it for a study.
-- **44 stay open.** The data holds no schedule or line that agrees. Some amounts include leases or are shown after a discount. Each needs its debt note read.
+- **4 more were settled by hand,** from the SEC data, the saved tables and the report text:
+  - Soy Energy 2012: a schedule under another label gives the same $5,606,432.
+  - Lilis Energy 2013: $10,662,904 on the balance sheet, $10,663 thousand in the schedule.
+  - Stratum Holdings 2012: two lines, $2,558,790 and $14,714, add up to the schedule's $2,573,504.
+  - Global Power Equipment 2012: the report says it had no debt outstanding.
+- **40 stay open.** The data holds no schedule or line that agrees. Some amounts include leases or are shown after a discount. Each needs its debt note read. [EDGAR-CORPUS](https://zenodo.org/records/5528490) has these reports, but without their tables, so it cannot show a repayment schedule.
+- The [record](../evidence/exceptions.json) holds only the automatic check, so it still counts these four as open.
 
 ## Limits
 
