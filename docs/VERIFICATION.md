@@ -7,6 +7,7 @@
 | Found | Answer |
 |---|---|
 | Unknown methods such as PUT got the library's own error page, without Oracle's protective headers | **Fixed**, with a [test](../tests/test_server.py). Nothing private was on that page. |
+| A malformed request line got a reply without headers on Python 3.12, or no reply on newer versions. Found by the Mac checks, not by Wapiti | **Fixed**, with a test. Nothing private was in the reply. |
 | No HTTPS, reported twice | Expected. The server answers only on this computer, and refuses any other host name, origin or session. |
 | "Server error" on a Kalshi lookup | False alarm. It is the message for "Kalshi could not be reached", because the test computer has no access to it. |
 | Methods that differ from GET, 108 notes | Information only. All were refused. |
