@@ -164,6 +164,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "POST" and self.unread:
             self._drain()
 
+    def send_error(self, code, message=None, explain=None) -> None:
+        """Refusals the library writes itself, such as for an unknown method, get the same headers."""
+        self.command = getattr(self, "command", None)
+        self._json(code, {"error": "Request refused."})
+
     def _drain(self) -> None:
         """Take in a refused request's body, unused. Closing on unread data can make Windows drop the reply."""
         try:

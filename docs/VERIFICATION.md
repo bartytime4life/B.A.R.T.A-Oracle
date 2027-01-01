@@ -1,6 +1,21 @@
 # Verification record
 
-## Current checks · December 31, 2026
+## Security scan · January 1, 2027
+
+[Wapiti](https://wapiti-scanner.github.io/) 3.3.8, a tool that attacks a running web app to find holes, ran for about two minutes against the local server. The private mode was on, with a temporary home, an empty ledger and no key. Wapiti cannot start a session, so a small stand-in added the session to each request and gave it 66 kinds of request to attack. HawkScan, the tool first planned, was not used, because no HawkScan key was available.
+
+| Found | Answer |
+|---|---|
+| Unknown methods such as PUT got the library's own error page, without Oracle's protective headers | **Fixed**, with a [test](../tests/test_server.py). Nothing private was on that page. |
+| No HTTPS, reported twice | Expected. The server answers only on this computer, and refuses any other host name, origin or session. |
+| "Server error" on a Kalshi lookup | False alarm. It is the message for "Kalshi could not be reached", because the test computer has no access to it. |
+| Methods that differ from GET, 108 notes | Information only. All were refused. |
+
+It found no way to inject SQL, commands or scripts, read other files, or make Oracle call another address. No request caused an unhandled error.
+
+**Limits.** Many test values were refused before they reached deeper code. The installer, the updater and the key windows are not web pages, so this scan did not cover them. Repeat it after a large change to the server.
+
+## Checks · December 31, 2026
 
 Run on Linux on [8673c75](https://github.com/bartytime4life/B.A.R.T.A-Oracle/commit/8673c75f7f9e24fba05c06baed3e4b8519a2816e), which adds the list of what needs the owner, copies of all records and the evening switch. **HOLD / ABSTAIN.**
 
