@@ -31,6 +31,10 @@ The studies below stay as a research archive. New studies come after this work u
 
 The [study](INVESTMENT.md) asked whether heavy capital spending comes before faster sales growth. Both signals failed under [rules](INVESTMENT-PROTOCOL.md) fixed first. They added almost nothing to a forecast based on last year's growth. The decision is **ABSTAIN**. Do not retune the signals on 2009 to 2015 data. A new question needs its own protocol and unused data.
 
+## Practice arena
+
+The [practice arena](ARENA.md) scores the local AI on quick public questions. Tried with made-up data only. Next: the owner reads and locks the arena's rules.
+
 ## Kalshi paper orders
 
 [Paper orders](KALSHI-PAPER.md) buy real Kalshi contracts with pretend money, one approval at a time. They use a separate ledger, position and loss limits, current public prices and the official result. A scoreboard shows results by strategy and applies a paper test to rules locked in advance. An order can point to the forecast behind it, and [New York highs](KALSHI-WEATHER.md) are matched to the weather study. One page step applies the [accepted rules for New York highs](NYC-HIGH-PROTOCOL.md) and records skipped days. Next: the owner locks those rules, and the paper test starts. No strategy has been tested here and none is approved. Real orders stay disabled.

@@ -1,4 +1,4 @@
-"""Second copies of all five records, and the way back. The other drive is a stand-in with its own device number."""
+"""Second copies of all records, and the way back. The other drive is a stand-in with its own device number."""
 from contextlib import closing
 from datetime import date, timedelta
 import os
@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from arena import Arena
 import field55
 import kalshi
 import record_copies as rc
@@ -28,7 +29,7 @@ from test_kalshi_paper import FEE, NOW
 from test_stock_job import JobCase, MONDAY
 from test_stock_weekly import Real
 
-MAIN, PRACTICE, REAL, PAPER, WEATHER = LEDGERS
+MAIN, PRACTICE, REAL, PAPER, WEATHER, ARENA = LEDGERS
 
 
 @unittest.skipUnless(sys.platform == "linux", "Part of the Linux desktop app")
@@ -59,7 +60,7 @@ class CopyCase(JobCase):
         return rc.Copies(SimpleNamespace(fleet_home=self.home, market=self.desk))
 
     def make(self):
-        """The other four records, each with made-up entries."""
+        """The other records, each with made-up entries."""
         self.core = Core(self.home / MAIN, 91.31)
         self.addCleanup(self.core.close)
         self.note("The first idea")
@@ -73,6 +74,10 @@ class CopyCase(JobCase):
             paper.dispatch("paperTicket", dict(ticker="DEMO-A-T1", side="yes", count=10, limit=5500, reason="Test", strategy="My own idea",
                                                chance=None, forecast=None, optIn=True))
         field55.collect(self.home, fake, lambda: AT)
+        practice = Arena(self.home, model=lambda: "a" * 64)
+        self.addCleanup(practice.close)
+        with patch("arena._now", return_value=NOW):
+            practice.dispatch("arenaLock", {"understood": True})
 
     def note(self, text):
         """One pretend trade in the main ledger, with the owner's own words."""
@@ -106,21 +111,21 @@ class CopyCase(JobCase):
 
 
 class CopyTests(CopyCase):
-    def test_one_choice_covers_all_five(self):
+    def test_one_choice_covers_every_record(self):
         self.assertEqual(self.copies.status()["state"], "none")
         self.assertFalse(self.copies.tick())
         self.assertFalse((self.home / "backups").exists())  # Nothing is copied before the owner chose a folder.
         found = self.choose()
-        self.assertEqual((found["state"], found["folder"], len(found["records"])), ("ok", str(self.drive), 5))
+        self.assertEqual((found["state"], found["folder"], len(found["records"])), ("ok", str(self.drive), 6))
         for key in LEDGERS:
             (name,) = self.there(key)
             self.assertEqual(inspect(self.drive / name, key)["head"], self.heads()[key])
 
     def test_a_folder_chosen_earlier_for_one_record_now_serves_all(self):
         self.desk.dispatch("managedCopyFolder", {"folder": str(self.drive)})
-        self.assertEqual([len(self.there(key)) for key in LEDGERS], [0, 0, 1, 0, 0])
+        self.assertEqual([len(self.there(key)) for key in LEDGERS], [0, 0, 1, 0, 0, 0])
         self.assertTrue(self.wake(MONDAY))
-        self.assertEqual([len(self.there(key)) for key in LEDGERS], [1] * 5)
+        self.assertEqual([len(self.there(key)) for key in LEDGERS], [1] * 6)
         self.assertEqual(self.copies.status()["state"], "ok")
 
     def test_only_what_changed_is_copied_and_only_a_few_are_kept(self):
@@ -289,7 +294,7 @@ class CopyTests(CopyCase):
                 with patch.object(ss.Second, "_put", slow):
                     begin()
                 self.assertTrue(seen)
-                self.assertEqual([self.copies.second(key).status() for key in LEDGERS], [None] * 5)
+                self.assertEqual([self.copies.second(key).status() for key in LEDGERS], [None] * 6)
 
     def test_the_owner_can_end_it_and_a_bad_folder_is_not_saved(self):
         for folder, words in (("drive/oracle", "full path"), (self.drive / "none", "could not be reached"), (self.home, "same disk")):

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
+from arena import Arena
 from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
@@ -50,6 +51,7 @@ STATIC = {
     "/kalshi_paper.js": "kalshi_paper.js",
     "/managed.js": "managed.js",
     "/decisions.js": "decisions.js",
+    "/arena.js": "arena.js",
     "/connections.js": "connections.js",
     "/settings.js": "settings.js",
     "/news.js": "news.js",
@@ -255,6 +257,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.needs is None:
                     return self._error(403, "This list is only available in the Linux desktop app.")
                 result = self.server.needs.dispatch(action, payload)
+            elif action in Arena.ACTIONS:
+                if self.server.arena is None:
+                    return self._error(403, "The practice arena is only available in the Linux desktop app.")
+                result = self.server.arena.dispatch(action, payload)
             elif action in ("recordCopies", "recordCopyFolder", "recordCopyAgain", "recordRestore"):
                 if self.server.copies is None:
                     return self._error(403, "Copies on another drive are only available in the Linux desktop app.")
@@ -370,6 +376,7 @@ class OracleServer(ThreadingHTTPServer):
             self.managed = StockPaper(self.fleet_home, public=public)
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
+            self.arena = Arena(self.fleet_home, busy=lambda: self.market.live is not None) if kalshi_balance is True else None
             self.copies = Copies(self) if kalshi_balance is True else None
             self.evening = Evening(self) if kalshi_balance is True else None
             self.needs = None
@@ -401,6 +408,7 @@ class OracleServer(ThreadingHTTPServer):
             self.copies.start()
             self.needs.start()
             self.evening.start()
+            self.arena.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)
@@ -416,6 +424,8 @@ class OracleServer(ThreadingHTTPServer):
             self.evening.close()
         if getattr(self, "needs", None) is not None:
             self.needs.close()
+        if getattr(self, "arena", None) is not None:
+            self.arena.close()
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()

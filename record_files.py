@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import sqlite3
 
+import arena
 from core import Core
 import field55
 import kalshi_paper
@@ -11,7 +12,7 @@ import stock_feed
 import stock_paper
 
 LEDGERS = ("oracle.sqlite3", "stock-practice.sqlite3", "stock-real-prices.sqlite3",
-           "kalshi-paper.sqlite3", "forward55/public.sqlite3")
+           "kalshi-paper.sqlite3", "forward55/public.sqlite3", arena.NAME)
 
 
 def require(ok, reason):
@@ -32,14 +33,16 @@ def inspect(path, key):
         db.execute("PRAGMA trusted_schema=OFF")
         require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "SQLite check failed")
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        require(version == int(key in (LEDGERS[0], LEDGERS[-1])), "Unsupported schema")
+        require(version == int(key in (LEDGERS[0], LEDGERS[4])), "Unsupported schema")
         if key == LEDGERS[0]:
             head = Core.inspect(path)["head"]
-        elif key == LEDGERS[-1]:
+        elif key == LEDGERS[4]:
             events = field55.replay(db)
             head = events[-1]["hash"] if events else field55.GENESIS
         elif key == LEDGERS[3]:
             head = kalshi_paper._replay(db)[2]
+        elif key == arena.NAME:
+            head = arena._replay(db)[2]
         else:
             rules = stock_paper.POLICY if key == LEDGERS[1] else stock_paper.policy(stock_feed.Alpaca)
             head = stock_paper._replay(db, rules)[2]

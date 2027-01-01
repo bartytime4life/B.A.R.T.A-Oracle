@@ -264,7 +264,7 @@ Records are saved in `stock-practice.sqlite3`, or `stock-real-prices.sqlite3` fo
 
 ## Second copies of all records
 
-On **Decisions**, open **Second copy** under **Copies of your records** and enter the full path of a folder on another drive or a connected share. In most Linux file managers Ctrl+L shows the path. Create the folder first. You choose once, and it covers all five records:
+On **Decisions**, open **Second copy** under **Copies of your records** and enter the full path of a folder on another drive or a connected share. In most Linux file managers Ctrl+L shows the path. Create the folder first. You choose once, and it covers all six records:
 
 | Record | Name of its copies | Kept there |
 |---|---|---|
@@ -273,14 +273,15 @@ On **Decisions**, open **Second copy** under **Copies of your records** and ente
 | Real price account | `Managed-real-auto` | 20 |
 | Kalshi paper orders | `Kalshi-paper-auto` | 4 |
 | Weather journal | `Weather-auto` | 4 |
+| [Practice arena](ARENA.md) | `Arena-auto` | 4 |
 
-If you chose a folder before Oracle copied all five, the other records follow by themselves. Oracle copies them all at once and saves your choice only if that worked. Later it looks every half hour while it is running, copies only what changed, at most every six hours, and touches no other file.
+If you chose a folder before Oracle copied all six, the other records follow by themselves. Oracle copies them all at once and saves your choice only if that worked. Later it looks every half hour while it is running, copies only what changed, at most every six hours, and touches no other file.
 - **Each copy is checked.** Oracle takes a snapshot, replays it from the first entry, sends it, and reads it back. It never copies the live file, and a weather check never has to wait for a copy.
 - **What is in them.** The copies are not encrypted. The main ledger may hold notes you wrote. Anyone who can open that folder can read them. They never hold a key. Copies of the Kalshi paper orders hold Kalshi prices, so keep them to yourself.
 - **If the drive is away,** the page says so and Oracle tries again. It sends later copies only to a folder that still holds an earlier one, because a missing drive can leave an empty folder behind. If you emptied it yourself, save the folder again.
 - **Another disk.** Oracle refuses a folder on its own file system. It cannot tell that two partitions share one disk, so choose a different device yourself.
-- **Space.** The weather journal grows by about 22 MB a year and the real price account by about 2 MB. The other three stay small. Plan for about 150 MB in that folder after one year and 700 MB after five. These are estimates from made-up records. Each copy holds everything since the first day, so four are enough. With less than 1 GiB free on its own disk, Oracle stops making new copies of those four records, because the weather checks need the space more.
-- The folder's path is kept beside the records, in `managed-second-copy.json` and in four files that start with `second-copy`.
+- **Space.** The weather journal grows by about 22 MB a year and the real price account by about 2 MB. The others stay small. Plan for about 150 MB in that folder after one year and 700 MB after five. These are estimates from made-up records. Each copy holds everything since the first day, so four are enough. With less than 1 GiB free on its own disk, Oracle stops making new copies of every record except the real price account, because the weather checks need the space more.
+- The folder's path is kept beside the records, in `managed-second-copy.json` and in five files that start with `second-copy`.
 
 ### Bring your records back
 

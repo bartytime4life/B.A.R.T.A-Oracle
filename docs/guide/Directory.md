@@ -30,6 +30,7 @@
 - [Financial ghost registry · Phase 30C-2B-15](../GHOST.md)
 - [Phase 30C-2B · inflation and interest rates](../INFLATION-RATES.md)
 - [Does heavy investment come before sales growth?](../INVESTMENT.md)
+- [Practice arena](../ARENA.md)
 - [Kalshi paper orders](../KALSHI-PAPER.md)
 - [New York high contracts and the weather forecast](../KALSHI-WEATHER.md)
 - [Kalshi markets in Oracle](../KALSHI.md)
