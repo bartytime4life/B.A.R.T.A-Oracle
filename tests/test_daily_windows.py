@@ -1,8 +1,9 @@
+import json
 import unittest
 from copy import deepcopy
 from datetime import date, timedelta
 
-from daily_windows import clovis_review, extract, release, snapshot, validate
+from daily_windows import CORRECTIONS, FILE, amend, clovis_review, extract, release, snapshot, validate
 
 
 class WindowTests(unittest.TestCase):
@@ -16,6 +17,20 @@ class WindowTests(unittest.TestCase):
                 self.assertTrue(result[key])
                 self.assertFalse(result["tradeEligible"])
                 self.assertEqual("DENY", result["ranking"])
+
+    def test_wilmington_filing_date_correction(self):
+        original = json.loads(FILE.read_bytes())
+        self.assertEqual("2011-05-25", original[1]["terms"]["filed"])
+        self.assertIsNone(snapshot("0000872821-WL", "2011-05-18")["terms"])
+        terms = snapshot("0000872821-WL", "2011-05-19")["terms"]
+        self.assertEqual("2011-05-19", terms["filed"])
+        self.assertEqual("2011-05-25", terms["correction"]["recorded"])
+        self.assertEqual(original[1]["terms"]["source"], terms["correction"]["source"])
+        self.assertEqual(original[1]["rows"], release()[1]["rows"])
+        for bad in (dict(recorded="2011-05-24"), dict(corrected="2011-05-25"), dict(corrected="2011-05-15"),
+                    dict(issue="unknown")):
+            with self.assertRaises(ValueError):
+                amend(json.loads(FILE.read_bytes()), [dict(CORRECTIONS[0], **bad)])
 
     def test_fail_closed(self):
         for change in ("missing", "duplicate", "price", "mean", "holiday"):

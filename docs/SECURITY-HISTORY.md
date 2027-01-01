@@ -67,7 +67,7 @@ Open Data discovery → Daily closes. The separate retrospective panel does not 
 | Original issue | Sessions | Direct close source | Reported terms per eligible original share |
 |---|---:|---|---|
 | 0001279363-WCG | 10 | [WellCare Table 1](https://www.sec.gov/divisions/enforce/claims/docs/wellcare-distribution-plan-072721.pdf#page=32), October 25 to November 7, 2007 | [$120 and 3.38 Centene shares](https://www.sec.gov/Archives/edgar/data/1071739/000114036120004084/ex99_1.htm) |
-| 0000872821-WL | 62 | [Wilmington Trust lookback](https://www.sec.gov/divisions/enforce/claims/docs/34-89758-plan-of-distribution.pdf#page=18), November 1, 2010 to January 28, 2011 | [0.051372 M&T shares subject to allocation](https://www.sec.gov/Archives/edgar/data/36270/000120919111031016/doc3.xml) |
+| 0000872821-WL | 62 | [Wilmington Trust lookback](https://www.sec.gov/divisions/enforce/claims/docs/34-89758-plan-of-distribution.pdf#page=18), November 1, 2010 to January 28, 2011 | [0.051372 M&T shares subject to allocation](https://www.sec.gov/Archives/edgar/data/36270/000120919111031016/doc3.xml), with a [corrected filing date](#correction-made-january-1-2027) |
 | 0000023082-CSC | 61 | [Computer Sciences proposed plan](https://www.sec.gov/files/litigation/admin/2017/34-80233-dp.pdf#page=27), December 27, 2011 to March 23, 2012 | [One DXC share](https://www.sec.gov/Archives/edgar/data/1688568/000119312517223154/d379244ds4a.htm) |
 
 These tables are numeric observations extracted from Commission distribution plans under the [SEC public reuse policy](https://www.sec.gov/about/webmaster-frequently-asked-questions). No external vendor database is included. The plans postdate every observation. No execution, daily total returns, successor valuation, fractions, tax assumption or account credit is modeled. The windows are selected around enforcement events and end before the mergers. Do not use this sample for investment inference.
@@ -78,6 +78,14 @@ The [manifest](../evidence/daily-windows.json) stores date, closing cents and cu
 python daily_windows.py --issue 0000872821-WL --as-of 2020-09-03
 python daily_windows.py --verify /path/to/originals
 ```
+
+### Correction made January 1, 2027
+
+| Company | Recorded | Corrected | Source |
+|---|---|---|---|
+| Wilmington Trust, filing date of the merger terms | 2011-05-25 | 2011-05-19 | [M&T 8-K](https://www.sec.gov/Archives/edgar/data/36270/000095012311052112/l42734e8vk.htm), [index](https://www.sec.gov/Archives/edgar/data/36270/000095012311052112/0000950123-11-052112-index.htm) |
+
+The first record cited a director's ownership report of May 25. M&T's own report of the completed merger came six days earlier and gives the same ratio, plus cash for fractions of a share. A reader pointed this out in [#109](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/109). The manifest keeps the original date, and `daily_windows.py` applies the correction when it reads the file. It must match the original value, or loading fails. Prices, averages and the merger's effective date do not change.
 
 For optional offline reproduction, save the three unmodified SEC PDFs as well.pdf, wlt.pdf and dp1.pdf respectively. Verification checks the pinned hashes before using Poppler pdftotext with layout preservation. No Poppler dependency for the dashboard or normal CLI.
 

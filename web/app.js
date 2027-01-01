@@ -928,7 +928,7 @@ function dailyPanel(link) {
  ${heading(w.name, tag(w.rows.length + " sessions"))}
  ${chart("dailyChart", "Historical session close in US dollars")}
  ${source(link(w.source, "SEC distribution table") + " · " + w.publication + " · " + w.first + " to " + w.last + " · USD per share")}
- <p>${link(w.terms.source, "Merger terms")} · ${w.terms.effective} · ${w.terms.perShare} per eligible share. No cash equivalent assumed. The chart ends before the merger.</p>
+ <p>${link(w.terms.source, "Merger terms")} · ${w.terms.effective} · ${w.terms.perShare} per eligible share. No cash equivalent assumed. The chart ends before the merger.${w.terms.correction ? ` Filing date corrected on ${esc(w.terms.correction.made)} from ${esc(w.terms.correction.recorded)} to ${esc(w.terms.filed)}. ${link(w.terms.correction.source, "Earlier source")}` : ""}</p>
  <details><summary>Check each close against the published running average</summary>
  ${table(
    ["Session", "Close", "Average to date"],

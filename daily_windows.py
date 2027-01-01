@@ -12,6 +12,12 @@ PIN = "bd2426ccf4336e464c9344af337dbd74c15f326bdb0e03fbdea5de3ac51c6235"
 # Explicit closures within these short US trading windows only.
 CLOSED = {"2010-11-25", "2010-12-24", "2011-01-17", "2012-01-02", "2012-01-16", "2012-02-20"}
 
+# Dated corrections, applied when the record is read. The pinned file keeps its original values.
+CORRECTIONS = [dict(
+    issue="0000872821-WL", made="2027-01-01", recorded="2011-05-25", corrected="2011-05-19",
+    source="https://www.sec.gov/Archives/edgar/data/36270/000095012311052112/l42734e8vk.htm",
+    note="M&T reported the completed merger and the exchange ratio in an 8-K six days before the filing cited first.")]
+
 
 def extract(text):
     # Match the direct close AND the separate running average. Never parse a mean-only table.
@@ -38,6 +44,17 @@ def validate(window):
             raise ValueError("Published running mean differs by more than half a cent")
 
 
+def amend(windows, corrections):
+    for fix in corrections:
+        found = [w for w in windows if w["issue"] == fix["issue"]]
+        if len(found) != 1 or found[0]["terms"]["filed"] != fix["recorded"] or not (
+                found[0]["terms"]["effective"] <= fix["corrected"] < fix["recorded"]):
+            raise ValueError("Correction does not match the record")
+        terms = found[0]["terms"]
+        terms.update(filed=fix["corrected"], source=fix["source"],
+                     correction=dict(made=fix["made"], recorded=fix["recorded"], source=terms["source"], note=fix["note"]))
+
+
 def release():
     raw = FILE.read_bytes()
     if hashlib.sha256(raw).hexdigest() != PIN:
@@ -45,6 +62,7 @@ def release():
     data = json.loads(raw)
     for w in data:
         validate(w)
+    amend(data, CORRECTIONS)
     return data
 
 
