@@ -48,3 +48,5 @@ python population.py Oracle-Trajectories.sqlite --archive /data/early --create n
 Inventory prints filenames, source URLs and hashes. With an archive it lists only missing or changed files. Place the 35 authorized originals on designated storage using these local names. No network requests are made. Creation verifies the read-only v10 source, checks all source receipts, rebuilds the study and refuses overwrites. Use the same Python runtime for exact floating-point reconstruction. Copy the closed database to separate backup storage and verify a restored copy with the first command. Verification checks v11 rows, summary, SQL loss and SQLite integrity. It does not re-audit every inherited table. Keep v10 separately.
 
 The population_signal table holds all 1,462 records, early_report and legacy_index hold evidence, population_study holds the manifest and statistics, and population_predictions exposes 293 scored rows. The earlier trajectory_wealth view remains restricted to v10. No model promotion, paid services, live execution or AI inference.
+
+[Going-concern warnings](GOING-CONCERN.md) later tested one more signal on these companies. It did not pass.

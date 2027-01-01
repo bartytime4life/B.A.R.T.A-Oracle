@@ -4,7 +4,7 @@ from datetime import date
 import json
 from pathlib import Path
 import re
-from statistics import fmean, stdev
+from statistics import fmean
 
 import cpi_lab
 import event_lab
@@ -12,7 +12,7 @@ from physical import canonical, digest, require
 import population
 
 PROTOCOL = "fd0371cf24e426f0e41099adb926d5e324edd70fea77589e5d4d525bb627baa9"
-PIN = ""
+PIN = "a113d0fda95dc2e8bd549a958aed9e829bb875ee0f04429b08b607013bea9a1e"
 # Words just before "substantial doubt" that make the sentence a rule, a maybe or something past.
 HEDGE = re.compile(r"\b(?:could|may|might|would|if|whether|never|longer|alleviat\w*|remov\w*|eliminat\w*|resolv\w*|"
                    r"mitigat\w*|previous\w*|prior|requires?|evaluat\w*|standards?|guidance|when|unless|should|determin\w*)\b"
@@ -75,3 +75,62 @@ def draw(rows):
     reports = {(r[1], r[2]): r for r in rows}
     order = sorted(reports.values(), key=lambda r: digest(f"GC108|{r[1]}|{r[2]}".encode()))
     return [r for r in order if r[5]][:60] + [r for r in order if not r[5]][:40]
+
+
+def judge(rows, unknown, history):
+    """Cash and assets alone against the same model with the warning added."""
+    def score(row):
+        plain = event_lab.logistic([dict(x=r["x"][:1], y=r["y"]) for r in history], row["x"][:1])
+        return dict(row, plain=plain, warned=event_lab.logistic(history, row["x"]))
+
+    def gaps(row, y):
+        return (row["warned"]-y)**2-(row["plain"]-y)**2, event_lab.log_loss(row["warned"], y)-event_lab.log_loss(row["plain"], y)
+    rows, unknown = [score(r) for r in rows], [score(r) for r in unknown]
+    scores = {m: dict(brier=fmean((r[m]-r["y"])**2 for r in rows), log=fmean(event_lab.log_loss(r[m], r["y"]) for r in rows))
+              for m in ("plain", "warned")}
+    found = {name: cpi_lab.paired([gaps(r, r["y"])[i] for r in rows]) for i, name in enumerate(("brier", "log"))}
+    worst = fmean([gaps(r, r["y"])[0] for r in rows]+[max(gaps(r, 0)[0], gaps(r, 1)[0]) for r in unknown])
+    return dict(scores=scores, gaps=found, worst=worst,
+                passed=found["brier"][0] <= -.01 and found["brier"][2] < 0 and found["log"][2] < 0)
+
+
+def release():
+    cpi_lab.checked("docs/GOING-CONCERN-PROTOCOL.md", PROTOCOL)
+    source = json.loads(cpi_lab.checked("evidence/going-concern.json", PIN))
+    rows, review = source["rows"], source["review"]
+    require([r[:3] for r in review] == [[r[1], r[2], r[5]] for r in draw(rows)], "Review sample")
+    right = sum(r[3] for r in review if r[2])
+    records = {r[2]: r for r in population.release()["records"]}
+    require(len({r[0] for r in rows}) == len(rows), "Repeated signal")
+    usable, blank = [], 0
+    for acc, cik, _, _, filed, warned, _ in rows:
+        record = records[acc]
+        require(record[0] == cik and filed <= record[3][:10] < "2015", "Signal date")
+        if record[7] is None or not record[8]:
+            blank += 1
+            continue
+        usable.append(dict(acc=acc, when=record[3], train=record[5], x=[record[7]/record[8], warned], y=record[10]))
+    usable.sort(key=lambda r: (r["when"], r["acc"]))
+    groups = {name: [r for r in usable if r["train"] is train and (r["y"] is None) is missing]
+              for name, train, missing in (("training", True, False), ("test", False, False), ("unknown", False, True))}
+    counts = {}
+    for name, group in groups.items():
+        told = [r for r in group if r["x"][1]]
+        counts[name] = dict(n=len(group), warned=len(told))
+        if name != "unknown":
+            counts[name].update(positive=sum(r["y"] for r in group), warnedPositive=sum(r["y"] for r in told))
+    result = dict(verdict="ABSTAIN", tradeEligible=False, linked=len(rows), dropped=source["dropped"], blank=blank,
+                  warned=sum(r[5] for r in rows), review=dict(flagged=sum(r[2] for r in review), right=right,
+                                                            quiet=sum(not r[2] for r in review),
+                                                            missed=sum(not r[2] and not r[3] for r in review)), counts=counts)
+    if right >= 54 and counts["training"]["warned"] >= 30 and counts["test"]["warned"] >= 20:
+        result["result"] = judge(groups["test"], groups["unknown"], groups["training"])
+    return result
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rebuild", type=Path, nargs=2, metavar=("REPORTS", "LISTS"), help="Recreate the links from saved reports and filing lists")
+    folders = parser.parse_args().rebuild
+    print(canonical(dict(zip(("rows", "dropped"), link(*folders))) if folders else release()))
