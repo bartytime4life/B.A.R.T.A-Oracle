@@ -33,6 +33,27 @@ The primary difference −0.004361 has a conditional 95% interval of −0.011023
 
 Forecast mean 23.14%, observed 20.69%, calibration intercept −0.223 and slope 0.933. ROC AUC 0.606 and average precision 0.259 show limited separation. At 50% no scored prediction qualifies. At training prevalence 22.35%, 58 correct positives accompany 183 false positives and 20 misses. Neither threshold is approved. The 2011 walk abstained with one training case, 2012 used 40 and scored 0.12736 vs 0.17339 on 439, 2014 used 613. Only one designated evaluation year exists. No independent time-regime inference. An exploratory post-fit cash-only score of 0.159965 and CFO-only 0.163760 do not establish incremental value. No model search or tuning. No confirmatory secondary tests.
 
+## Best and worst cases with chance
+
+Three studies give the lowest and highest Brier difference that the unknown outcomes allow. Those bounds leave out chance, so they look more certain than they are. [`missing_intervals.py`](../missing_intervals.py) rebuilds each study's rows from its saved receipt, matches the published bounds and adds a 95% interval. This was done after the studies and changes none of their results.
+
+|Study|Companies|Unknown|Published bounds|With chance|
+|---|---:|---:|---:|---:|
+|v12, this page|579|202|−0.02706 to +0.03170|−0.03430 to +0.04525|
+|[v15](GHOST.md)|579|193|−0.02613 to +0.03021|−0.03372 to +0.04409|
+|[v16](STATEMENT16.md)|579|170|−0.02428 to +0.02765|−0.03219 to +0.03988|
+
+**The usual method was rejected.** [Imbens-Manski intervals](https://scholar.harvard.edu/sites/scholar.harvard.edu/files/imbens/files/confidence_intervals_for_partially_identified_parameters.pdf) had to cover the true value at least 95% of the time in simulations with the real forecasts and the real industry sizes. Their lowest coverage was 93.0%. A few industries hold most of the companies, so the 43 industries count as only about 13.
+
+The interval shown instead covers the whole range between the bounds and uses a t value for those 13. It was chosen after a first simulation showed that the usual method failed. Its lowest coverage in 48 settings was 95.3%, with 20,000 draws each. The settings varied how alike companies in an industry are, how common recoveries are and which outcomes are hidden. They all treat industries as independent and do not include the error from fitting the model.
+
+```sh
+python missing_intervals.py
+python missing_intervals_check.py
+```
+
+The second command needs NumPy and SciPy.
+
 ## Reproduce and restore
 
 Run from the repository. Python 3.12 is the reference runtime. Keep raw data and backups on separate designated volumes. Do not overwrite earlier databases. Replace example paths with actual storage paths.
