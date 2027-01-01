@@ -1,6 +1,6 @@
 # News and filings
 
-Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings and Federal Reserve announcements. It also links to ten outside sources.
+Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings, Federal Reserve announcements and TechCrunch headlines. It also links to ten outside sources.
 
 This page is for reading. Nothing on it is evidence, advice or a signal. One part has a second use: the [AI analyst](MANAGED.md#ask-the-ai) loads the same Federal Reserve announcements as dated evidence when you ask it. Nothing here feeds a study or an order, and the studies keep January 2016 onward sealed.
 
@@ -31,6 +31,8 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 - Values filed before January 3, 2023 were in thousands and are converted. Oracle warns when later values look too small.
 
 **Federal Reserve.** Monetary policy announcements from its [official feed](https://www.federalreserve.gov/feeds/press_monetary.xml).
+
+**Headlines from TechCrunch.** Technology and startup headlines from its [public feed](https://techcrunch.com/feed/), when you press **Load headlines**. Each is shown as written, credited and linked to the full story, which is what its [feed terms](https://techcrunch.com/rss-terms-of-use) ask for. Oracle does not save them, and the AI analyst never receives them.
 
 **Links.** Oracle does not read these sites. A stock page link tells that site which stock you are viewing. See [what was checked for each source](SOURCES.md#current-reading-not-evidence).
 
@@ -73,7 +75,7 @@ Item 5.02 also covers departures and routine pay changes. An S-3 can cover share
 
 Oracle sends requests only when you press a button, at most five a second to the SEC. The same company, manager or feed is not fetched again within a minute unless insider reports are still unread. If the SEC refuses a request, Oracle waits ten minutes. One failure does not hide other results. The last good result stays visible with its time.
 
-Oracle accepts only fixed HTTPS addresses at the SEC and Federal Reserve, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
+Oracle accepts only fixed HTTPS addresses at the SEC, Federal Reserve and TechCrunch, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
 
 ### Live checks
 

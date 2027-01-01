@@ -54,7 +54,7 @@ The first command records an archive only. The second makes a **new** request, s
 
 ## Current reading, not evidence
 
-The [News and filings](NEWS.md) page reads official sources when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026. *Reported* means a third party says so.
+The [News and filings](NEWS.md) page reads official sources and one publisher's headlines when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026, and the TechCrunch, Fox Business, Boston.com and NPR rows on 1 January 2027. *Reported* means a third party says so.
 
 | Source | Finding | In Oracle |
 |---|---|---|
@@ -72,6 +72,10 @@ The [News and filings](NEWS.md) page reads official sources when asked. Its resu
 | The Wall Street Journal | Its publisher [blocks bots by default](https://www.niemanlab.org/2026/11/the-wall-street-journal-joins-growing-list-of-publishers-disallowing-bots-by-default/). Feeds are reported to work. Official terms were not found. | Link only |
 | Reuters | No public feed since 2020, [reported](https://feeder.co/knowledge-base/rss-content/reuters-rss-feeds/). | Link only |
 | [Seeking Alpha](https://seekingalpha.com/about/terms) | Section 6 bars automated tools. Personal, non-commercial use only. | Link only |
+| [TechCrunch](https://techcrunch.com/rss-terms-of-use) | Its feed terms offer the content "for use in applications like a news reader". Show only what the feed provides, unmodified, credited and linked to the full article, with no advertising. | Headlines read on request |
+| [Fox Business](https://foxbusiness.com/fox-business-rss-feed) | Offers free headlines by feed for personal, non-commercial use, unmodified and linked. Its [site terms](https://www.foxbusiness.com/terms-of-use), revised 27 August 2025, bar offline readers and bots. The two do not clearly fit together for an app. | Not used |
+| [Boston.com](https://www.boston.com/boston-com-llc-rss-agreement/) | Licenses headlines for display on a website and bars scripts. An app is not covered. | Not used |
+| NPR | Its terms page refuses automated readers, so it was not read. | Not used |
 | [Benzinga](https://www.benzinga.com/apis/en-ca/cloud-product/stock-news-api/) | News API with a trial key. Ongoing price by quote. | Link only |
 | [Unusual Whales](https://unusualwhales.com/public-api) | API from $99 a month. Personal use only, no redistribution. | Link only |
 | [Finviz](https://finviz.com/blog/our-upgraded-api-higher-limits-clearer-data-and-more-ways-to-connect/) | API for paid Elite members. No usage terms found. | Link only |

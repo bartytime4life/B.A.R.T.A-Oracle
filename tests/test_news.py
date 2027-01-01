@@ -149,6 +149,14 @@ class ParserTests(unittest.TestCase):
         with self.assertRaises(news.Unavailable):
             news.announcements(b"<!DOCTYPE rss>" + feed())
 
+    def test_press_headlines_are_whole_and_link_to_their_publisher(self):
+        story, long = news.PRESS_LINK + "2030/03/01/x/", "x" * 500
+        self.assertEqual(news.announcements(feed(story, heading=long), news.PRESS_LINK)[0]["title"], long)
+        for link, heading in ((story, long + "x"), ("https://www.federalreserve.gov/a", "x"),
+                              ("https://techcrunch.com.example.invalid/", "x")):
+            with self.subTest(link=link), self.assertRaises(news.Unavailable):
+                news.announcements(feed(link, heading=heading), news.PRESS_LINK)
+
 
 class DeskCase(unittest.TestCase):
     def setUp(self):
@@ -169,7 +177,7 @@ class DeskCase(unittest.TestCase):
 
     def answer(self, req, timeout):
         self.assertEqual((req.get_method(), req.data), ("GET", None))
-        self.assertEqual(req.headers["User-agent"], "BARTA-Oracle/1.0" if req.full_url == news.FED else CONTACT)
+        self.assertEqual(req.headers["User-agent"], "BARTA-Oracle/1.0" if req.full_url in (news.FED, news.PRESS) else CONTACT)
         self.calls.append(req.full_url)
         reply = self.replies[req.full_url]
         if isinstance(reply, Exception):
@@ -340,6 +348,20 @@ class DeskTests(DeskCase):
                 self.add()
             self.assertFalse(self.desk.dispatch("news", {})["contact"]["ready"])
         self.assertEqual(self.calls, [news.FED])
+
+    def test_press_is_read_on_request_and_never_by_the_ai(self):
+        self.replies.update({news.PRESS: feed(news.PRESS_LINK + "a/", heading="Press story"), news.FED: feed()})
+        with self.assertRaises(ValueError):
+            self.desk.dispatch("newsPress", {})
+        self.assertNotIn("Press story", json.dumps(self.desk.announced()))
+        self.assertEqual(self.calls, [news.FED])
+        for _ in range(2):  # A second press within a minute is answered from memory
+            self.assertEqual(self.desk.dispatch("newsPress", {"optIn": True})["rows"][0]["title"], "Press story")
+        self.assertEqual(self.calls, [news.FED, news.PRESS])
+        self.replies[news.PRESS] = OSError("private path")
+        self.desk._recent.clear()
+        with self.assertRaisesRegex(news.Unavailable, "^Could not reach TechCrunch. Try again later.$"):
+            self.desk.dispatch("newsPress", {"optIn": True})
 
     def follow(self, rows, texts):
         self.replies[filings.endpoint(FUND)] = submissions(rows, cik=FUND, tickers=(), name="Demo Fund")
