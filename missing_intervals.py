@@ -82,29 +82,37 @@ def normal(x):
     return .5*(1+math.erf(x/math.sqrt(2)))
 
 
+def clustered(values,groups):
+    """A mean, its error when members of a group move together, the number of groups and how many they count as."""
+    n=len(values)
+    mean=sum(values)/n
+    sums,sizes=defaultdict(float),defaultdict(int)
+    for g,v in zip(groups,values):
+        sizes[g]+=1
+        sums[g]+=v-mean
+    g=len(sizes)
+    return mean,math.sqrt(g/(g-1)*sum(s*s for s in sums.values()))/n,g,n*n/sum(k*k for k in sizes.values())
+
+
+def widest(effective):
+    """How many errors wide a 95% interval is when the groups count as this many."""
+    return solve(lambda x:student(x,effective-1)>=(1+LEVEL)/2)
+
+
 def interval(data):
     """Bounds, then the interval Oracle shows and the Imbens-Manski one it rejected.
 
     The shown interval covers the whole range between the bounds. It uses a t value for the effective
     number of industries, because a few industries hold most of the companies.
     """
-    values=[spread(r) for r in data]
-    n=len(values)
-    means=[sum(v[i] for v in values)/n for i in (0,1)]
-    sums,sizes=defaultdict(lambda:[0.,0.]),defaultdict(int)
-    for r,v in zip(data,values):
-        sizes[r["sector"]]+=1
-        for i in (0,1):
-            sums[r["sector"]][i]+=v[i]-means[i]
-    g=len(sizes)
-    effective=n*n/sum(k*k for k in sizes.values())
-    errors=[math.sqrt(g/(g-1)*sum(s[i]**2 for s in sums.values()))/n for i in (0,1)]
-    wide=solve(lambda x:student(x,effective-1)>=(1+LEVEL)/2)
-    gap=(means[1]-means[0])/max(errors)
+    sectors=[r["sector"] for r in data]
+    (low,below,g,effective),(high,above,_,_)=[clustered(v,sectors) for v in zip(*map(spread,data))]
+    wide=widest(effective)
+    gap=(high-low)/max(below,above)
     narrow=solve(lambda x:normal(x+gap)-normal(-x)>=LEVEL)
-    return dict(n=n,unknown=sum(r["y"] is None for r in data),industries=g,effective=effective,bounds=means,errors=errors,
-                shown=[means[0]-wide*errors[0],means[1]+wide*errors[1]],
-                rejected=[means[0]-narrow*errors[0],means[1]+narrow*errors[1]])
+    return dict(n=len(data),unknown=sum(r["y"] is None for r in data),industries=g,effective=effective,
+                bounds=[low,high],errors=[below,above],shown=[low-wide*below,high+wide*above],
+                rejected=[low-narrow*below,high+narrow*above])
 
 
 if __name__=="__main__":

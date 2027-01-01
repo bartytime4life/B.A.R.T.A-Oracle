@@ -1,5 +1,7 @@
 # Financial trajectories · Phase 30C-2B-12
 
+A later [review](STUDY-REVIEW.md) found claims on this page that were too strong. The results below are unchanged.
+
 **Decision — ABSTAIN.** The simple historical recovery frequency had the lowest prediction error. Keep the models in research. No real-money comparison was possible. [Frozen protocol](TRAJECTORY-DESIGN.md) · [v9 evidence](ACCOUNTING.md).
 
 ## What was measured

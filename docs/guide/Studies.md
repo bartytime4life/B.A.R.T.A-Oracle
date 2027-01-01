@@ -48,7 +48,7 @@ Follow the [phase history](../ROADMAP.md) and [SEC acceptance records](../FILING
 | [9 · Are quarterly metrics comparable?](../XRAY.md) | 443 signals, 58 concepts versus independent SQL | Ten observed follow-ups. Resolve year-to-date contexts and debt cases. |
 | [10 · Can quarterly cash be reconstructed?](../RECONSTRUCTION.md) | 2014 sensitivity versus unconditional frequency | [158 provisional leads](../RECONSTRUCTION-RESULTS.md). The rule performed worse. |
 | [11 · Does arithmetic survive reconciliation?](../ACCOUNTING.md) | Source statements versus reconstructed lines and mappings | Six lines reconciled. 78 discrepancies and 49 debt cases remain. |
-| [12 · Does velocity help?](../TRAJECTORIES.md) | 159 development cases, matched loss with and without velocity | Loss worsened. Investigate 20 control disagreements. |
+| [12 · Does velocity help?](../TRAJECTORIES.md) | 159 development cases, matched loss with and without velocity | Loss worsened, but a [later review](../STUDY-REVIEW.md) found no clear difference. Investigate 20 control disagreements. |
 | [13 · Does cohort selection distort history?](../POPULATION.md) | Earlier issuers with and without later registrants | Selection skews the sample. Freeze membership before matching outcomes. |
 | [14 · Does chronological replay hold?](../CHRONOLOGY.md) | First signals and missing-outcome bounds versus observed outcomes | Both intervals cross zero. Missing results permit either sign. |
 | [15 · Can missing Q1 outcomes be recovered?](../GHOST.md) | Original filing contexts versus earlier unresolved records | 28 corroborated, 433 then unresolved. Superseded count below. |

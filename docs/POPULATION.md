@@ -1,5 +1,7 @@
 # Population lab · 30C-2B-13
 
+A later [review](STUDY-REVIEW.md) found claims on this page that were too strong. The results below are unchanged.
+
 **ABSTAIN.** Predicting positive directly reported operating cash flow next Q1 is different from predicting bankruptcy, shareholder recovery or net returns. The [frozen protocol](POPULATION-DESIGN.md) precedes this fit. All data end before 2016. No prospective, external or untouched validation occurred.
 
 ## Why did 877 signals yield only 65 training examples?
