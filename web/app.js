@@ -68,9 +68,11 @@ paths.arena = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.settings = "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
+paths.letter = "M4 6h16v12H4zM4 7l8 6 8-6";
 const pages = {
   decisions: "Decisions",
   managed: "Managed account",
+  letter: "Sunday letter",
   arena: "Practice arena",
   overview: "Overview",
   stocks: "Equity history",
@@ -276,7 +278,7 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const ARCHIVE = "Research archive";
 const groups = {
-  "Your money": ["decisions", "managed"],
+  "Your money": ["decisions", "managed", "letter"],
   "Markets": ["overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["arena", "forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections", "settings"],
@@ -301,7 +303,7 @@ function frame() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "arena", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "letter", "arena", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1731,15 +1733,39 @@ const topics = [
   "What if I add $200 per month?",
   "How could a Kansas drought matter?",
 ];
+const recordTopics = [topics[0], "What are you waiting for?", "Why did you want these orders?", "Am I doing better than the index fund?", "How often have you been wrong?"];
+const askTopics = () => connected ? recordTopics : topics;
 function ask() {
   dialog(
     "Ask Oracle",
-    `<form id="question" class="stack"><label>Local evidence lookup<input name="query" placeholder="Ask about rates, costs, risk or growth" required autofocus maxlength="400"></label>
- <div class="row">${topics.map((t, i) => button("topic:" + i, t)).join("")}</div><button class="primary">Look up answer</button>
- <div id="answer" role="status" class="note">Questions stay in the browser. This lookup uses rules and the selected evidence.</div></form>`,
+    `<form id="question" class="stack"><label>${connected ? "Your question" : "Local evidence lookup"}<input name="query" placeholder="${connected ? "Ask about your account, forecasts or records" : "Ask about rates, costs, risk or growth"}" required autofocus maxlength="300"></label>
+ <div class="row">${askTopics().map((t, i) => button("topic:" + i, t)).join("")}</div><button class="primary">${connected ? "Ask" : "Look up answer"}</button>
+ <div id="answer" role="status" class="note stack">${connected ? "Answers come from Oracle’s own records by fixed rules. No AI takes part, and asking changes nothing." : "Questions stay in the browser. This lookup uses rules and the selected evidence."}</div></form>`,
   );
 }
-function answer(query) {
+let askNumber = 0;
+// The records answer first. What they can't answer goes to the older lookup over the research pages.
+async function answer(query) {
+  if (!connected) return ($("#answer").textContent = lookup(query).join(" · "));
+  const number = ++askNumber, found = await api("askOracle", { question: query }), out = $("#answer");
+  if (number !== askNumber || !out) return;
+  const [kind, msg] = found.kind ? [] : lookup(query);
+  if (kind && kind !== "ABSTAIN") return (out.textContent = kind + " · " + msg);
+  out.innerHTML = `<p>${esc(found.answer)}</p>${found.link ? '<div><button type="button" id="askLink"></button></div>' : ""}
+    ${found.near.length ? `<div class="row">${found.near.map((q, i) => `<button type="button" data-near="${i}">${esc(q)}</button>`).join("")}</div>` : ""}`;
+  out.querySelectorAll("[data-near]").forEach((el, i) => { el.onclick = () => {
+    $("#question").elements.query.value = found.near[i];
+    answer(found.near[i]).catch(reportError);
+  }; });
+  if (!found.link) return;
+  $("#askLink").textContent = found.link.label;
+  $("#askLink").onclick = () => guard(() => {
+    lookBackTo.day = found.link.day || null;
+    modal.close();
+    return navigate(found.link.page);
+  });
+}
+function lookup(query) {
   let kind = "ANSWER",
     msg = "",
     q = query.toLowerCase();
@@ -1770,7 +1796,7 @@ function answer(query) {
     kind = "ABSTAIN";
     msg = "I have no supported answer. Run a strategy experiment or try one of the questions above.";
   }
-  $("#answer").textContent = kind + " · " + msg;
+  return [kind, msg];
 }
 function desk() {
   let html = title(
@@ -2105,6 +2131,7 @@ async function navigate(key, top = true) {
     paperOrders,
     decisions,
     managed,
+    letter,
     arena,
     news: newsPage,
     forward: forwardLab,
@@ -2255,9 +2282,8 @@ async function action(code) {
   }
   if (a === "ask") return ask();
   if (a === "topic") {
-    $("#question").elements.query.value = topics[v];
-    answer(topics[v]);
-    return;
+    $("#question").elements.query.value = askTopics()[v];
+    return answer(askTopics()[v]);
   }
   if (a === "auditRange") {
     auditRange = Number(v);

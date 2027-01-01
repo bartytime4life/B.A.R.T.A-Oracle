@@ -31,9 +31,9 @@ The studies below stay as a research archive. New studies come after this work u
 
 The [study](INVESTMENT.md) asked whether heavy capital spending comes before faster sales growth. Both signals failed under [rules](INVESTMENT-PROTOCOL.md) fixed first. They added almost nothing to a forecast based on last year's growth. The decision is **ABSTAIN**. Do not retune the signals on 2009 to 2015 data. A new question needs its own protocol and unused data.
 
-## Practice arena
+## Practice arena, answers and letters
 
-The [practice arena](ARENA.md) scores the local AI on quick public questions. Tried with made-up data only. Next: the owner reads and locks the arena's rules.
+The [practice arena](ARENA.md) scores the local AI on quick public questions. [Ask Oracle, the Sunday letter and looking back](ASK-AND-LOOK-BACK.md) read the saved records. Tried with made-up data only. Next: the owner reads and locks the arena's rules. [Later ideas](IDEAS.md) are not approved.
 
 ## Kalshi paper orders
 

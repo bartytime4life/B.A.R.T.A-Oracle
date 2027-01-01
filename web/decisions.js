@@ -24,7 +24,7 @@ function decisions() {
   main.insertAdjacentHTML("beforeend", `<div id="decisions" class="stack">
     <div id="deBar" class="split"></div><div id="deNeeds" role="status"></div><div id="deNew"></div>
     <p id="deNotice" class="note" role="status">Opening the account…</p>
-    <div id="deLive" role="status"></div><div id="deBody" class="stack"></div></div>`);
+    <div id="deLive" role="status"></div><div id="deBody" class="stack"></div><div id="deBack"></div></div>`);
   const view = $("#decisions"), bar = $("#deBar"), notice = $("#deNotice"), live = $("#deLive"), body = $("#deBody"), list = $("#deNeeds");
   const minute = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     timeZone: "America/New_York" });
@@ -457,6 +457,7 @@ function decisions() {
   }
 
   load(true);
+  lookBack($("#deBack"));
   new MutationObserver(showNeeds).observe($("#deNew"), { childList: true });
   versionNote($("#deNew"));
 }

@@ -11,7 +11,7 @@ from stock_public import Public
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
-from ui_dreams import check_arena
+from ui_dreams import check_arena, check_records
 from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 
 
@@ -2145,6 +2145,7 @@ if __name__=='__main__':
             check_decisions(b)
             check_bad_day(b)
             check_arena(b)
+            check_records(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'

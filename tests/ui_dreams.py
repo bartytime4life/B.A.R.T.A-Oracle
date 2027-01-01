@@ -1,4 +1,4 @@
-"""The arena in a real browser. Everything outside is a stand-in. Called by ui_smoke.py."""
+"""The arena, Ask Oracle, the letter and the time machine in a real browser. Everything outside is a stand-in. Called by ui_smoke.py."""
 from contextlib import redirect_stderr
 from datetime import date, timedelta
 from io import StringIO
@@ -93,9 +93,83 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             server.shutdown()
 
 
+def check_records(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
+    """Three questions, a letter with a loss in it, and a past evening."""
+    from unittest.mock import Mock
+    from stock_job import Job
+    from stock_paper import StockPaper
+    from test_stock_forecasts import FED, Priced, RATES, reply
+    from test_stock_weekly import Real
+    now, monday = [market.stamp(date(2027, 1, 4), (10, 0))], date(2027, 1, 4)
+    listed = {"window": False, "notice": "", "services": [{"service": s, "name": s, "state": "saved", "message": "", "where": "store", "copies": [], "movable": False} for s in ("alpaca", "eodhd")]}
+
+    class Loads:
+        def load(self, _now):
+            return RATES, FED
+    with tempfile.TemporaryDirectory() as tmp, patch("oracle.Connections") as keys, patch("oracle.BalanceReader"), patch("arena._now", lambda: now[0]), \
+            patch("stock_paper._now", lambda: now[0]), patch("analyst.version", return_value=MODEL), OracleServer(Path(tmp), kalshi_balance=True) as server:
+        keys.return_value.dispatch.return_value = listed
+        keys.return_value._stock_key = lambda service: {"state": "saved", "message": ""}
+        server.market.close()
+        desk = server.market = StockPaper(Path(tmp), Real(), public=Loads(), ask=lambda *_: (MODEL, reply(probability=90)), study=Priced())
+        for part in ("arena", "copies", "evening", "needs"):
+            getattr(server, part).start = lambda: None
+        work, ask = Job(desk, Mock(), Mock()), desk.dispatch
+        ask("managedSetup", {"setup": {"dollars": 10_000, "goal": "balance", "years": 10, "maxLossPct": 60, "reservePct": 5, "funds": ["us", "world", "bonds"]}, "restart": False})
+        ask("managedAISwitch", {"on": True})
+        ask("managedLock", {"confirm": "lock"})
+        ask("managedJob", {"on": True})
+        for i in range(36):
+            now[0] = market.stamp(monday + timedelta(days=i), (10, 0))
+            work.tick()
+            while waiting := ask("managedStatus", {})["waiting"]:
+                ask("managedApprove", {"id": waiting[0]["id"], "approved": True})
+        with patch("oracle.Job", Mock()):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            p = browser.new_page(viewport={"width": 1360, "height": 900}, device_scale_factor=2 if shots else 1)
+            p.set_default_timeout(8000)
+            errors = []
+            p.on("pageerror", lambda error: errors.append(str(error)))
+
+            def fits(name, full=True):
+                for width in (390, 1360):
+                    p.set_viewport_size({"width": width, "height": 900})
+                    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+                    if shots:
+                        p.screenshot(path=f"{shots}/{name}-{width}.png", full_page=full)
+            try:
+                p.goto(server.launch_url)
+                expect(p.locator("#deCompare")).to_be_visible()
+                p.keyboard.press("Control+k")
+                for i, (question, words) in enumerate((("Why did you want to buy bonds this week?", "of the bond fund"), ("How often have you been wrong?", "scored forecasts"),
+                                                       ("What is the capital of France?", "I don’t know that one"))):
+                    p.fill("#question input", question)
+                    p.press("#question input", "Enter")
+                    expect(p.locator("#answer")).to_contain_text(words)
+                    fits(f"ask-{i + 1}", full=False)
+                expect(p.locator("#answer [data-near]")).to_have_count(3)
+                p.fill("#question input", "What did you know on January 4?")
+                p.press("#question input", "Enter")
+                p.click("#askLink")
+                expect(p.locator("#lbShown")).to_contain_text("The evening of Jan 4, 2027")
+                expect(p.locator("#lbShown")).to_contain_text("The result was not known yet")
+                fits("lookback")
+                p.click('nav [data-action="go:letter"]')
+                expect(p.locator("#lePage")).to_contain_text("What happened")
+                expect(p.locator("#lePage")).to_contain_text("Your pretend account")
+                fits("letter")
+                p.select_option("#leWeek", "2027-01-10")
+                expect(p.locator("#lePage")).to_contain_text("What Oracle expected")
+                assert not errors, errors
+            finally:
+                p.close()
+                server.shutdown()
+
+
 if __name__ == "__main__":
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=os.getenv("ORACLE_TEST_BROWSER") or None)
         check_arena(b)
+        check_records(b)
         b.close()

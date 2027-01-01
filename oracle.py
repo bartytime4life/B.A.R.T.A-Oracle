@@ -18,6 +18,7 @@ from typing import Any
 
 from adapters import LocalPaper
 from arena import Arena
+from asking import Asking
 from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
@@ -26,6 +27,7 @@ from connections import Connections, Refused, helper_env
 from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
+from looking_back import LookingBack
 from news import NewsDesk, Unavailable as NewsUnavailable
 from evening import Evening
 from needs import NAMES, Needs
@@ -52,6 +54,7 @@ STATIC = {
     "/managed.js": "managed.js",
     "/decisions.js": "decisions.js",
     "/arena.js": "arena.js",
+    "/letter.js": "letter.js",
     "/connections.js": "connections.js",
     "/settings.js": "settings.js",
     "/news.js": "news.js",
@@ -257,6 +260,10 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.needs is None:
                     return self._error(403, "This list is only available in the Linux desktop app.")
                 result = self.server.needs.dispatch(action, payload)
+            elif action == "askOracle":
+                result = self.server.asking.dispatch(action, payload)
+            elif action in LookingBack.ACTIONS:
+                result = self.server.back.dispatch(action, payload)
             elif action in Arena.ACTIONS:
                 if self.server.arena is None:
                     return self._error(403, "The practice arena is only available in the Linux desktop app.")
@@ -380,6 +387,7 @@ class OracleServer(ThreadingHTTPServer):
             self.copies = Copies(self) if kalshi_balance is True else None
             self.evening = Evening(self) if kalshi_balance is True else None
             self.needs = None
+            self.asking, self.back = Asking(self), LookingBack(self)
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
             self.connections = Connections() if kalshi_balance is True else None
