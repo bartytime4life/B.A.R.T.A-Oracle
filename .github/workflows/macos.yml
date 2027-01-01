@@ -48,7 +48,8 @@ jobs:
   reason:
     name: Why there is no Mac result
     needs: macos
-    if: always() && needs.macos.result != 'success'
+    # GitHub cancels only the job when no Mac is free. A newer commit cancels the whole run, which needs no reason.
+    if: ${{ !cancelled() && needs.macos.result != 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
