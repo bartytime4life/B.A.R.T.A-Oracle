@@ -72,7 +72,7 @@ Primary days through the January 1, 2027 target, counted separately:
 
 These days stay as they are. No score or forecast is reported here. The first formal review needs 365 resolved days.
 
-Next document the first qualifying afternoon and its full overnight chain. Count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
+Next keep collecting, and count missing, void and disputed days separately. Preserve the first 365 eligible primary days and the independent replication requirement.
 
 ## Phase 55 · Prospective collection
 
