@@ -27,7 +27,7 @@ Against the best simple method, the model was worse by .00769 Brier (approximate
 
 - Ten of the eleven rises came in one unbroken run to June 2006. Every method missed December 2015, when the best one gave a rise 7%.
 - High inflation in mid-2008 pushed the model to 56% and 57% for two meetings that held, weeks before the deep cuts that followed.
-- The decisions were well known before this was written, and five price releases are missing from the [archive](INFLATION-RATES.md). This is a replay and not proof of skill.
+- The decisions were well known before this was written, and the [price archive](INFLATION-RATES.md#the-five-missing-releases--january-1-2027) leaves out five releases. Adding them afterwards moved the model's Brier score only to .04760. This is a replay and not proof of skill.
 
 Nothing here changes the event study, CPI53, the January 2027 example or any reserved period.
 

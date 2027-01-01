@@ -80,10 +80,12 @@ class ServerTests(unittest.TestCase):
             self.assertEqual((status, json.loads(body)), (501, {"error": "Request refused."}))
             self.assertEqual(headers["Content-Security-Policy"], oracle.CSP)
             self.assertEqual((headers["X-Content-Type-Options"], headers["Cache-Control"]), ("nosniff", "no-store"))
-        for first in (b"nonsense\r\n\r\n", b"GET /" + b"x" * 70_000 + b" HTTP/1.1\r\n\r\n"):
+        # The long line is as much as the server reads, so it never closes on unread data.
+        for first in (b"nonsense\r\n", b"GET /" + b"x" * 65_532):
             with socket.create_connection(("127.0.0.1", self.service.server_port), timeout=5) as client:
                 client.sendall(first)
-                self.assertIn(b'{"error":"Request refused."}', client.recv(65536))
+                reply = b"".join(iter(lambda: client.recv(65536), b""))
+            self.assertTrue(reply.endswith(b'\r\n\r\n{"error":"Request refused."}'))
 
     def test_origin_host_and_session_required(self):
         body = b'{"action":"backup","payload":{}}'

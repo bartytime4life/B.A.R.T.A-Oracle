@@ -87,7 +87,8 @@ class BalanceTests(unittest.TestCase):
                 read.side_effect = RuntimeError("sensitive")
             output = StringIO()
             with patch.object(sys, "argv", ["reader"] + args), redirect_stdout(output), \
-                    redirect_stderr(output), patch("sys.platform", "test"):
+                    redirect_stderr(output), patch("sys.platform", "test"), \
+                    patch.object(kb.key_store, "SYSTEM_STORE", None):
                 self.assertEqual(kb.main(), 0 if success else 1)
             if not args:
                 read.assert_not_called()
@@ -137,8 +138,10 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(command[-2:], ["--read-only-confirmed", "--snapshot"])
         # A desktop session also needs its own bus address to reach the password store.
         self.assertLessEqual({"HOME", "PATH", "LANG"}, set(run.call_args.kwargs["env"]))
+        # Windows needs its own folders to start Python and open Credential Manager.
+        windows = {"SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP"} if os.name == "nt" else set()
         self.assertLessEqual(set(run.call_args.kwargs["env"]),
-                             {"HOME", "PATH", "LANG", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"})
+                             {"HOME", "PATH", "LANG", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"} | windows)
         for bad in [{**clean, "private": "sensitive"}, {**clean, "available": "sensitive"},
                     {**clean, "received": "sensitive"}]:
             run.return_value.stdout = json.dumps(bad).encode()

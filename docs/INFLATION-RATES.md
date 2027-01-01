@@ -39,6 +39,20 @@ The optional recorded argument limits acquisition time separately. SQL values ar
 - Federal Reserve Board H.15 via FRED, [FEDFUNDS](https://fred.stlouisfed.org/series/FEDFUNDS) from July 1954, and inflation-indexed [DFII5](https://fred.stlouisfed.org/series/DFII5), [DFII7](https://fred.stlouisfed.org/series/DFII7), [DFII10](https://fred.stlouisfed.org/series/DFII10), [DFII20](https://fred.stlouisfed.org/series/DFII20), [DFII30](https://fred.stlouisfed.org/series/DFII30) with varying coverage from 2003. BLS [CPIAUCNS](https://fred.stlouisfed.org/series/CPIAUCNS) via FRED from January 1913. Public domain series, attribution requested. Rates stored in basis points, CPI index in thousandths. Effective funds is a full-month average, never an FOMC event. Nominal minus real yields include liquidity and risk premia. No quoted yield is a realized bond return. All date-only series end December 2015. No original release clocks assumed.
 - Mixed-date raw downloads include later observations. Ingestion excludes them before calculations. No January 2016 onward strategy evaluation. Source data are not live. Other Oracle workspaces retain their own scopes.
 
+## The five missing releases · January 1, 2027
+
+All five were found at their original addresses. The archive leaves them out because of how each printed its own release time. The archive stays as it is, so every frozen study keeps its inputs. Seasonally adjusted monthly changes, as first printed:
+
+| Month | Released | Headline | Core | Printed time |
+|---|---|---:|---:|---|
+| [March 1995](https://www.bls.gov/news.release/history/cpi_041295.txt) | April 12, 1995 | 0.2% | 0.3% | 8:30 a.m. EST, during daylight time |
+| [April 1995](https://www.bls.gov/news.release/history/cpi_051295.txt) | May 12, 1995 | 0.4% | 0.4% | 8:30 a.m. EST, during daylight time |
+| [May 1995](https://fraser.stlouisfed.org/files/docs/publications/bls/newsreleases/cpi/cpi_19950613.pdf) | June 13, 1995 | 0.3% | 0.2% | 8:30 a.m. EST, during daylight time |
+| [June 1995](https://www.bls.gov/news.release/history/cpi_071495.txt) | July 14, 1995 | 0.1% | 0.2% | 8:30 a.m. EST, during daylight time |
+| [December 1996](https://www.bls.gov/news.release/history/cpi_011497.txt) | January 14, 1997 | 0.3% | 0.1% | Dated January 14, 1996 |
+
+The 1995 figures match the same months in the next archived release. December 1996 headline matches too. Its core figure reads 0.2% a month later, when the yearly seasonal update came in. The day is clear in every case. The exact hour is an hour uncertain for the four 1995 releases. The pages were read through a web reader, without the original bytes, so these [values](../evidence/cpi-recovered.json) carry no fingerprint and feed nothing.
+
 ## Reproduction
 
 The pinned evidence/macro.json wraps canonical ASCII JSON in zlib and base64. macro.release() validates and decodes it. Keep private original inputs on data storage named by the source keys in that object, including the eight-digit BLS filenames without extensions. Run python macro.py --verify DIRECTORY. For a secondary parser and clock check use python macro_check.py DIRECTORY on a system with an IANA time zone database. Later downloads may differ. Changed receipts require a new review. No automatic refresh or publication.

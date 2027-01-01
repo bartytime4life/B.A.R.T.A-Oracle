@@ -267,6 +267,19 @@ Comparison links are in Data discovery → Earlier prices & OTC evidence. The 60
 
 Across the four eligible January 9 OTC records, SAVEQ, BIGGQ and TCSGQ add prices. FRCB adds a withheld record. Totals are 3,867 balances, 3,559 usable references, 1,961 OTC prices, 308 withheld and 2,949 absent proxy sessions in the OTC review. Five-session coverage rises to 22 symbols. The 20, 60 and 120-session totals are unchanged. No price was carried forward, averaged or inferred from a percentage change.
 
+### Two settlement notices are gone · January 1, 2027
+
+NSCC notices A9338 and A9538 are cited above and in `settlements.py`. Both addresses returned HTTP 404 on December 30, 2026. Neither could be opened on January 1, 2027, searches found no other copy, and the Internet Archive's index lists none. Treat both as unavailable. The citations stay as they were.
+
+The two dates do not rest on them alone:
+
+| Date | Settlement | Other evidence |
+|---|---|---|
+| October 9, 2023, Columbus Day | No | [FINRA's 2023 schedule](https://www.finra.org/rules-guidance/notices/information-notice-111822) says Columbus Day is not a settlement date and moves trades of October 5 and 6 to October 10 and 11. DTCC [called it a bank holiday](https://www.dtcc.com/-/media/Files/pdf/2023/9/22/a9341.pdf) with equity markets open. The SEC file has no rows for it. |
+| January 9, 2025, National Day of Mourning | Yes | DTCC said DTC, NSCC and FICC would [run settlement as usual](https://www.dtcc.com/-/media/Files/pdf/2024/12/31/National-Day-of-Mourning-for-US-President-Jimmy-Carter.pdf) with equity markets closed. [OCC](https://infomemo.theocc.com/infomemos?number=55826) said the same of DTC and NSCC. |
+
+Both dates are confirmed. No price, count or decision changes.
+
 ### Recheck the six unresolved prices offline
 
 Run `python settlements.py /path/to/sec --audit-otc` against local SEC archives 202310a, 202310b, 202311a, 202412a, 202501a and 202501b using the original cnsfails filenames. This command checks the original seven questions, with SAVEQ January 8 as a positive control. It verifies archive digests, then searches the raw records by both security fingerprint and ticker before the regular importer filters anything. A changed identifier, renamed symbol, duplicate, price change, wrong count or missing archive stops the replay. The receipt contains no raw security identifiers. Only a successful local replay sets rawReplay to true. The dashboard shows the previously reviewed counts.
