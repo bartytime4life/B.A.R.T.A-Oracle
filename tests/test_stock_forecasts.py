@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 from unittest import TestCase
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import analyst
 import baseline
@@ -203,6 +204,19 @@ class PublicTests(TestCase):
         # Only the current month may be empty.
         with patch("feeds.fetch", side_effect=lambda month, today: self.month(month, date(2026, 12, 1))):
             with self.assertRaisesRegex(ValueError, "nonempty"):
+                treasury(date(2027, 1, 4))
+
+    def test_a_new_month_that_treasury_has_not_published_yet(self):
+        def missing(month, today, gone="202701", code=404):
+            if month == gone:
+                raise HTTPError("https://home.treasury.gov", code, "", {}, None)
+            return self.month(month, date(2026, 12, 31))
+        with patch("feeds.fetch", side_effect=missing):
+            self.assertEqual(treasury(date(2027, 1, 4))[-1]["date"][:7], "2026-12")
+            with self.assertRaisesRegex(ValueError, "too old"):  # A list that stays away is a problem.
+                treasury(date(2027, 1, 15))
+        for gone, code in (("202612", 404), ("202701", 403), ("202701", 500)):
+            with self.subTest(gone=gone, code=code), patch("feeds.fetch", side_effect=lambda m, t: missing(m, t, gone, code)), self.assertRaises(HTTPError):
                 treasury(date(2027, 1, 4))
 
     def test_one_load_serves_every_fund_and_then_expires(self):
