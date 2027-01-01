@@ -1191,6 +1191,11 @@ def check_news(browser, screenshots=None):
             expect(p.locator("#nwTrucks")).to_contain_text("900")
             p.click("#nwFedLoad")
             expect(p.locator("#nwFed a")).to_contain_text("<b>Statement</b>")
+            reply.geturl.return_value = news.PRESS
+            reply.read.return_value = feed(news.PRESS_LINK + "a/", heading="<i>Story</i>")
+            p.click("#nwPressLoad")
+            expect(p.locator("#nwPress a")).to_contain_text("<i>Story</i>")
+            expect(p.locator("#nwPress")).to_contain_text("Supplied by TechCrunch")
             p.fill("#nwFollow input", "303")
             p.click("#nwFollow button")
             expect(p.locator(".nwManager h3")).to_have_text("Demo <i>Fund</i>")

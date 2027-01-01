@@ -1,5 +1,7 @@
 # Accounting proof · 30C-2B-11 · 27 December 2026
 
+A later [review](STUDY-REVIEW.md) found claims on this page that were too strong. The results below are unchanged. Most open gaps were [explained later](EXCEPTIONS.md).
+
 **ABSTAIN.** No verified additions, return estimates, AI qualification or broker use. [Protocol](PROOF-DESIGN.md) and [frozen v8 study](RECONSTRUCTION-RESULTS.md). All additions below are retrospective.
 
 ## Repair and verification

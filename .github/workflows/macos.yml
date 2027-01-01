@@ -9,35 +9,64 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: macos-${{ github.event.pull_request.number || github.run_id }}
+  # Only the newest commit matters: a pull request's last push, and on main the one that can become a version.
+  group: macos-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.12", "3.14"]
+    # One Mac tests both Python versions. Two separate jobs often left one of them waiting for a runner.
+    name: Mac tests
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: python -W error -m unittest discover -s tests
-      - run: node --test "tests/*.cjs"
-      - run: node --check web/app.js
-      - run: node --check web/kalshi.js
-      - run: node --check web/kalshi_paper.js
-      - run: node --check web/connections.js
-      - run: node --check web/news.js
-      - run: node --check web/research.js
-      - run: node --check web/forward55.js
-      - run: node --check web/event_desk.js
-      - run: node --check web/cpi.js
-      - run: python build_preview.py preview.html
+      - name: Page scripts
+        run: |
+          node --test "tests/*.cjs"
+          for script in web/*.js; do node --check "$script"; done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests on Python 3.12
+        run: |
+          python -W error -m unittest discover -s tests
+          python build_preview.py preview.html
+      - uses: actions/setup-python@v5
+        if: success() || failure()
+        with:
+          python-version: "3.14"
+      - name: Tests on Python 3.14
+        if: success() || failure()
+        run: |
+          python -W error -m unittest discover -s tests
+          python build_preview.py preview.html
+  reason:
+    name: Why there is no Mac result
+    needs: macos
+    # GitHub cancels only the job when no Mac is free. A newer commit cancels the whole run, which needs no reason.
+    if: ${{ !cancelled() && needs.macos.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Tell a missing Mac apart from a failing test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
+        run: |
+          # A job that never got a runner has no steps.
+          steps=$(gh api "$RUN" --jq '.jobs[] | select(.name == "Mac tests") | .steps | length')
+          if [ "$steps" = 0 ]; then
+            title="No Mac was free" said="GitHub never started the Mac tests, so nothing was tested. Run them again later."
+          else
+            title="The Mac tests did not pass" said="A Mac ran them. Open the Mac tests job and read the step that failed."
+          fi
+          echo "$title. $said" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=$title::$said"
+          exit 1  # Without a full Mac result, no version may be prepared.

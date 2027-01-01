@@ -126,6 +126,7 @@ class Handler(BaseHTTPRequestHandler):
     """Static files contain no private data. All state access requires a session."""
     server_version = "Oracle"
     sys_version = ""
+    default_request_version = "HTTP/1.0"  # Python 3.12 would answer a broken version without headers
     unread = True  # The request body has not been read yet
 
     def log_message(self, *args: Any) -> None:
@@ -135,6 +136,15 @@ class Handler(BaseHTTPRequestHandler):
     def setup(self) -> None:
         super().setup()
         self.connection.settimeout(10)
+
+    def parse_request(self) -> bool:
+        """Refuse a line that is not a method, a path and a version. Some Python versions answer it without headers."""
+        self.requestline = str(self.raw_requestline, "iso-8859-1").rstrip("\r\n")
+        if len(self.requestline.split()) != 3:
+            self.request_version = self.command = ""
+            self.send_error(400)
+            return False
+        return super().parse_request()
 
     def _send(self, status: int, mime: str, content: bytes) -> None:
         self.close_connection = True
@@ -163,6 +173,11 @@ class Handler(BaseHTTPRequestHandler):
         self._json(status, {"error": message})
         if self.command == "POST" and self.unread:
             self._drain()
+
+    def send_error(self, code, message=None, explain=None) -> None:
+        """Refusals the library writes itself, such as for an unknown method, get the same headers."""
+        self.command = getattr(self, "command", None)
+        self._json(code, {"error": "Request refused."})
 
     def _drain(self) -> None:
         """Take in a refused request's body, unused. Closing on unread data can make Windows drop the reply."""

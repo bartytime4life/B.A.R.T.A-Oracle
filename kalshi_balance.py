@@ -1,4 +1,4 @@
-"""Linux-only Kalshi balance helper. Default checks local files without network I/O."""
+"""Kalshi balance helper. Default checks local files without network I/O."""
 from __future__ import annotations
 
 import argparse
@@ -29,7 +29,7 @@ import key_store  # noqa: E402
 
 def _active():
     """Load the one key Oracle has been told to use."""
-    if sys.platform == "linux" and os.geteuid() != 0 and key_store.locate() == "store":
+    if (key_store.SYSTEM_STORE or sys.platform == "linux" and os.geteuid() != 0) and key_store.locate() == "store":
         return key_store.store_credentials()
     return _credentials()
 
@@ -125,9 +125,7 @@ def main():
             return 1
         if args.snapshot and not stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode):
             raise Failure("failed")
-        if sys.platform == "linux":
-            import resource
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        key_store.no_core_dump()
         credentials = _active()
         if args.verify or args.snapshot:
             result = _read_balance(*credentials)

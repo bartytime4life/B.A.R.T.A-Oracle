@@ -1,6 +1,6 @@
 # News and filings
 
-Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings and Federal Reserve announcements. It also links to ten outside sources.
+Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings, Federal Reserve announcements and TechCrunch headlines. It also links to ten outside sources.
 
 This page is for reading. Nothing on it is evidence, advice or a signal. One part has a second use: the [AI analyst](MANAGED.md#ask-the-ai) loads the same Federal Reserve announcements as dated evidence when you ask it. Nothing here feeds a study or an order, and the studies keep January 2016 onward sealed.
 
@@ -31,6 +31,8 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 - Values filed before January 3, 2023 were in thousands and are converted. Oracle warns when later values look too small.
 
 **Federal Reserve.** Monetary policy announcements from its [official feed](https://www.federalreserve.gov/feeds/press_monetary.xml).
+
+**Headlines from TechCrunch.** Technology and startup headlines from its [public feed](https://techcrunch.com/feed/), when you press **Load headlines**. Each is shown as written, credited and linked to the full story, which is what its [feed terms](https://techcrunch.com/rss-terms-of-use) ask for. Oracle does not save them, and the AI analyst never receives them.
 
 **Links.** Oracle does not read these sites. A stock page link tells that site which stock you are viewing. See [what was checked for each source](SOURCES.md#current-reading-not-evidence).
 
@@ -73,11 +75,12 @@ Item 5.02 also covers departures and routine pay changes. An S-3 can cover share
 
 Oracle sends requests only when you press a button, at most five a second to the SEC. The same company, manager or feed is not fetched again within a minute unless insider reports are still unread. If the SEC refuses a request, Oracle waits ten minutes. One failure does not hide other results. The last good result stays visible with its time.
 
-Oracle accepts only fixed HTTPS addresses at the SEC and Federal Reserve, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
+Oracle accepts only fixed HTTPS addresses at the SEC, Federal Reserve and TechCrunch, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
 
 ### Live checks
 
-- **December 28, 2026, SEC:** Old Dominion, Caterpillar and Walmart were loaded live. Revenue, capital spending, depreciation and one event from each group with entries matched the filings. None of the three had a real "Pulling back" event, so that group is unchecked.
+- **December 28, 2026, SEC:** Old Dominion, Caterpillar and Walmart were loaded live. Revenue, capital spending, depreciation and one event from each group with entries matched the filings. None of the three had a real "Pulling back" event, so that group was checked later.
+- **January 1, 2027, "Pulling back":** Nike, Ford and Starbucks were loaded live with Oracle's own code. Three events were compared with the filings, and the form, date and description matched: [Nike, March 9, 2026](https://www.sec.gov/Archives/edgar/data/320187/000032018726000020/nke-20260306.htm), a credit agreement ended (1.02), [Ford, December 1, 2026](https://www.sec.gov/Archives/edgar/data/37996/000003799626000197/f-20261130.htm), the end of production at a Cologne plant (2.05), and [Starbucks, September 24, 2026](https://www.sec.gov/Archives/edgar/data/829224/000082922426000145/sbux-20260922.htm), a restructuring plan (2.05). Item 2.06, an asset write-down, was not seen live. Nike's event shows a limit: it replaced the ended agreement with a new one the same day, so "Pulling back" does not always mean retreat.
 - **Truck registry:** a request on December 28 was refused with HTTP 429, too many requests. On December 29 a reply arrived, but Oracle's own checks rejected it. On December 30 Oracle rejected one carrier's record, which then blocked all ten. On December 31 none of the ten form dates was in the one format Oracle accepted. Later that day, with that fixed, one check saved counts for all ten carriers. Trucks, drivers and form dates for ODFL, JBHT, SAIA and XPO matched their federal pages. See [Fleet monitoring](FLEET.md).
 
 Other companies have not been compared this way. Automated tests use invented replies. To check a real refresh yourself:

@@ -7,6 +7,7 @@ function chronology(){
   const sec="https://www.sec.gov/Archives/";
   const filing=(r,a)=>link(sec+"edgar/data/"+r[0]+"/"+a+".txt",a);
   const bar=(name,n,total)=>`<label>${esc(name)} · ${n}<progress style="display:block;width:100%;accent-color:#00bc91" max="${total}" value="${n}"></progress></label>`;
+  const withChance=[-0.034299,0.045247];  // From missing_intervals.py. A test keeps them equal.
   let mode="study",idx="0",sample="primary",threshold="50",day="2014-12-31",form="0",reveal="no";
   function study(){
     const c=s[sample],m=c.scores.forward;
@@ -52,9 +53,9 @@ function chronology(){
   }
   function unknown(){
     const f=forms[form];
-    Object.assign(exportData,{lead:f,counts:s.leadCounts,bounds:s.missingDelta});
+    Object.assign(exportData,{lead:f,counts:s.leadCounts,bounds:s.missingDelta,boundsWithChance:withChance});
     return card("461 unknown results",Object.entries(s.leadCounts).map(([k,v])=>bar(k,v,461)).join("")+
-      `<p>Among 579 evaluation signals with forecasts, 202 targets are unknown. Allowing every possible assignment puts the Brier difference between ${s.missingDelta.map(x=>num(x,5)).join(" and ")}.</p>`)+
+      `<p>Among 579 evaluation signals with forecasts, 202 targets are unknown. Allowing every possible assignment puts the Brier difference between ${s.missingDelta.map(x=>num(x,5)).join(" and ")}. Adding chance widens that to ${withChance.map(x=>num(x,5)).join(" and ")}, with 95% certainty. Zero is inside both, so this cannot show that the forecast helps.</p>`)+
       card("94 original filing headers",select("crForm","Retrospective review",forms.map((x,i)=>[String(i),x.cik+" · "+x.form+" · "+x.accepted.slice(0,10)]),form)+
       `<p>CIK ${f.cik} · ${filing([f.cik],f.signal)} → ${link(f.url,f.accession)}</p><p>${esc(f.form)} accepted ${esc(f.accepted)}. A filing alone cannot establish bankruptcy, cause of disappearance or a shareholder payout.</p><small>SHA-256 · ${esc(f.sha256)}</small>`);
   }

@@ -73,6 +73,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/", headers={"Host": "localhost"})[0], 403)
         self.assertEqual(self.request("OPTIONS", "/api")[0], 405)
 
+    def test_methods_oracle_does_not_offer_get_the_same_headers(self):
+        """Found by the security scan: these replies came from the library, as a page without protection."""
+        for method in ("PUT", "DELETE", "PATCH", "TRACE", "CONNECT"):
+            status, headers, body = self.request(method, "/")
+            self.assertEqual((status, json.loads(body)), (501, {"error": "Request refused."}))
+            self.assertEqual(headers["Content-Security-Policy"], oracle.CSP)
+            self.assertEqual((headers["X-Content-Type-Options"], headers["Cache-Control"]), ("nosniff", "no-store"))
+        # The long line is as much as the server reads, so it never closes on unread data.
+        # Python 3.12 answers a line without a version without headers, and newer ones may not answer at all.
+        for first in (b"nonsense\r\n", b"GET /\r\n", b"GET / extra HTTP/1.1\r\n", b"GET / HTTP/x\r\n",
+                      b"GET /" + b"x" * 65_532):
+            with socket.create_connection(("127.0.0.1", self.service.server_port), timeout=5) as client:
+                client.sendall(first)
+                reply = b"".join(iter(lambda: client.recv(65536), b""))
+            self.assertTrue(reply.endswith(b'\r\n\r\n{"error":"Request refused."}'), (first[:20], reply[-80:]))
+            self.assertIn(b"\r\nContent-Security-Policy: " + oracle.CSP.encode() + b"\r\n", reply)
+
     def test_origin_host_and_session_required(self):
         body = b'{"action":"backup","payload":{}}'
         cases = (("Host", "localhost"), ("Origin", None), ("Origin", "null"),

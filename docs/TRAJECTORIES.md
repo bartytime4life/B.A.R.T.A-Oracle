@@ -1,5 +1,7 @@
 # Financial trajectories · Phase 30C-2B-12
 
+A later [review](STUDY-REVIEW.md) found claims on this page that were too strong. The results below are unchanged.
+
 **Decision — ABSTAIN.** The simple historical recovery frequency had the lowest prediction error. Keep the models in research. No real-money comparison was possible. [Frozen protocol](TRAJECTORY-DESIGN.md) · [v9 evidence](ACCOUNTING.md).
 
 ## What was measured
@@ -65,4 +67,4 @@ Tables trajectory_sample, trajectory_instance, trajectory_control, trajectory_st
 
 ## Open gates
 
-Investigate the 20 direct-control failures before scaling. Seek disjoint negative Q1 examples with usable earlier histories and mature outcomes. Pre-register a comparison of a smaller input set on an expanded training population before examining new outcomes. Do not open the holdout. Q4 residuals, physical data joins, full forensic scoring, sustained recovery, AI evaluation, issuer-level debt adjudication, tradable returns and geographic mapping remain unvalidated or unimplemented. No automated promotion, brokerage integration or live trading.
+Investigate the 20 direct-control failures before scaling ([half are now explained](EXCEPTIONS.md)). Seek disjoint negative Q1 examples with usable earlier histories and mature outcomes. Pre-register a comparison of a smaller input set on an expanded training population before examining new outcomes. Do not open the holdout. Q4 residuals, physical data joins, full forensic scoring, sustained recovery, AI evaluation, issuer-level debt adjudication, tradable returns and geographic mapping remain unvalidated or unimplemented. No automated promotion, brokerage integration or live trading.

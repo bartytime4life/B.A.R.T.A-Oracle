@@ -1,7 +1,7 @@
 "use strict";
 
 // For reading only. Results stay in this tab's memory and never reach the journal, exports or a study.
-const newsMemory = { companies: {}, managers: {}, numbers: {}, fed: null };
+const newsMemory = { companies: {}, managers: {}, numbers: {}, fed: null, press: null };
 const newsTickerPage = base => t => /^[A-Z][A-Z0-9]*$/.test(t) ? base + t : "";
 const newsSources = [
   ["SEC EDGAR", "https://www.sec.gov/edgar/search/", "Original company filings", "Free"],
@@ -49,6 +49,7 @@ const newsSample = {
     rows: [{ issuer: "Sample Widgets Inc.", class: "COM", option: "", unit: "SH", shares: "160000", previous: "100000", value: "2000000", change: "More" },
       { issuer: "Invented Foods Co.", class: "COM", option: "", unit: "SH", shares: "50000", previous: null, value: "1000000", change: "New" }] },
   fed: { received: "2026-01-15T15:00:00Z", rows: [{ title: "Sample announcement, not a real release", link: "", published: "2026-01-14T19:00:00Z" }] },
+  press: { received: "2026-01-15T15:00:00Z", rows: [{ title: "Sample headline, not a real story", link: "", published: "2026-01-14T18:00:00Z" }] },
 };
 
 function newsPage() {
@@ -60,6 +61,7 @@ function newsPage() {
     <section class="card stack" id="nwSignals"></section>
     <section class="card stack" id="nwTrucks"></section>
     <section class="card stack" id="nwFed"></section>
+    <section class="card stack" id="nwPress"></section>
     <section class="card stack" id="nwManagers"></section>
     <section class="card stack" id="nwLinks"></section>
     <p>Nothing on this page is advice or evidence. It never feeds a study, forecast or paper trade. Oracle asks for data only when you press a button.</p>
@@ -69,7 +71,7 @@ function newsPage() {
     hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = value => clock.format(new Date(value));
   const memory = connected ? newsMemory : { companies: { "0000000001": newsSample.company },
-    managers: { "0000000002": newsSample.manager }, numbers: { "0000000001": newsSample.numbers }, fed: newsSample.fed };
+    managers: { "0000000002": newsSample.manager }, numbers: { "0000000001": newsSample.numbers }, fed: newsSample.fed, press: newsSample.press };
   let data = connected ? null : newsSample.overview, busy = false, picked = "", fleet = connected ? null : newsSample.fleet;
 
   // Only links to the expected site are ever made clickable.
@@ -235,6 +237,16 @@ function newsPage() {
     if (connected) $("#nwFedLoad").onclick = () => run(async () => { say("Asking the Federal Reserve…"); await load("newsFed", {}, memory, "fed"); fed(); say(""); });
   }
 
+  // TechCrunch allows its feed in a reader when headlines are unchanged, credited and linked to the full story.
+  function press() {
+    const found = memory.press, shown = found?.error ? found.last : found;
+    $("#nwPress").innerHTML = `${heading("Headlines from TechCrunch", connected ? '<button type="button" id="nwPressLoad">Load headlines</button>' : "")}
+      ${found?.error ? `<p class="red">${esc(found.error)}</p>` : ""}
+      ${shown ? `<small>Supplied by TechCrunch. Received ${when(shown.received)}</small>${table(["Published", "Headline"], shown.rows.map(r =>
+        [when(r.published), link(r.link, esc(r.title), "techcrunch.com")]))}` : "<p>Technology and startup news from TechCrunch’s own feed. Headlines only, as written, with a link to each story. Nothing is saved or sent to the AI.</p>"}`;
+    if (connected) $("#nwPressLoad").onclick = () => run(async () => { say("Asking TechCrunch…"); await load("newsPress", {}, memory, "press"); press(); say(""); });
+  }
+
   function managers() {
     const box = $("#nwManagers");
     box.innerHTML = `${heading("Fund holdings")}
@@ -328,7 +340,7 @@ function newsPage() {
     say(added ? "Added. Refresh or load it to see its reports." : "Removed.");
   });
 
-  function draw() { companies(); signals(); trucks(); fed(); managers(); links(); }
+  function draw() { companies(); signals(); trucks(); fed(); press(); managers(); links(); }
 
   if (!connected) return draw();
   links();

@@ -55,6 +55,8 @@ The normal launcher and offline HTML leave this feature off. On a trusted deskto
 | Desktop password store | Encrypted by your desktop, for example GNOME Keyring. This is the recommended choice. |
 | Private folder | Two plain files in `~/.barta-oracle-kalshi/`. Only file permissions protect them. |
 
+On Windows and Mac the key can go only in Windows Credential Manager or the macOS Keychain. See [Windows and Mac](WINDOWS-MAC.md#saved-keys).
+
 **Limits.** The password store protects a saved key while it is locked. While it is unlocked, usually for as long as you are signed in, other programs running as the same user may be able to read the key. Oracle cannot prove that a key is read-only.
 
 - **Status.** *Saved* means the key passed local checks, not that Kalshi accepted it. Use **Check connection** for that.

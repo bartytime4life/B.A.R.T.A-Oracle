@@ -62,6 +62,7 @@
 - [Disclosure lab • research protocol and operation](../SURVEILLANCE.md)
 - [Event timing • research release 2026-12-27](../TIMING.md)
 - [Financial trajectories · Phase 30C-2B-12](../TRAJECTORIES.md)
+- [Review of three studies](../STUDY-REVIEW.md)
 - [U.S. stock history for private research](../US-HISTORY.md)
 - [Verification record](../VERIFICATION.md)
 - [Financial X-Ray · Phase 30C-2B-9](../XRAY.md)

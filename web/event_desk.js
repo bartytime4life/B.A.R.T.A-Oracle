@@ -203,7 +203,8 @@ function eventDesk() {
     if (family==="fed") {
       box.onchange = null;
       box.innerHTML = heading("Insufficient changes for a model",tag("Withheld","gold"))+
-        "<p>The older panel has 32 meetings and only one hike. Require 60 prior meetings and at least 20 observations of each outcome. The eight 2026 decisions supply unscored context only.</p>";
+        "<p>The older panel has 32 meetings and only one hike. Require 60 prior meetings and at least 20 observations of each outcome. The eight 2026 decisions supply unscored context only.</p>"+
+        "<p>A later test used 176 decisions from 1994 to 2015. Its model did not beat simply expecting what usually followed the last move. See docs/FED-HISTORY.md.</p>";
       return;
     }
     box.innerHTML = heading("Walk-forward comparison",tag("Historical test"))+

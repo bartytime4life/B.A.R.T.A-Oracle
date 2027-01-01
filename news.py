@@ -1,4 +1,4 @@
-"""Current SEC filings and Federal Reserve announcements, on request only.
+"""Current SEC filings, Federal Reserve announcements and TechCrunch headlines, on request only.
 
 For reading, never evidence. Nothing here reaches a study, model, forecast or the
 ledger. Results stay in memory. The watchlist is a private file in the ledger folder.
@@ -29,6 +29,9 @@ FILE = "news.json"
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
 FED = "https://www.federalreserve.gov/feeds/press_monetary.xml"
 FED_LINK = "https://www.federalreserve.gov/"
+# TechCrunch lets applications show its feed unmodified, with credit and a link. See docs/SOURCES.md.
+PRESS = "https://techcrunch.com/feed/"
+PRESS_LINK = "https://techcrunch.com/"
 MAX_COMPANIES, MAX_MANAGERS = 25, 5
 MAX_ROWS = 40             # Filings shown per company
 MAX_TRADES = 200          # Rows read from each table of an insider report
@@ -246,13 +249,16 @@ def compare(new: dict, old: dict | None) -> list[dict]:
     return result
 
 
-def announcements(raw: bytes) -> list[dict]:
+def announcements(raw: bytes, site: str = FED_LINK) -> list[dict]:
     root = _xml(raw, FEED_BYTES)
     _check(root.tag == "rss")
     rows = []
     for item in root.findall("channel/item")[:20]:
-        link, heading = _text(item, "link", 500), unescape(_text(item, "title", 300))
-        _check(link.startswith(FED_LINK) and re.fullmatch(r"[!-~]+", link) and heading)
+        link, heading = _text(item, "link", 500), _text(item, "title", 501)
+        # Publishers require their headlines unchanged, so a long one is refused and never cut.
+        _check(len(heading) <= 500)
+        heading = unescape(heading)
+        _check(link.startswith(site) and re.fullmatch(r"[!-~]+", link) and heading)
         try:
             published = parsedate_to_datetime(_text(item, "pubDate"))
             _check(published.tzinfo is not None)
@@ -282,9 +288,10 @@ class NewsDesk:
     ACTIONS = {
         "news": set(), "newsAddCompany": {"ticker"}, "newsAddManager": {"cik"},
         "newsRemove": {"list", "cik"}, "newsCompany": {"cik"}, "newsManager": {"cik"}, "newsFed": set(),
+        "newsPress": set(),
         "newsNumbers": {"cik"},
     }
-    ONLINE = {"newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed", "newsNumbers"}
+    ONLINE = {"newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed", "newsPress", "newsNumbers"}
 
     def __init__(self, home: Path):
         self.path = Path(home) / FILE
@@ -412,7 +419,7 @@ class NewsDesk:
             key = (action, payload.get("cik"))
             if key in self._recent and time.monotonic() - self._recent[key][0] < REPEAT:
                 return {**self._recent[key][1], "repeated": True}
-            result = (self._fed() if action == "newsFed" else {
+            result = ({"newsFed": self._fed, "newsPress": self._press}[action]() if "cik" not in payload else {
                 "newsCompany": self._company, "newsManager": self._manager,
                 "newsNumbers": self._numbers}[action](payload["cik"]))
             if not result.get("unread"):
@@ -590,13 +597,20 @@ class NewsDesk:
                              for quarter in (latest, previous) if quarter]}
 
     def _fed(self) -> dict:
-        query = request.Request(FED, headers={"User-Agent": "BARTA-Oracle/1.0", "Accept": "application/rss+xml, application/xml"})
+        return self._feed(FED, FED_LINK, "the Federal Reserve")
+
+    def _press(self) -> dict:
+        """Headlines to read. The AI analyst never receives them."""
+        return self._feed(PRESS, PRESS_LINK, "TechCrunch")
+
+    def _feed(self, address: str, site: str, name: str) -> dict:
+        query = request.Request(address, headers={"User-Agent": "BARTA-Oracle/1.0", "Accept": "application/rss+xml, application/xml"})
         try:
             with request.build_opener(filings.RefuseRedirect()).open(query, timeout=15) as response:
-                _check(response.geturl() == FED and response.status == 200)
+                _check(response.geturl() == address and response.status == 200)
                 raw = response.read(FEED_BYTES + 1)
         except Unavailable:
             raise
         except Exception:
-            raise Unavailable("Could not reach the Federal Reserve. Try again later.") from None
-        return {"received": filings.stamp(_now()), "rows": announcements(raw)}
+            raise Unavailable(f"Could not reach {name}. Try again later.") from None
+        return {"received": filings.stamp(_now()), "rows": announcements(raw, site)}
