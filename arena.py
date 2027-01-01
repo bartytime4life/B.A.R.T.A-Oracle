@@ -30,6 +30,7 @@ OPEN, SHUT = (18, 0), (23, 30)   # New York time. Questions are written and answ
 LAST = 600                       # Seconds before a question closes. Later than this the AI is not asked.
 RETRY = 1800                     # Seconds before a source that failed is read again
 GUESSES = 3                      # The owner's guesses a day
+SAFE = "FULL"                    # Every entry reaches the disk before the next step. Long tests turn this off.
 THIN = 20                        # A week with fewer scored questions is shown, but not judged
 BANDS = (0, 20, 40, 60, 80, 100)
 WHO = ("ai", "ways", "usual", "simple", "agency")
@@ -254,7 +255,7 @@ class Arena:
         db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         try:
             db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA synchronous=FULL")
+            db.execute(f"PRAGMA synchronous={SAFE}")
             if fresh:
                 db.execute("BEGIN IMMEDIATE")
                 for sql in SCHEMA:
