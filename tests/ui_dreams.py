@@ -45,11 +45,12 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click('nav [data-action="go:arena"]')
             expect(p.locator("#arNotice")).to_be_hidden()
 
-        def evenings(start, days):
+        def evenings(start, days, minutes=(0,)):
             with redirect_stderr(StringIO()):
                 for i in range(days):
-                    now[0] = market.stamp(start + timedelta(days=i), (18, 0))
-                    arena.tick()
+                    for minute in minutes:
+                        now[0] = market.stamp(start + timedelta(days=i), (18, 0)) + 60 * minute
+                        arena.tick()
         try:
             p.goto(server.launch_url)
             look()
@@ -85,6 +86,16 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#arBody")).to_contain_text("When it said about 60%")
             expect(p.locator("#arBody")).to_contain_text("<b>close</b>")
             fits("quarter")
+            world.down = {"weather", "rates"}
+            evenings(first + timedelta(days=99), 2, range(0, 90, 5))
+            now[0] += 6 * 3600
+            server.needs.now = lambda: now[0]
+            p.click('nav [data-action="go:decisions"]')
+            stalled = p.locator('[data-need="arena"]')
+            expect(stalled).to_contain_text("asked nothing for two evenings")
+            fits("warning")
+            stalled.locator("button").click()
+            expect(p.locator("#arTop")).to_contain_text("A public source could not be read")
             p.click("#arSwitch")
             expect(p.locator("#arNotice")).to_contain_text("The arena is off")
             assert not errors, errors

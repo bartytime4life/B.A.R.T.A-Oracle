@@ -29,7 +29,7 @@ class NeedsCase(JobCase):
     def setUp(self):
         super().setUp()
         self.keys, self.ai, self.copied, self.new, self.timer = {}, {"problem": "", "changed": False}, dict(FINE), None, "active"
-        self.evening = False
+        self.evening, self.quiet = False, None
         self.notes = []
         self.orders = kp.PaperOrders(self.home, kalshi.KalshiReader(), SimpleNamespace(weather_case=lambda case: self.case))
         self.addCleanup(self.orders.close)
@@ -44,7 +44,8 @@ class NeedsCase(JobCase):
         key = lambda service: {"state": "saved", "message": "", **self.keys.get(service, {})}
         return needs.Needs(SimpleNamespace(
             fleet_home=self.home, market=self.desk, orders=self.orders, connections=SimpleNamespace(_stock_key=key),
-            copies=SimpleNamespace(status=lambda: self.copied), evening=SimpleNamespace(pending=lambda _: self.evening), app=SimpleNamespace(status=lambda: {"new": self.new})), self.notes.append)
+            copies=SimpleNamespace(status=lambda: self.copied), evening=SimpleNamespace(pending=lambda _: self.evening), arena=SimpleNamespace(stalled=lambda _: self.quiet),
+            app=SimpleNamespace(status=lambda: {"new": self.new})), self.notes.append)
 
     def at(self, day, clock=(10, 0)):
         self.now = sm.stamp(day, clock)
@@ -209,6 +210,21 @@ class RowTests(NeedsCase):
         self.copied = {"state": "old", "problem": "", "behind": behind}
         self.assertIn("more than a day old", self.row("copies")["text"])
         self.copied = dict(FINE)
+        self.assertEqual(self.rows(), [])
+
+    def test_an_arena_that_brings_nothing(self):
+        for kind, words, cost in (("rules", "asked nothing", "Lock the new ones"), ("questions", "asked nothing", "never filled in"), ("answers", "answered nothing", "usual rate")):
+            with self.subTest(kind):
+                self.quiet = kind, self.now
+                found = self.row("arena")
+                self.assertEqual((found["do"], found["at"]), ("arena", self.now))
+                self.assertIn(words, found["text"])
+                self.assertIn(cost, found["cost"])
+        self.needs.notes()
+        self.assertEqual(self.notes, [])  # No money and no test of the account depends on it.
+        self.quiet = None
+        self.assertEqual(self.rows(), [])
+        self.needs.server.arena = None
         self.assertEqual(self.rows(), [])
 
     def test_a_new_version(self):

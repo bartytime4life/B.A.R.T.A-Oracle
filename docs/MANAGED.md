@@ -168,13 +168,14 @@ In the Linux desktop app, a list at the top of **Decisions** holds everything el
 | The second copies are old, or their folder cannot be reached | A new copy is there | **Try again** or **Choose the folder** |
 | Your records have no second copy | You choose a folder | **Choose the folder** |
 | A Kalshi contract ended more than a day ago and has no result | You look it up | **Look up the result** |
+| The [practice arena](ARENA.md) is on and worked for two evenings, at least an hour each, but saved no question or no usable answer from the AI | It saves one, or you turn it off | **Open the arena** |
 | A new version is ready | You update, or choose later | The update note |
 
 The setup steps and the update note are not repeated in the list. If nothing is wrong, one line says so, with the next thing Oracle will do. If Oracle cannot check something, it names that part and never says that all is well.
 
 Looking at the list starts nothing, writes to no record, and asks no price service, Kalshi, the SEC or the Weather Service. What you opened, which key was refused and which notes were shown are kept in `needs.json` beside the records.
 
-**Desktop notes** come from the same list: at most one a day for each problem, without amounts. A new version and a folder you never chose get no note. Oracle can show a note only while it is running. If the computer is off, or Oracle is closed, you see the problem when you open it again.
+**Desktop notes** come from the same list: at most one a day for each problem, without amounts. A new version, a folder you never chose and the practice arena get no note. Oracle can show a note only while it is running. If the computer is off, or Oracle is closed, you see the problem when you open it again.
 
 ## Weekly work
 
