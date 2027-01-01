@@ -318,6 +318,12 @@ class SettleTests(ArenaCase):
 class QuarterTests(ArenaCase):
     """A made-up quarter with a known answer: a skilled, an unskilled and an overconfident forecaster."""
 
+    def setUp(self):
+        quick = patch("arena.SAFE", "OFF")  # Thousands of entries. Waiting for the disk each time takes minutes on Windows.
+        quick.start()
+        self.addCleanup(quick.stop)
+        super().setUp()
+
     def quarter(self, reply):
         self.reply, self.now = reply, market.stamp(date(2027, 1, 3), (18, 0))
         self.begin()
@@ -334,9 +340,7 @@ class QuarterTests(ArenaCase):
         self.assertEqual((c["state"], c["judgedAt"]), ("ahead", 13))
         for band in c["bands"]:
             self.assertLess(abs(band["said"] - band["won"]), 12, band)
-
-    def test_a_later_version_keeps_the_verdict(self):
-        self.quarter(lambda q: round(100 * self.truth(q)))
+        # A later version with other judging rules keeps this verdict.
         self.arena.close()
         with patch.object(arena, "THIN", 999), patch.object(arena_score, "LOOKS", (90,)), patch.object(arena_score, "PASS", 99):
             c = self.open().status()["counts"][0]
