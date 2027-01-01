@@ -315,6 +315,84 @@ class SettleTests(ArenaCase):
         self.assertEqual(self.arena.status()["counts"][0]["missed"], ["2027-01-07", "2027-01-08", "2027-01-09"])
 
 
+class StalledTests(ArenaCase):
+    """Two evenings of work that bring nothing. Everything else is no problem."""
+
+    def evening(self, day, minutes=90):
+        for start in range(0, minutes + 1, 30):
+            self.tick(day, (18 + start // 60, start % 60))
+
+    def stalled(self, day, clock=(12, 0)):
+        return self.arena.stalled(market.stamp(day, clock))
+
+    def later(self, n):
+        return TUESDAY + timedelta(days=n)
+
+    def test_no_questions_for_two_evenings(self):
+        self.begin()
+        self.world.down = {"weather", "rates"}
+        self.evening(TUESDAY)
+        self.assertIsNone(self.stalled(self.later(1)))
+        self.evening(self.later(1))
+        self.assertIsNone(self.stalled(self.later(1), (23, 29)))  # The evening is not over yet.
+        self.assertEqual(self.stalled(self.later(2)), ("questions", None))
+        self.arena.close()
+        self.arena = self.open()
+        self.assertEqual(self.stalled(self.later(2)), ("questions", None))  # Also after a restart
+        self.world.down = set()
+        self.tick(self.later(2))
+        self.assertIsNone(self.stalled(self.later(2), (18, 1)))
+
+    def test_no_usable_answer_for_two_evenings(self):
+        self.begin()
+        self.evening(TUESDAY)
+        last = market.stamp(TUESDAY, (18, 0))
+        for bad in (None, "no number"):
+            with self.subTest(bad):
+                self.digest = MODEL if bad else None
+                self.reply = lambda q: "no number"
+                self.evening(self.later(1))
+                self.assertIsNone(self.stalled(self.later(2)))
+                self.evening(self.later(2))
+                self.assertEqual(self.stalled(self.later(3)), ("answers", last))
+        self.digest, self.reply = MODEL, lambda q: 60
+        self.evening(self.later(3))
+        self.assertIsNone(self.stalled(self.later(4)))
+
+    def test_evenings_that_do_not_count(self):
+        self.assertIsNone(self.stalled(TUESDAY))  # Never locked
+        self.begin()
+        self.world.down = {"weather", "rates"}
+        self.evening(TUESDAY, 30)  # Too short to tell
+        self.evening(self.later(1))
+        self.busy = True
+        self.evening(self.later(2))  # The weekly work came first.
+        self.assertIsNone(self.stalled(self.later(9)))  # Oracle was closed after that.
+        self.busy = False
+        self.evening(self.later(3))
+        self.assertEqual(self.stalled(self.later(4))[0], "questions")
+        self.arena.dispatch("arenaSwitch", {"on": False})
+        self.assertIsNone(self.stalled(self.later(4)))
+
+    def test_changed_rules_are_named_and_a_new_lock_starts_fresh(self):
+        self.begin()
+        with patch("arena.THIN", 21):
+            self.evening(TUESDAY)
+            self.evening(self.later(1))
+            self.assertEqual(self.stalled(self.later(2)), ("rules", None))
+            self.now = market.stamp(self.later(2), (12, 0))
+            self.arena.dispatch("arenaLock", {"understood": True})
+            self.assertIsNone(self.stalled(self.later(2)))
+
+    def test_a_damaged_or_unwritable_file_stops_nothing(self):
+        (self.home / arena.EVENINGS).write_text('{"x": 1}', encoding="utf-8")
+        self.arena = self.open()
+        self.begin()
+        with patch("arena.os.replace", side_effect=OSError):
+            self.evening(TUESDAY)
+        self.assertTrue(self.rows())
+
+
 class QuarterTests(ArenaCase):
     """A made-up quarter with a known answer: a skilled, an unskilled and an overconfident forecaster."""
 

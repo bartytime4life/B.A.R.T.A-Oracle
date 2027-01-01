@@ -9,7 +9,7 @@ Open **Forecasts → Practice arena** in the Linux desktop app.
 1. Read the page of rules and press **Lock the rules**. Only you can do this. A later change to the model, a question or a rule starts a new count, and the old one stays visible.
 2. Press **Turn on**. It is off until you do. While Oracle is open it writes questions between 6:00 and 11:30 PM New York time, asks the AI, and settles earlier ones.
 
-The arena stays quiet while the weekly account work or a weather check may be running. A day when the computer is off is counted as missed and never filled in later.
+The arena stays quiet while the weekly account work or a weather check may be running. A day when the computer is off is counted as missed and never filled in later. If two evenings of work bring no question or no usable answer, **Needs you** on the **Decisions** page says so. To know that, Oracle keeps the times of its last four evenings in `arena-evenings.json` beside the record.
 
 ## The questions
 

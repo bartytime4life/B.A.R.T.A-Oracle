@@ -149,6 +149,7 @@ function decisions() {
       paperRule: () => { say("Preparing tonight’s order…"); send(() => api("paperRule", { optIn: true }), {}, d => d.rule.why ? "Skipped. " + d.rule.why : "The order is written. It waits for your answer."); },
       paperOrders: () => guard(() => navigate("paperOrders")),
       connections: () => guard(() => navigate("connections")),
+      arena: () => guard(() => navigate("arena")),
       key: () => send(() => api("connectionAdd", { service: r.service }), {}, () => "A separate window is open. Finish there."),
       again: () => { say("Looking again…"); lookAround(true).then(() => say("")); },
       copyAgain: () => { say("Copying…"); send(() => api("recordCopyAgain"), {}, d => d.problem || "The copies are up to date."); },

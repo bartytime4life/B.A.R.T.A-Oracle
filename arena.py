@@ -26,9 +26,11 @@ from stock_job import quiet
 import stock_prices as market
 
 NAME = "arena.sqlite3"
+EVENINGS = "arena-evenings.json"  # When the arena worked lately. It holds no questions and no answers.
 OPEN, SHUT = (18, 0), (23, 30)   # New York time. Questions are written and answered in the evening.
 LAST = 600                       # Seconds before a question closes. Later than this the AI is not asked.
 RETRY = 1800                     # Seconds before a source that failed is read again
+FULL = 3600                      # Seconds of work that make an evening count. Each source gets at least two tries.
 GUESSES = 3                      # The owner's guesses a day
 SAFE = "FULL"                    # Every entry reaches the disk before the next step. Long tests turn this off.
 THIN = 20                        # A week with fewer scored questions is shown, but not judged
@@ -223,6 +225,7 @@ class Arena:
         self.sources, self.ask, self.model, self.busy = sources or arena_sources, ask, model, busy
         self._lock, self._working, self._stop = threading.RLock(), threading.Lock(), threading.Event()
         self._db, self._kept, self._wait, self.problems = None, None, {}, {}
+        self._evenings, self._noted = self._worked(), 0
 
     def start(self):
         threading.Thread(target=self._loop, name="oracle-arena", daemon=True).start()
@@ -322,13 +325,62 @@ class Arena:
             self._settle(book)
             now = _now()
             day = market.new_york_day(now)
-            if market.stamp(day, OPEN) <= now < market.stamp(day, SHUT) and book.count.rules == fingerprint():
-                self._ask_new()
-                while self._may() and self._answer():
-                    pass
+            if market.stamp(day, OPEN) <= now < market.stamp(day, SHUT):
+                self._note(day, now)
+                if book.count.rules == fingerprint():
+                    self._ask_new()
+                    while self._may() and self._answer():
+                        pass
+                self._note(day, _now())
             return True
         finally:
             self._working.release()
+
+    # Whether the evenings bring anything
+
+    def _worked(self) -> dict:
+        """Each recent evening's first and last moment of work. Without the file, Oracle waits for two new evenings."""
+        try:
+            d = json.loads(self.path.with_name(EVENINGS).read_text(encoding="utf-8"))
+            return {str(date.fromisoformat(day)): (int(first), int(last)) for day, (first, last) in d.items()}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return {}
+
+    def _note(self, day, now):
+        """Remember that the arena worked this evening. The file is written once in ten minutes at most."""
+        day, kept = str(day), self._evenings
+        fresh = day not in kept
+        self._evenings = dict(sorted({**kept, day: (kept.get(day, (now,))[0], now)}.items())[-4:])
+        if not fresh and 0 <= now - self._noted < 600:
+            return
+        self._noted = now
+        path = self.path.with_name(EVENINGS)
+        part = path.with_suffix(".part")
+        try:
+            with os.fdopen(os.open(part, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                json.dump(self._evenings, f)
+            os.replace(part, path)
+        except OSError:
+            pass  # At worst a warning comes later.
+
+    def stalled(self, now):
+        """What is missing since the last two evenings the arena worked: (rules, questions or answers, the last one's time).
+
+        None if all is well, if the arena is off, or if it has not worked for two evenings yet."""
+        with self._lock:
+            book = self.read()
+            if not book.on:
+                return None
+            done = [first for day, (first, last) in sorted(self._evenings.items())
+                    if first >= book.count.time and last - first >= FULL and now >= market.stamp(date.fromisoformat(day), SHUT)][-2:]
+            if len(done) < 2:
+                return None
+            rows = book.count.rows.values()
+            asked = max((q["asked"] for q in rows), default=None)
+            answered = max((q["answer"]["at"] for q in rows if q["answer"] and q["answer"]["ai"] is not None), default=None)
+            if asked is None or asked < done[0]:
+                return "questions" if book.count.rules == fingerprint() else "rules", asked
+            return ("answers", answered) if answered is None or answered < done[0] else None
 
     def _load(self, name, read):
         """One source. A failure is remembered, shown, and tried again after a while."""

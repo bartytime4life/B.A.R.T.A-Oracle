@@ -32,8 +32,9 @@ ENDED = 86400          # A contract that closed this long ago should have a resu
 REFUSED = {"alpaca": alpaca.ERRORS["auth"], "eodhd": eodhd.ERRORS["auth"], "kalshi": key_store.ERRORS["auth"]}
 NAMES = {"alpaca": "Alpaca", "eodhd": "EODHD", "kalshi": "Kalshi"}
 PARTS = {"weather": "the weather checks", "kalshi": "the Kalshi paper orders", "week": "the weekly work",
-         "soon": "what the next weekly work needs", "keys": "the keys", "copies": "the copies of your records", "version": "new versions"}
-ORDER = ("weather", "order", "rule", "week", "keys", "soon", "copies", "ended", "nocopies", "version")  # Most urgent first
+         "soon": "what the next weekly work needs", "keys": "the keys", "copies": "the copies of your records",
+         "arena": "the practice arena", "version": "new versions"}
+ORDER = ("weather", "order", "rule", "week", "keys", "soon", "copies", "ended", "arena", "nocopies", "version")  # Most urgent first
 NOTES = {  # Fixed words without amounts. The weekly work sends its own notes.
     "weather": "Oracle’s weather checks have stopped", "order": "A Kalshi paper order waits for you",
     "rule": "Tonight’s Kalshi paper order is not prepared", "keys": "A key was refused",
@@ -221,6 +222,16 @@ class Needs:
         choose = d["problem"].startswith((EMPTY, "This folder already holds"))
         return [row("copies", d["problem"] or "The second copies are more than a day old.", "Choose the folder" if choose else "Try again", "folder" if choose else "copyAgain",
                     f"If this computer’s disk fails now, the latest entries are lost, from the {behind['name']} first.", at=behind["at"], when="Newest copy there")], None
+
+    def _arena(self, now):
+        found = self.server.arena and self.server.arena.stalled(now)
+        if not found:
+            return [], None
+        text, cost, last = {
+            "rules": ("The practice arena has asked nothing for two evenings.", "An update changed its rules. Lock the new ones, or turn the arena off.", "Last question"),
+            "questions": ("The practice arena has asked nothing for two evenings.", "Missed evenings are never filled in, so its result comes later.", "Last question"),
+            "answers": ("The AI has answered nothing in the practice arena for two evenings.", "A question without an answer scores the usual rate.", "Last answer")}[found[0]]
+        return [row("arena", text, "Open the arena", "arena", cost, at=found[1], when=last)], None
 
     def _version(self, _now):
         new = self.server.app and self.server.app.status()["new"]
