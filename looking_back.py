@@ -96,7 +96,8 @@ class LookingBack:
         until = end_of(day)
         at = min(until - 1, self.desk().now())  # Today is shown as it is now, not as tonight will be.
         account, quiz = self._books(until)
-        shown = {"day": str(day), "account": None, "forecasts": [], "orders": [], "arena": None}
+        shown = {"day": str(day), "account": None, "forecasts": [], "orders": [], "arena": None,
+                 "articles": self.server.reading.on_day(until)}  # Only what had arrived by then
         if account is not None and account.setup is not None:
             s = account.status(at)
             shown.update(

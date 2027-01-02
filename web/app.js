@@ -68,6 +68,7 @@ paths.arena = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.settings = "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
+paths.reading = "M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14";
 paths.letter = "M4 6h16v12H4zM4 7l8 6 8-6";
 const pages = {
   decisions: "Decisions",
@@ -84,6 +85,7 @@ const pages = {
   forward55: "Forecast center",
   eventDesk: "Event intelligence",
   news: "News & filings",
+  reading: "Reading",
   cpi: "CPI forecast lab",
   forward: "Forecast journal",
   health: "System health",
@@ -279,7 +281,7 @@ function download(data, name) {
 const ARCHIVE = "Research archive";
 const groups = {
   "Your money": ["decisions", "managed", "letter"],
-  "Markets": ["overview", "news", "kalshi", "paperOrders"],
+  "Markets": ["reading", "overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["arena", "forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections", "settings"],
   "Practice tools": ["wealth", "lab", "replay", "desk", "council"],
@@ -291,19 +293,69 @@ const groups = {
   ],
 };
 const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
+// The pages most people need. "ask" opens the question box. Oracle remembers if the owner prefers the full menu.
+const SHORT = ["decisions", "managed", "reading", "ask", "arena", "settings"];
+let fullMenu = document.body.dataset.menu !== "short", menuSearch = "";
 function frame() {
   const list = (keys) =>
-    keys.map((k) => button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : "")).join("");
+    keys.map((k) => k === "ask" ? button("ask", ico("star") + "Ask Oracle")
+      : button("go:" + k, ico(k) + pages[k], "", k === page ? 'aria-current="page"' : "")).join("");
+  if (fullMenu) menuFull(list);
+  else menuShort(list);
+  const switcher = $("#menuSwitch");
+  if (switcher) switcher.onclick = () => {
+    fullMenu = !fullMenu;
+    menuSearch = "";
+    frame();
+    $("#menuSwitch").focus();
+    api("menuFull", { full: fullMenu }).catch(reportError);
+  };
+  frameTop();
+}
+function menuShort(list) {
+  const rest = Object.entries(groups).map(([name, keys]) => [name, keys.filter((k) => !SHORT.includes(k))]);
+  const open = !SHORT.includes(page);
+  $("nav").innerHTML = `<div role="group" aria-label="Main pages">${list(SHORT)}</div>
+    <details id="allPages" ${open ? "open" : ""}><summary class="eyebrow">All pages</summary>
+      <input type="search" id="menuSearch" aria-label="Find a page" placeholder="Find a page" autocomplete="off" value="${esc(menuSearch)}">
+      ${rest.map(([name, keys]) => `<div role="group" aria-label="${name}"><div class="eyebrow">${name}</div>${list(keys)}</div>`).join("")}
+      <p id="menuNone" class="small" hidden>No page has that name.</p>
+      <button type="button" id="menuSwitch" class="link">Always show all pages</button></details>`;
+  const box = $("#menuSearch"), all = $("#allPages");
+  const filter = () => {
+    menuSearch = box.value;
+    const words = menuSearch.toLowerCase().split(/\s+/).filter(Boolean);
+    let found = 0;
+    all.querySelectorAll('[role="group"]').forEach((group) => {
+      const rows = [...group.querySelectorAll("button")];
+      rows.forEach((b) => { b.hidden = !words.every((w) => b.textContent.toLowerCase().includes(w)); });
+      group.hidden = rows.every((b) => b.hidden);
+      found += rows.filter((b) => !b.hidden).length;
+    });
+    $("#menuNone").hidden = found > 0;
+  };
+  box.oninput = filter;
+  box.onkeydown = (e) => {
+    const first = all.querySelector('[role="group"]:not([hidden]) button:not([hidden])');
+    if (e.key !== "Enter" || !menuSearch.trim() || !first) return;
+    menuSearch = "";
+    first.click();
+  };
+  filter();
+}
+function menuFull(list) {
   $("nav").innerHTML = Object.entries(groups)
     .map(([name, keys], i) =>
       name === ARCHIVE
         ? `<details ${keys.includes(page) ? "open" : ""}><summary class="eyebrow">${name} · ${keys.length}</summary>${list(keys)}</details>`
         : `<div role="group" aria-labelledby="group${i}"><div class="eyebrow" id="group${i}">${name}</div>${list(keys)}</div>`)
-    .join("");
+    .join("") + (document.body.dataset.menu ? '<button type="button" id="menuSwitch" class="link">Show the short menu</button>' : "");
+}
+function frameTop() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "letter", "arena", "kalshi", "paperOrders", "news", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "letter", "arena", "kalshi", "paperOrders", "news", "reading", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -1757,6 +1809,11 @@ async function answer(query) {
     $("#question").elements.query.value = found.near[i];
     answer(found.near[i]).catch(reportError);
   }; });
+  if (found.articles.length) {
+    $("#askLink").parentElement.insertAdjacentHTML("beforebegin", found.articles.map((a) => readingLine(a)).join(""));
+    out.querySelectorAll("[data-article] > button").forEach((el) => { el.addEventListener("click", () => modal.close()); });
+    readingConnect(out);
+  }
   if (!found.link) return;
   $("#askLink").textContent = found.link.label;
   $("#askLink").onclick = () => guard(() => {
@@ -2134,6 +2191,7 @@ async function navigate(key, top = true) {
     letter,
     arena,
     news: newsPage,
+    reading,
     forward: forwardLab,
     health: systemHealth,
     connections: connectionsPage,

@@ -1,7 +1,8 @@
 "use strict";
 
 // For reading only. Results stay in this tab's memory and never reach the journal, exports or a study.
-const newsMemory = { companies: {}, managers: {}, numbers: {}, fed: null, press: null };
+const newsMemory = { companies: {}, managers: {}, numbers: {} };
+const newsFollow = { text: "" };  // A name typed on the Reading page, looked up as soon as this page opens
 const newsTickerPage = base => t => /^[A-Z][A-Z0-9]*$/.test(t) ? base + t : "";
 const newsSources = [
   ["SEC EDGAR", "https://www.sec.gov/edgar/search/", "Original company filings", "Free"],
@@ -48,20 +49,16 @@ const newsSample = {
     quarters: [{ period: "2025-12-31", notes: [], filings: [] }, { period: "2025-09-30", notes: [], filings: [] }],
     rows: [{ issuer: "Sample Widgets Inc.", class: "COM", option: "", unit: "SH", shares: "160000", previous: "100000", value: "2000000", change: "More" },
       { issuer: "Invented Foods Co.", class: "COM", option: "", unit: "SH", shares: "50000", previous: null, value: "1000000", change: "New" }] },
-  fed: { received: "2026-01-15T15:00:00Z", rows: [{ title: "Sample announcement, not a real release", link: "", published: "2026-01-14T19:00:00Z" }] },
-  press: { received: "2026-01-15T15:00:00Z", rows: [{ title: "Sample headline, not a real story", link: "", published: "2026-01-14T18:00:00Z" }] },
 };
 
 function newsPage() {
-  main.innerHTML = title("News &amp; filings", "Original filings, official announcements and links to the press", tag("Reading only", "glow"));
+  main.innerHTML = title("News &amp; filings", "Original company filings and links to the press. Articles are under Reading", tag("Reading only", "glow"));
   main.insertAdjacentHTML("beforeend", `<div id="newsDesk" class="stack">
     ${connected ? "" : `<p class="note gold"><b>Invented sample.</b> This preview makes no requests. Start the local app to follow real companies.</p>`}
     <p id="nwStatus" class="note" role="status" hidden></p>
     <section class="card stack" id="nwCompanies"></section>
     <section class="card stack" id="nwSignals"></section>
     <section class="card stack" id="nwTrucks"></section>
-    <section class="card stack" id="nwFed"></section>
-    <section class="card stack" id="nwPress"></section>
     <section class="card stack" id="nwManagers"></section>
     <section class="card stack" id="nwLinks"></section>
     <p>Nothing on this page is advice or evidence. It never feeds a study, forecast or paper trade. Oracle asks for data only when you press a button.</p>
@@ -71,7 +68,7 @@ function newsPage() {
     hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" });
   const when = value => clock.format(new Date(value));
   const memory = connected ? newsMemory : { companies: { "0000000001": newsSample.company },
-    managers: { "0000000002": newsSample.manager }, numbers: { "0000000001": newsSample.numbers }, fed: newsSample.fed, press: newsSample.press };
+    managers: { "0000000002": newsSample.manager }, numbers: { "0000000001": newsSample.numbers } };
   let data = connected ? null : newsSample.overview, busy = false, picked = "", fleet = connected ? null : newsSample.fleet;
 
   // Only links to the expected site are ever made clickable.
@@ -139,12 +136,12 @@ function newsPage() {
     const chosen = rows.find(c => c.cik === picked);
     box.innerHTML = `${heading("Company filings", connected ? `<button type="button" class="primary" id="nwRefresh" ${rows.length ? "" : "disabled"}>Refresh all</button>` : "")}
       ${connected && !data.contact.ready ? `<p class="gold">SEC refresh is off. ${esc(data.contact.message)} ${button("go:connections", "Open Connections")}</p>` : ""}
-      ${connected ? `<form id="nwAdd" class="row"><label>US stock ticker<input name="ticker" maxlength="9" autocomplete="off" required></label><button>Add company</button></form>` : ""}
+      ${connected ? `<form id="nwAdd" class="row"><label>Company name or ticker<input name="text" maxlength="100" autocomplete="off" required></label><button>Add company</button></form><div id="nwFound"></div>` : ""}
       ${rows.length ? `<div class="row nwPick" role="group" aria-label="Companies on your watchlist">${rows.map(c =>
         `<button type="button" data-company="${esc(c.cik)}" aria-pressed="${c.cik === picked}">${esc(c.ticker)}${memory.companies[c.cik]?.error ? " · failed" : ""}</button>`).join("")}</div>`
-        : "<p>Add a ticker to follow its filings. Your list stays in a private file on this computer.</p>"}
+        : "<p>Add a company to follow its filings. Your list stays in a private file on this computer.</p>"}
       ${chosen ? `<div class="split"><h3>${esc(chosen.name)}</h3>${connected ? '<button type="button" id="nwDrop">Remove</button>' : ""}</div>
-        <div id="nwFilings">${filings(chosen, memory.companies[chosen.cik])}</div>` : ""}
+        <div id="nwFilings">${filings(chosen, memory.companies[chosen.cik])}</div><div id="nwArticles" class="stack"></div>` : ""}
       <small>Insider reports are usually due within two business days of a trade. Purchases and sales can include private deals.</small>`;
     box.querySelectorAll("[data-company]").forEach(b => { b.onclick = () => {
       picked = b.dataset.company;
@@ -155,9 +152,32 @@ function newsPage() {
     }; });
     if (!connected) return;
     $("#nwRefresh").onclick = refresh;
-    $("#nwAdd").onsubmit = e => { e.preventDefault(); e.stopPropagation(); change("newsAddCompany", { ticker: e.target.elements.ticker.value, optIn: true }, "companies"); };
+    $("#nwAdd").onsubmit = e => { e.preventDefault(); e.stopPropagation(); find(e.target.elements.text.value, $("#nwFound"), m => ["newsAddCompany", { ticker: m.ticker, optIn: true }, "companies"]); };
+    if (chosen) articles(chosen);
     if (chosen) $("#nwDrop").onclick = () => change("newsRemove", { list: "companies", cik: chosen.cik });
   }
+
+  // Articles kept in Reading that name this company or came from it. They sit beside the filings and change nothing there.
+  async function articles(chosen) {
+    let found;
+    try { found = await api("reading", { company: chosen.cik }); } catch { return; }
+    const box = $("#nwArticles");
+    if (!box || picked !== chosen.cik || !found.rows.length) return;
+    box.innerHTML = `<h3>Articles about ${esc(chosen.name)}</h3>${found.rows.slice(0, 10).map(a => readingLine(a)).join("")}`;
+    readingConnect(box);
+  }
+
+  // The owner types a name. One match is added at once, and several are offered to pick from.
+  const find = (text, box, request) => run(async () => {
+    say("Asking the SEC…");
+    const { matches, more } = await api("newsFind", { text, optIn: true });
+    if (!view.isConnected) return;
+    if (matches.length === 1) return add(...request(matches[0]));
+    say("");
+    box.innerHTML = matches.length ? `<p>Which one do you mean?${more ? " More names fit, so you can also type more of it." : ""}</p><div class="row nwPick">${matches.map((m, i) =>
+      `<button type="button" data-match="${i}">${esc(m.name)} (${esc(m.ticker)})</button>`).join("")}</div>` : "<p>The SEC’s list of companies has no such name or ticker. Check the spelling.</p>";
+    box.querySelectorAll("[data-match]").forEach((b, i) => { b.onclick = () => change(...request(matches[i])); });
+  });
 
   // Signals stay side by side. They are never added up, scored or ranked.
   function signals() {
@@ -228,34 +248,16 @@ function newsPage() {
     });
   }
 
-  function fed() {
-    const found = memory.fed, shown = found?.error ? found.last : found;
-    $("#nwFed").innerHTML = `${heading("Federal Reserve", connected ? '<button type="button" id="nwFedLoad">Load announcements</button>' : "")}
-      ${found?.error ? `<p class="red">${esc(found.error)}</p>` : ""}
-      ${shown ? `<small>Received ${when(shown.received)}</small>${table(["Published", "Announcement"], shown.rows.map(r =>
-        [when(r.published), link(r.link, esc(r.title), "www.federalreserve.gov")]))}` : "<p>Monetary policy announcements from the Federal Reserve’s own feed. No account or contact is needed.</p>"}`;
-    if (connected) $("#nwFedLoad").onclick = () => run(async () => { say("Asking the Federal Reserve…"); await load("newsFed", {}, memory, "fed"); fed(); say(""); });
-  }
-
-  // TechCrunch allows its feed in a reader when headlines are unchanged, credited and linked to the full story.
-  function press() {
-    const found = memory.press, shown = found?.error ? found.last : found;
-    $("#nwPress").innerHTML = `${heading("Headlines from TechCrunch", connected ? '<button type="button" id="nwPressLoad">Load headlines</button>' : "")}
-      ${found?.error ? `<p class="red">${esc(found.error)}</p>` : ""}
-      ${shown ? `<small>Supplied by TechCrunch. Received ${when(shown.received)}</small>${table(["Published", "Headline"], shown.rows.map(r =>
-        [when(r.published), link(r.link, esc(r.title), "techcrunch.com")]))}` : "<p>Technology and startup news from TechCrunch’s own feed. Headlines only, as written, with a link to each story. Nothing is saved or sent to the AI.</p>"}`;
-    if (connected) $("#nwPressLoad").onclick = () => run(async () => { say("Asking TechCrunch…"); await load("newsPress", {}, memory, "press"); press(); say(""); });
-  }
-
   function managers() {
     const box = $("#nwManagers");
     box.innerHTML = `${heading("Fund holdings")}
       <p>Large managers list US stock holdings in a 13F report. It shows one day, the end of the quarter, and can arrive 45 days later. It leaves out short positions. The manager may have traded since.</p>
-      ${connected ? `<form id="nwFollow" class="row"><label>Manager’s SEC company ID (CIK)<input name="cik" inputmode="numeric" maxlength="10" autocomplete="off" required></label><button>Follow manager</button></form>
-        <small>${filing("https://www.sec.gov/edgar/searchedgar/companysearch", "Find a CIK at the SEC")}. You can follow ${data.limits.managers}.</small>` : ""}
+      ${connected ? `<form id="nwFollow" class="row"><label>Manager’s name or SEC number<input name="text" maxlength="100" autocomplete="off" required></label><button>Follow manager</button></form><div id="nwFoundManager"></div>
+        <small>A name works for managers with their own stock ticker, such as Berkshire Hathaway. For others, ${filing("https://www.sec.gov/edgar/searchedgar/companysearch", "look up the number at the SEC")}. You can follow ${data.limits.managers}.</small>` : ""}
       ${data.managers.map(m => `<div class="stack nwManager"><div class="split"><h3>${esc(m.name)}</h3>${connected ? `<div class="row"><button type="button" data-load="${esc(m.cik)}">Load holdings</button><button type="button" data-drop="${esc(m.cik)}">Remove</button></div>` : ""}</div>${portfolio(memory.managers[m.cik])}</div>`).join("")}`;
     if (!connected) return;
-    $("#nwFollow").onsubmit = e => { e.preventDefault(); e.stopPropagation(); change("newsAddManager", { cik: e.target.elements.cik.value, optIn: true }, "managers"); };
+    $("#nwFollow").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const text = e.target.elements.text.value, request = m => ["newsAddManager", { cik: m.cik, optIn: true }, "managers"];
+      if (/^\s*\d+\s*$/.test(text)) change(...request({ cik: text })); else find(text, $("#nwFoundManager"), request); };
     box.querySelectorAll("[data-load]").forEach(b => { b.onclick = () => run(async () => {
       say("Asking the SEC for two quarters of holdings…");
       await load("newsManager", { cik: b.dataset.load }, memory.managers, b.dataset.load);
@@ -285,7 +287,7 @@ function newsPage() {
       ${table(["Source", "Good for", "Cost", chosen ? "Stock page" : ""], newsSources.map(([name, home, use, cost, page]) => {
         const url = chosen && (name === "SEC EDGAR" ? "https://www.sec.gov/edgar/browse/?CIK=" + chosen.cik : page?.(chosen.ticker));
         return [link(home, esc(name), new URL(home).hostname), use, cost, url ? link(url, esc(chosen.ticker), new URL(url).hostname) : chosen ? "—" : ""];
-      }))}`;
+      }))}${readerTip}`;
   }
 
   // One request runs at a time. Pages the person leaves stop loading more.
@@ -327,7 +329,8 @@ function newsPage() {
     say(failed ? `${failed} of ${rows.length} could not be refreshed. Select a company to see why.` : "Filings are up to date.", failed > 0);
   });
 
-  const change = (action, payload, added) => run(async () => {
+  const change = (...request) => run(() => add(...request));
+  async function add(action, payload, added) {
     say(added ? "Asking the SEC…" : "Saving…");
     data = await api(action, payload);
     if (action === "newsRemove") {
@@ -337,10 +340,22 @@ function newsPage() {
     if (!view.isConnected) return;
     if (added === "companies") picked = data.companies.at(-1).cik;
     draw();
-    say(added ? "Added. Refresh or load it to see its reports." : "Removed.");
-  });
+    if (added === "companies") {  // The next thing anyone wants to see, so nobody has to ask for it.
+      const c = data.companies.at(-1);
+      say(`Added. Loading ${c.ticker}’s filings…`);
+      await load("newsCompany", { cik: c.cik }, memory.companies, c.cik);
+      if (!view.isConnected) return;
+      companies(); signals(); say(`You now follow ${c.name}.`);
+    } else if (added) say("Added. Load it to see its holdings.");
+    else if (action === "newsUndo") say("It is back.");
+    else {
+      say("Removed.");
+      status.insertAdjacentHTML("beforeend", ' <button type="button" id="nwUndo">Undo</button>');
+      $("#nwUndo").onclick = () => change("newsUndo", {});
+    }
+  }
 
-  function draw() { companies(); signals(); trucks(); fed(); press(); managers(); links(); }
+  function draw() { companies(); signals(); trucks(); managers(); links(); }
 
   if (!connected) return draw();
   links();
@@ -355,5 +370,11 @@ function newsPage() {
       return;
     }
     if (view.isConnected) trucks();
+  }).then(() => {
+    const text = newsFollow.text, form = $("#nwAdd");
+    newsFollow.text = "";
+    if (!text || !view.isConnected || !form) return;
+    form.elements.text.value = text;
+    form.requestSubmit();
   });
 }

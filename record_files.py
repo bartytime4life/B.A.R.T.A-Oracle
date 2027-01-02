@@ -8,11 +8,12 @@ import arena
 from core import Core
 import field55
 import kalshi_paper
+import reading
 import stock_feed
 import stock_paper
 
 LEDGERS = ("oracle.sqlite3", "stock-practice.sqlite3", "stock-real-prices.sqlite3",
-           "kalshi-paper.sqlite3", "forward55/public.sqlite3", arena.NAME)
+           "kalshi-paper.sqlite3", "forward55/public.sqlite3", arena.NAME, reading.NAME)
 
 
 def require(ok, reason):
@@ -43,6 +44,8 @@ def inspect(path, key):
             head = kalshi_paper._replay(db)[2]
         elif key == arena.NAME:
             head = arena._replay(db)[2]
+        elif key == reading.NAME:
+            head = reading.verify(db)
         else:
             rules = stock_paper.POLICY if key == LEDGERS[1] else stock_paper.policy(stock_feed.Alpaca)
             head = stock_paper._replay(db, rules)[2]

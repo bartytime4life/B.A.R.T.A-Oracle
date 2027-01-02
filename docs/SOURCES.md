@@ -54,12 +54,12 @@ The first command records an archive only. The second makes a **new** request, s
 
 ## Current reading, not evidence
 
-The [News and filings](NEWS.md) page reads official sources and one publisher's headlines when asked. Its results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026, and the TechCrunch, Fox Business, Boston.com and NPR rows on 1 January 2027. *Reported* means a third party says so.
+The [News and filings](NEWS.md) and [Reading](READING.md) pages read official sources and one publisher's headlines, when asked or each morning if the owner turned that on. Their results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026, and the TechCrunch, Fox Business, Boston.com and NPR rows on 1 January 2027. *Reported* means a third party says so.
 
 | Source | Finding | In Oracle |
 |---|---|---|
 | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) | Free. Needs a declared contact. At most 10 requests a second. | Read on request, at most 5 a second |
-| [Federal Reserve](https://www.federalreserve.gov/feeds/) | Official public feed of monetary policy announcements | Read on request |
+| [Federal Reserve](https://www.federalreserve.gov/feeds/) | Official public feeds | Read on request. See [Articles](#articles) |
 | [SEC company facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | Free, no key. Same access rules as EDGAR. | Read on request for one company at a time |
 | [FMCSA Company Census](https://catalog.data.gov/dataset/company-census-file) | Catalog lists rights and access as "public". Free of charge, [updated daily](https://www.fmcsa.dot.gov/registration/fmcsa-data-dissemination-program). | Read on request, at most once a day |
 | [ACT Research](https://www.actresearch.net/) and [FTR](https://www.ftrintel.com/) | Industry truck orders. Reports are sold. | Link only |
@@ -79,6 +79,21 @@ The [News and filings](NEWS.md) page reads official sources and one publisher's 
 | [Benzinga](https://www.benzinga.com/apis/en-ca/cloud-product/stock-news-api/) | News API with a trial key. Ongoing price by quote. | Link only |
 | [Unusual Whales](https://unusualwhales.com/public-api) | API from $99 a month. Personal use only, no redistribution. | Link only |
 | [Finviz](https://finviz.com/blog/our-upgraded-api-higher-limits-clearer-data-and-more-ways-to-connect/) | API for paid Elite members. No usage terms found. | Link only |
+
+### Articles
+
+What each site says about copying its text, read on January 2, 2027. The rows about news companies cover sources that are not used.
+
+| Source | Wording or finding | In Oracle |
+|---|---|---|
+| [Federal Reserve Board](https://www.federalreserve.gov/disclaimer.htm) | "Unless otherwise indicated, information on Board's website is in the public domain and may be copied and distributed without permission. Please cite to the Board as the source" | Full text, credited |
+| [Energy Information Administration](https://www.eia.gov/about/copyrights_reuse.php) | "U.S. government publications are in the public domain and are not subject to copyright protection." It asks for an acknowledgment | Full text, credited |
+| [SEC](https://www.sec.gov/privacy) (stored copy) | Information on the site "may be copied or further distributed by users of the web site without the SEC's permission". A company can still own the news it files | Full text of news attached to an 8-K, for followed companies, kept on this computer |
+| Bureau of Labor Statistics | Its text is public domain. Its site answered a program with a refusal that points to its usage policy | Link only |
+| [Alpaca news](https://docs.alpaca.markets/us/docs/historical-news-data) | Written by Benzinga. Alpaca's data agreement bars passing data on and using it to train or evaluate AI. Whether it covers a practice-only account, and allows keeping articles, is unclear | Not used. Needs an answer from Alpaca |
+| [The Conversation](https://theconversation.com/us/republishing-guidelines) (stored copy) | Free to republish with credit and no changes, but "You can't systematically republish all of our articles" | Not used |
+| Federal Reserve Bank of New York | Personal use is allowed. Distributing its blog needs a license | Not used |
+| The Guardian | Its terms could not be read | Not used |
 
 For all future joins, save the observation period, the earliest evidenced public availability, first local ingest, dataset version and transformation version. Historical reconstructions require a defensible vintage. Prospective scoring also requires actual receipt before the decision. Quarantine instructions embedded in filings and articles as untrusted text. No provider response should issue an operation.
 

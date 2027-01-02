@@ -27,6 +27,8 @@ LIST = {
     "test": ("How is the AI’s test going?", [(3, r"\btest\b"), (3, r"\b(proven?|shown?|has|have)\b.*\bskill"), (3, r"\bai\b.*\bany good\b"), (3, r"\bcan i trust\b")]),
     "arena": ("How is the practice arena going?", [(4, r"\barena\b"), (4, r"\bweather questions?\b"), (3, r"\bguess(ing|es)\b.*"), (2, r"\bbeating you\b"), (3, r"\bwinning\b"), (3, r"\bpractice\b")]),
     "missed": ("What did you do this week?", [(3, r"\b(miss|missed|skip|skipped)\b"), (3, r"\bweekly work\b"), (3, r"\bwhat did you do\b"), (3, r"\b(go|went|gone) wrong\b"), (2, r"\bfail(ed)?\b"), (3, r"\bdid (everything|it|oracle)\b.*\b(run|work)\b")]),
+    "read": ("What did I read about a company?", [(5, r"\b(articles?|news|headlines?|stories)\b"), (4, r"\bread\b"), (4, r"\bwritten about\b")]),
+    "fed": ("What did the Fed say last month?", [(5, r"\b(fed|federal reserve|fomc|powell|warsh)\b")]),
     "weather": ("Are the weather checks running?", [(3, r"\bweather\b.*\b(checks?|study|timer|journal|forecasts?)\b"), (3, r"\bcheck\b.*\bweather\b"), (3, r"\bweather\b.*\b(on|off|running|working|stop(ped)?)\b")]),
     "copies": ("Are my records backed up?", [(3, r"\b(backed up|back ?ups?|second cop(y|ies)|copies)\b"), (3, r"\b(disk|drive|computer)\b.*\b(dies?|fails?|breaks?|lost|crash)"), (3, r"\b(data|records?)\b.*\bsafe\b")]),
     "advice": ("What would you do now?", [(6, r"\b(should|shall|would you)\b.*\b(buy|sell|invest|put|hold)\b"), (6, r"\bgood time\b"), (-7, r"\bwhy\b")]),
@@ -54,6 +56,27 @@ def named_day(text, today):
     except ValueError:
         pass
     return None
+
+
+def named_month(text, today):
+    """(first day, first day of the next month) of a month in the owner's words. Without a year, the last one that began."""
+    words = text.lower()
+    m = re.search(rf"\b({'|'.join(x if x == 'may' else x[:3] + '(?:' + x[3:] + ')?' for x in MONTHS)})\b\.?(?: (20\d\d))?", words)
+    first = today.replace(day=1)
+    if re.search(r"\blast month\b", words):
+        first = date(first.year - (first.month == 1), (first.month - 2) % 12 + 1, 1)
+    elif m and not (m[1] == "may" and not re.search(r"\b(in|of|since|during) may\b", words)):
+        month = next(i for i, x in enumerate(MONTHS, 1) if x.startswith(m[1][:3]))
+        first = date(int(m[2] or today.year - (month > today.month)), month, 1)
+    elif not re.search(r"\bthis month\b", words):
+        return None
+    return first, date(first.year + first.month // 12, first.month % 12 + 1, 1)
+
+
+# Words of a question about articles that say nothing about its subject
+COMMON = set("""what did do does i you we me my the a an any is are was were there have has had read reading about of on in from for to show find list all
+    article articles news headline headlines story stories say said says tell last this week month year today yesterday latest recent new saved kept
+    lately so far anything something oracle fed federal reserve fomc which when who how many much written and with its it that been be""".split())
 
 
 def match(text, today) -> dict:
@@ -104,8 +127,9 @@ class Asking:
         found = match(payload["question"], market.new_york_day(now))
         if found["kind"] is None:
             return {"kind": None, "answer": "I don’t know that one. These are the nearest questions I can answer.", "near": found["near"], "link": None}
-        text, link = getattr(self, "_" + found["kind"])(now, found)
-        return {"kind": found["kind"], "answer": text, "near": [], "link": link}
+        found["text"] = payload["question"]
+        text, link, *rows = getattr(self, "_" + found["kind"])(now, found)
+        return {"kind": found["kind"], "answer": text, "near": [], "link": link, "articles": rows[0] if rows else []}
 
     # Each answer reads the saved records and returns its words and where the record is.
 
@@ -259,6 +283,39 @@ class Asking:
         else:
             text += " No week was missed."
         return text.strip(), link
+
+    # Articles. The answer is titles, dates and links, never what an article says.
+
+    def _articles(self, now, found, fed):
+        today, link = market.new_york_day(now), {"page": "reading", "label": "Reading"}
+        span = (found["day"], date.fromordinal(found["day"].toordinal() + 1)) if found["day"] else named_month(found["text"], today)
+        words = re.sub(r"(['’]s|[^\w\s&-])", " ", re.sub(r"\b20\d\d-\d\d-\d\d\b", " ", found["text"])).split()
+        about = [w for w in words if w.lower() not in COMMON and not w.isdigit() and not (span and re.fullmatch(rf"(?:{'|'.join(MONTHS)}|{'|'.join(m[:3] for m in MONTHS)})", w.lower()))]
+        where, args = ["1=1"], []
+        for word in about[:8]:
+            where.append("v.words LIKE ? ESCAPE '\\'")
+            args.append("%" + re.sub(r"([%_\\])", r"\\\1", word) + "%")
+        if fed:
+            where.append("a.source LIKE 'fed-%'")
+        if span:
+            where.append("COALESCE(a.published,v.received)>=? AND COALESCE(a.published,v.received)<?")
+            args += [market.stamp(span[0], (0, 0)), market.stamp(span[1], (0, 0))]
+        rows = self.server.reading.articles(" AND ".join(where), args, 201)
+        topic = (" from the Federal Reserve" if fed else "") + (f" with the words “{' '.join(about[:8])}”" if about else "")
+        period = f" from {span[0]:%B %Y}" if span and (span[1] - span[0]).days > 1 else f" from {_day(span[0])}" if span else ""
+        if not rows:
+            return f"Oracle has no article{topic}{period}. It knows only articles it has loaded, not everything that was published.", link, []
+        n = "More than 200" if len(rows) > 200 else str(len(rows))
+        opened = sum(r["opened"] for r in rows[:200])
+        text = f"{n} article{'s' * (len(rows) != 1)}{topic}{period}. You opened {opened if opened else 'none'} of {'them' if len(rows) > 1 else 'it'}."
+        return text if len(rows) > 1 else f"One article{topic}{period}. You {'opened it' if opened else 'have not opened it yet'}.", link, \
+            [{k: r[k] for k in ("id", "title", "published", "received", "source", "link")} for r in rows[:8]]
+
+    def _read(self, now, found):
+        return self._articles(now, found, False)
+
+    def _fed(self, now, found):
+        return self._articles(now, found, True)
 
     def _weather(self, now, found):
         link = {"page": "forward55", "label": "Forecast center"}

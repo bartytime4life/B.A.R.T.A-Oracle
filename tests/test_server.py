@@ -54,6 +54,12 @@ class ServerTests(unittest.TestCase):
             self.assertIsInstance(result["error"], str)
         return result
 
+    def test_the_reading_room_works_in_every_session(self):
+        self.assertIsNone(self.service.market)
+        with patch.object(self.service.reading, "start") as start, patch("http.server.ThreadingHTTPServer.serve_forever"):
+            self.service.serve_forever()
+        start.assert_called_once()
+
     def test_static_files_and_headers(self):
         self.assertEqual(self.service.server_address[0], "127.0.0.1")
         self.assertRegex(self.service.launch_url, r"^http://127\.0\.0\.1:\d+/#(?:[0-9a-f]{64})$")

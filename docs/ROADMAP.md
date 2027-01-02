@@ -21,7 +21,7 @@ The studies below stay as a research archive. New studies come after this work u
 
 ## News and filings
 
-[News and filings](NEWS.md) adds a page for current SEC filings, insider trades, 13F holdings and Federal Reserve announcements, requested by hand. Ten outside sources are linked, not read. It feeds no study. The [AI analyst](MANAGED.md#ask-the-ai) may read Fed announcements you have loaded. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. Headlines from one publisher whose terms allow it were added on January 1, 2027. Next: FINRA short interest, if its terms allow it ([#104](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/104)).
+[News and filings](NEWS.md) adds a page for current SEC filings, insider trades and 13F holdings, requested by hand. Ten outside sources are linked, not read. It feeds no study. The [AI analyst](MANAGED.md#ask-the-ai) loads Fed announcements itself. Live SEC replies were [checked for three companies](NEWS.md#live-checks) on December 28, 2026. [Reading](READING.md) shows official articles as clean text and headlines from one publisher whose terms allow it. Next: FINRA short interest, if its terms allow it ([#104](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/104)).
 
 ## Expansion signals
 

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import arena
 import looking_back as lb
+from reading import Reading
 import stock_prices as sm
 from test_arena import MODEL, World
 from test_stock_forecasts import reply
@@ -26,7 +27,9 @@ class BackCase(JobCase):
         self.addCleanup(clock.stop)
         self.arena = arena.Arena(self.home, self.world, lambda q, way: json.dumps({"reason": "x", "chance": 40 if way == "no" else 60}), lambda: MODEL)
         self.addCleanup(self.arena.close)
-        self.back = lb.LookingBack(SimpleNamespace(market=self.desk, managed=None, arena=self.arena))
+        self.reading = Reading(self.home, None)
+        self.addCleanup(self.reading.close)
+        self.back = lb.LookingBack(SimpleNamespace(market=self.desk, managed=None, arena=self.arena, reading=self.reading))
 
     def look(self, day):
         return self.back.dispatch("lookBack", {"day": str(day)})

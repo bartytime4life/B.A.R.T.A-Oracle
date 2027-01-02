@@ -38,6 +38,9 @@ MAX_TRADES = 200          # Rows read from each table of an insider report
 MAX_DETAILS = 6           # Insider reports read per refresh, newest first
 MAX_REPORTS = 4           # 13F filings read per quarter, original plus amendments
 MAX_HOLDINGS = 60
+MOST_FOUND = 8            # Companies offered for a name
+MAX_RELEASES, RELEASE_DAYS = 3, 30  # Company news read per company at once, and how old it may be
+PAPER_BYTES = 6 * 1024 * 1024
 FORM4_BYTES, FEED_BYTES = 2 * 1024 * 1024, 1024 * 1024
 REPORT_BYTES = 24 * 1024 * 1024
 PACE = 0.2                # Seconds between SEC requests, half the published limit
@@ -289,15 +292,17 @@ class NewsDesk:
         "news": set(), "newsAddCompany": {"ticker"}, "newsAddManager": {"cik"},
         "newsRemove": {"list", "cik"}, "newsCompany": {"cik"}, "newsManager": {"cik"}, "newsFed": set(),
         "newsPress": set(),
-        "newsNumbers": {"cik"},
+        "newsNumbers": {"cik"}, "newsFind": {"text"}, "newsUndo": set(),
     }
-    ONLINE = {"newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed", "newsPress", "newsNumbers"}
+    Unavailable = Unavailable  # So the reading room can tell a refusal from a mistake
+    ONLINE = {"newsFind", "newsAddCompany", "newsAddManager", "newsCompany", "newsManager", "newsFed", "newsPress", "newsNumbers"}
 
     def __init__(self, home: Path):
         self.path = Path(home) / FILE
         self._lock = threading.Lock()
         self._sent = self._blocked = float("-inf")
-        self._tickers = None
+        self._tickers, self._rows = None, []   # The SEC's list: by ticker, and in its own order
+        self._removed = None                   # What the owner removed last, to bring it back
         # Parsed filings by the company asked about and accession. A filing never changes, but
         # whether an insider report concerns another issuer depends on the company.
         self._reports: dict[tuple, dict] = {}
@@ -412,6 +417,10 @@ class NewsDesk:
                 return self._overview()
             if action == "newsRemove":
                 return self._remove(payload["list"], payload["cik"])
+            if action == "newsUndo":
+                return self._undo()
+            if action == "newsFind":
+                return self._find(payload["text"])
             if action == "newsAddCompany":
                 return self._add_company(payload["ticker"])
             if action == "newsAddManager":
@@ -437,11 +446,105 @@ class NewsDesk:
         if kind not in ("companies", "managers"):
             raise ValueError("Unexpected news request.")
         saved = self._load()
+        at = next((i for i, row in enumerate(saved[kind]) if row["cik"] == cik), None)
+        if at is not None:
+            self._removed = kind, at, saved[kind][at]
         saved[kind] = [row for row in saved[kind] if row["cik"] != cik]
         self._store(saved)
         for action in ("newsCompany", "newsNumbers") if kind == "companies" else ("newsManager",):
             self._recent.pop((action, cik), None)
         return self._overview()
+
+    def _undo(self) -> dict:
+        """Put back what was removed last, at its old place. Nothing is asked from the SEC."""
+        if self._removed is None:
+            raise ValueError("There is nothing to bring back.")
+        kind, at, row = self._removed
+        saved = self._load()
+        if all(other["cik"] != row["cik"] for other in saved[kind]):
+            if len(saved[kind]) >= {"companies": MAX_COMPANIES, "managers": MAX_MANAGERS}[kind]:
+                raise ValueError("The list is full, so it was not brought back. Remove another one first.")
+            saved[kind].insert(at, row)
+            self._store(saved)
+        self._removed = None
+        return self._overview()
+
+    def _table(self) -> dict:
+        """The SEC's list of companies with a ticker, asked for once while Oracle runs."""
+        if self._tickers is None:
+            raw = self._sec(TICKERS, filings.MAX_BYTES)
+            try:
+                table: dict[str, set] = {}
+                rows = []
+                for row in filings.decode(raw).values():
+                    ticker, cik, name = row["ticker"].upper(), filings.cik10(row["cik_str"]), " ".join(row["title"].split())[:100]
+                    table.setdefault(ticker, set()).add((cik, name))
+                    rows.append((ticker, cik, name))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise Unavailable(BAD_DATA) from None
+            self._tickers, self._rows = table, rows
+        return self._tickers
+
+    def _find(self, entry: str) -> dict:
+        """Companies whose ticker is, or whose name holds, what the owner typed. The best match comes first."""
+        words = re.findall(r"[a-z0-9]+", entry.lower().replace("'", ""))
+        if not words or len(entry) > 100:
+            raise ValueError("Type a company’s name or ticker.")
+        table, found, seen = self._table(), [], set()
+        exact = entry.strip().upper().replace(".", "-")
+        for order, (ticker, cik, name) in enumerate(self._rows):
+            parts = re.findall(r"[a-z0-9]+", name.lower().replace("'", ""))
+            starts = [all(part.startswith(word) for word, part in zip(words, parts[i:])) for i in range(len(parts) - len(words) + 1)]
+            if ticker == exact and len(table[ticker]) == 1:
+                rank = 0
+            elif starts and starts[0]:
+                rank = 1 if parts[:len(words)] == words else 2
+            elif any(starts):
+                rank = 3
+            else:
+                continue
+            found.append((rank, order, ticker, cik, name))
+        matches = []
+        for _, _, ticker, cik, name in sorted(found):
+            # A company with two kinds of shares is listed once. A ticker that two companies share can't be added.
+            if cik not in seen and TICKER.fullmatch(ticker.replace(".", "-")) and len(table[ticker]) == 1:
+                seen.add(cik)
+                matches.append({"ticker": ticker, "cik": cik, "name": name})
+        return {"matches": matches[:MOST_FOUND], "more": len(matches) > MOST_FOUND}
+
+    # For the reading room. Each call is one short turn, so a long refresh never holds up the page.
+
+    def _turn(self, work):
+        if not self._lock.acquire(timeout=5):
+            raise Unavailable(BUSY)
+        try:
+            return work()
+        finally:
+            self._lock.release()
+
+    def known(self) -> list:
+        """The SEC's list if it was loaded, without asking for it."""
+        return self._rows
+
+    def listed(self) -> list:
+        self._turn(self._table)
+        return self._rows
+
+    def releases(self, cik: str) -> list:
+        """A followed company's latest events that came with documents, newest first."""
+        def work():
+            self._listed("companies", cik)
+            since = (_now() - timedelta(days=RELEASE_DAYS)).date().isoformat()
+            return [row for row in self._submissions(cik, {"8-K"})[1] if row["filingDate"] >= since and "9.01" in row["items"]][:MAX_RELEASES]
+        return [{"indexUrl": row["indexUrl"], "folder": row["indexUrl"].rpartition("/")[0] + "/",
+                 "accepted": int(filings.instant(row["acceptedUTC"]).timestamp()),
+                 "items": [ITEMS[code] for code in re.findall(r"[0-9]\.[0-9]{2}", row["items"]) if code in ITEMS and code != "9.01"]}
+                for row in self._turn(work)]
+
+    def paper(self, url: str) -> bytes:
+        """One page inside a filing's own folder."""
+        _check(re.fullmatch(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]+/[0-9]+/[A-Za-z0-9_-][A-Za-z0-9._-]*\.html?", url))
+        return self._turn(lambda: self._sec(url, PAPER_BYTES, "text/html"))
 
     def _add_company(self, entry: str) -> dict:
         ticker = entry.strip().upper().replace(".", "-")
@@ -450,17 +553,7 @@ class NewsDesk:
         saved = self._load()
         if len(saved["companies"]) >= MAX_COMPANIES:
             raise ValueError(f"The watchlist holds {MAX_COMPANIES} companies. Remove one first.")
-        if self._tickers is None:
-            raw = self._sec(TICKERS, filings.MAX_BYTES)
-            try:
-                table: dict[str, set] = {}
-                for row in filings.decode(raw).values():
-                    table.setdefault(row["ticker"].upper(), set()).add(
-                        (filings.cik10(row["cik_str"]), " ".join(row["title"].split())[:100]))
-            except (ValueError, KeyError, TypeError, AttributeError):
-                raise Unavailable(BAD_DATA) from None
-            self._tickers = table
-        found = self._tickers.get(ticker, set())
+        found = self._table().get(ticker, set())
         if not found:
             raise ValueError("The SEC's ticker list has no match. Check the ticker.")
         if len(found) > 1:

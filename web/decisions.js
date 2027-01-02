@@ -31,7 +31,7 @@ function decisions() {
   const when = seconds => minute.format(new Date(seconds * 1000)) + " New York time";
   const cash = (cents, n = 2) => usd(cents / 100, n), shares = n => `${num(n, 0)} ${n === 1 ? "share" : "shares"}`;
   const open = new Set();
-  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, needs = null, status = null, timer = 0, first = true, failed = false;
+  let working = false, seen = "", keys = null, model = null, typed = null, copies = null, needs = null, status = null, worth = [], timer = 0, first = true, failed = false;
 
   function say(text, bad = false) {
     notice.textContent = text;
@@ -116,6 +116,26 @@ function decisions() {
     if (!view.isConnected || working) return;
     needs = found;
     showNeeds();
+    try { worth = (await api("readingWorth")).rows; } catch { worth = []; }
+    if (view.isConnected) showWorth();
+  }
+
+  // The third question of the page. A fixed rule picks, and it never says what to do.
+  function showWorth() {
+    const box = $("#deWorth"), html = worth.length ? `<section class="card stack"><h2>Worth reading</h2>${worth.map(a => readingLine(a, a.why)).join("")}
+      <p><small>At most three unopened articles from the last seven days: Federal Reserve decisions first, then companies you follow. This is not advice.</small></p></section>` : "";
+    if (!box || box.dataset.html === html) return;
+    box.dataset.html = html;
+    box.innerHTML = html;
+    readingConnect(box);
+  }
+
+  // The second question, in one line. The full list is further down.
+  function did(s) {
+    const r = s.job?.runs[0];
+    if (!r) return "";
+    return `<section class="card" id="deDid"><p><b>What Oracle did:</b> ${r.kind === "week" ? "the weekly work" : "the daily price check"} on ${date(r.day, true)}. ${{ done: "It finished.", retry: "It did not finish and will be tried again.",
+      stopped: "It was stopped.", halfway: "It was interrupted.", running: "It is running now." }[r.state]} <button type="button" class="link" id="deDidMore">See every step</button></p></section>`;
   }
 
   function showNeeds() {
@@ -221,6 +241,7 @@ function decisions() {
           ${input("Largest loss you could accept (%)", "maxLossPct", v.maxLossPct, 5, 60)}
           ${input("Always keep in cash (%)", "reservePct", v.reservePct, 1, 90)}</div>
         <p>Funds · ${Object.entries(s.choices.funds).map(([k, name]) => `${esc(name)} (${esc(s.names[k])})`).join(" · ")}</p>
+        <p>The values here are a start, not advice. $10,000 is a round pretend amount, 10 years and a 30% loss are middle choices, and 5% in cash leaves room for small price moves. Change what does not fit you.</p>
         <p>Use an invented number, not your real balance. These stay fixed while the account runs. The loss limit guides the plan, but cannot promise that losses stop there.</p>
         <div><button class="primary">Create the account</button></div></form>`],
       model: ["Get the AI ready", `<p>${esc(model?.problem || "")}</p><div><button type="button" id="deModel">Check again</button></div>`],
@@ -392,6 +413,7 @@ function decisions() {
     body.innerHTML = `${real ? setup(s) : ""}
       ${!real && !s.setup ? '<section class="card stack"><h2>No account yet</h2><p>Practice with invented prices under Managed account. Real prices and weekly work need the Linux desktop app.</p></section>' : ""}
       ${s.waiting.length ? [...s.waiting].reverse().map(o => card(s, o)).join("") : nothing(s)}
+      ${did(s)}<div id="deWorth"></div>
       ${s.setup ? compare(s) + past(s) + activity(s) : ""}
       ${second()}
       <details class="card stack" data-key="self"><summary>Do it yourself</summary>
@@ -399,6 +421,12 @@ function decisions() {
         <div><button type="button" id="deManual">Open Managed account</button></div></details>`;
     body.querySelectorAll("details[data-key]").forEach(el => { el.open = open.has(el.dataset.key); });
     connect(s);
+    showWorth();
+    if ($("#deDidMore")) $("#deDidMore").onclick = () => {
+      const el = $(`[data-key="run-${s.job.runs[0].id}"]`);
+      if (el) el.open = true;
+      $("#deActivity").scrollIntoView({ block: "start" });
+    };
   }
 
   function connectCopies() {

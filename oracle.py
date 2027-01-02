@@ -19,6 +19,7 @@ from typing import Any
 from adapters import LocalPaper
 from arena import Arena
 from asking import Asking
+from automatic import Automatic
 from discovery import dashboard
 from fx_history import read as read_ecb
 from core import Core
@@ -31,6 +32,8 @@ from looking_back import LookingBack
 from news import NewsDesk, Unavailable as NewsUnavailable
 from evening import Evening
 from needs import NAMES, Needs
+from reading import Reading
+from reading_ai import read as read_article
 from record_copies import Copies
 from stock_feed import Alpaca, Eodhd
 from stock_job import Job
@@ -58,6 +61,7 @@ STATIC = {
     "/connections.js": "connections.js",
     "/settings.js": "settings.js",
     "/news.js": "news.js",
+    "/reading.js": "reading.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
     "/surveillance.js": "surveillance.js",
@@ -216,7 +220,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if filename == "index.html" and self.server.balance is not None:
             key = b"ready" if self.server.balance_ready else b"off"
-            content = content.replace(b"<body>", b'<body data-kalshi-balance="yes" data-kalshi-key="' + key + b'">', 1)
+            menu = b"short" if self.server.automatic is not None and not self.server.automatic.full() else b"full"
+            content = content.replace(b"<body>", b'<body data-kalshi-balance="yes" data-menu="' + menu + b'" data-kalshi-key="' + key + b'">', 1)
         self._send(200, TYPES[path.suffix], content)
 
     do_HEAD = do_GET
@@ -287,6 +292,12 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.copies is None:
                     return self._error(403, "Copies on another drive are only available in the Linux desktop app.")
                 result = self.server.copies.dispatch(action, payload)
+            elif action in Automatic.ACTIONS:
+                if self.server.automatic is None:
+                    return self._error(403, "This page is only available in the Linux desktop app.")
+                result = self.server.automatic.dispatch(action, payload)
+            elif action in Reading.ACTIONS:
+                result = self.server.reading.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
                 result = self.server.news.dispatch(action, payload)
             elif action in ("kalshiBalance", "kalshiVerify"):
@@ -402,6 +413,9 @@ class OracleServer(ThreadingHTTPServer):
             self.copies = Copies(self) if kalshi_balance is True else None
             self.evening = Evening(self) if kalshi_balance is True else None
             self.needs = None
+            self.automatic = Automatic(self) if kalshi_balance is True else None
+            # For reading only. Nothing below hands it to the accounts, the arena or their AI.
+            self.reading = Reading(self.fleet_home, self.news, self._occupied, ai=read_article)
             self.asking, self.back = Asking(self), LookingBack(self)
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
@@ -423,6 +437,10 @@ class OracleServer(ThreadingHTTPServer):
             self.server_close()
             raise
 
+    def _occupied(self) -> bool:
+        """Whether the weekly work or the arena uses the computer. Articles wait for both."""
+        return self.market is not None and (self.market.live is not None or self.arena._working.locked())
+
     def serve_forever(self, poll_interval=0.5) -> None:
         if self.market is not None:
             from linux_desktop import notify, notify_help
@@ -432,6 +450,7 @@ class OracleServer(ThreadingHTTPServer):
             self.needs.start()
             self.evening.start()
             self.arena.start()
+        self.reading.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)
@@ -449,6 +468,8 @@ class OracleServer(ThreadingHTTPServer):
             self.needs.close()
         if getattr(self, "arena", None) is not None:
             self.arena.close()
+        if getattr(self, "reading", None) is not None:
+            self.reading.close()
         super().server_close()
         if getattr(self, "connections", None) is not None:
             self.connections.close()

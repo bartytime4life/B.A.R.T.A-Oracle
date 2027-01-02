@@ -1,12 +1,12 @@
 # News and filings
 
-Open **News & filings** under *Markets* to read current company filings, insider trades, fund holdings, Federal Reserve announcements and TechCrunch headlines. It also links to ten outside sources.
+Open **News & filings** under *Markets* to read current company filings, insider trades and fund holdings. It also links to ten outside sources. Federal Reserve news and headlines are under [Reading](READING.md).
 
-This page is for reading. Nothing on it is evidence, advice or a signal. One part has a second use: the [AI analyst](MANAGED.md#ask-the-ai) loads the same Federal Reserve announcements as dated evidence when you ask it. Nothing here feeds a study or an order, and the studies keep January 2016 onward sealed.
+This page is for reading. Nothing on it is evidence, advice or a signal. Nothing here feeds a study or an order, and the studies keep January 2016 onward sealed.
 
 ## SEC contact
 
-The SEC asks each program that reads its filings for a name and email address. Without one, SEC refresh stays off. The Federal Reserve feed needs none.
+The SEC asks each program that reads its filings for a name and email address. Without one, SEC refresh stays off.
 
 - **Linux desktop app.** Open **Connections** and choose **Add contact**. A separate window saves it in `~/.barta-oracle-sec/contact.txt`, readable only by your user. The file is not encrypted.
 - **Any system.** Set `ORACLE_SEC_USER_AGENT` before starting Oracle to a name, one space, then an email address. This setting wins over the saved file.
@@ -15,7 +15,7 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 
 ## What each part shows
 
-**Company filings.** Add up to 25 US tickers. Oracle matches each to an SEC company ID and saves the ID, because a ticker can later belong to another company. **Refresh all** asks the SEC about each company in turn and shows its newest 40 filings of the kinds that matter here. 8-K filings show their item numbers with short labels.
+**Company filings.** Type a name or ticker to follow up to 25 US companies. If several fit, pick one. Oracle looks it up in the SEC's list, saves the SEC company ID, because a ticker can later belong to another company, and loads its filings. Removing one can be undone with **Undo**. **Refresh all** asks the SEC about each company in turn and shows its newest 40 filings of the kinds that matter here. 8-K filings show their item numbers with short labels.
 
 **Insider trades.** Oracle reads up to six new insider reports per company on each refresh. Refresh again to read more. A report with more than 200 trades in one table is not shown, only linked. Purchases, sales and everything else, such as grants, option exercises and shares withheld for tax, stay in separate lists and are never added together.
 - Codes P and S include private deals as well as open-market trades.
@@ -24,15 +24,13 @@ A project address works well if you prefer not to use a personal one. Oracle sen
 
 **Expansion signals.** See the [next section](#expansion-signals).
 
-**Fund holdings.** Follow up to five managers by SEC company ID. Oracle compares the latest quarter with the one before it.
+**Fund holdings.** Follow up to five managers by name, if their own shares trade, or else by SEC company ID. Oracle compares the latest quarter with the one before it.
 - The report shows one day, can arrive 45 days later and leaves out short positions.
 - "Not in latest" does not prove a sale.
 - Amendments that replace a report and amendments that add to it are applied in filing order. If an amendment does not say which it is, Oracle shows nothing and points to the original.
 - Values filed before January 3, 2023 were in thousands and are converted. Oracle warns when later values look too small.
 
-**Federal Reserve.** Monetary policy announcements from its [official feed](https://www.federalreserve.gov/feeds/press_monetary.xml).
-
-**Headlines from TechCrunch.** Technology and startup headlines from its [public feed](https://techcrunch.com/feed/), when you press **Load headlines**. Each is shown as written, credited and linked to the full story, which is what its [feed terms](https://techcrunch.com/rss-terms-of-use) ask for. Oracle does not save them, and the AI analyst never receives them.
+**Articles.** Articles kept in [Reading](READING.md) that come from or name the selected company.
 
 **Links.** Oracle does not read these sites. A stock page link tells that site which stock you are viewing. See [what was checked for each source](SOURCES.md#current-reading-not-evidence).
 
@@ -73,9 +71,9 @@ Item 5.02 also covers departures and routine pay changes. An S-3 can cover share
 
 ## Limits and errors
 
-Oracle sends requests only when you press a button, at most five a second to the SEC. The same company, manager or feed is not fetched again within a minute unless insider reports are still unread. If the SEC refuses a request, Oracle waits ten minutes. One failure does not hide other results. The last good result stays visible with its time.
+This page sends requests only when you press a button, at most five a second to the SEC. The same company, manager or feed is not fetched again within a minute unless insider reports are still unread. If the SEC refuses a request, Oracle waits ten minutes. One failure does not hide other results. The last good result stays visible with its time.
 
-Oracle accepts only fixed HTTPS addresses at the SEC, Federal Reserve and TechCrunch, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
+Oracle accepts only fixed HTTPS addresses at the SEC, follows no redirects, limits reply sizes and refuses XML that defines its own entities.
 
 ### Live checks
 
@@ -86,6 +84,5 @@ Oracle accepts only fixed HTTPS addresses at the SEC, Federal Reserve and TechCr
 Other companies have not been compared this way. Automated tests use invented replies. To check a real refresh yourself:
 
 1. Set up the SEC contact.
-2. Add a ticker you know and choose **Refresh all**.
+2. Add a company you know. Its filings load.
 3. Open three filings from the table and compare the form, date and any insider trade with the SEC page.
-4. Choose **Load announcements** and open one.

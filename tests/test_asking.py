@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import asking
 import arena
+from reading import Reading
 from ask_phrases import FRESH, LOOSE, PHRASES
 import stock_prices as sm
 from test_arena import MODEL, World
@@ -50,8 +51,10 @@ class AnswerTests(JobCase):
         self.addCleanup(self.arena.close)
         self.needs = SimpleNamespace(look=lambda: {"rows": [], "unknown": [], "next": {"at": sm.stamp(NEXT, (10, 0)), "what": "Weekly work"}},
                                      _weather=lambda now: ([], (sm.stamp(MONDAY, (10, 40)), "Weather check")))
+        self.reading = Reading(self.home, None)
+        self.addCleanup(self.reading.close)
         self.copies = {"state": "none", "problem": "", "records": []}
-        self.ask_it = asking.Asking(SimpleNamespace(market=self.desk, managed=None, arena=self.arena, needs=self.needs, copies=SimpleNamespace(status=lambda: self.copies)))
+        self.ask_it = asking.Asking(SimpleNamespace(market=self.desk, managed=None, arena=self.arena, needs=self.needs, copies=SimpleNamespace(status=lambda: self.copies), reading=self.reading))
 
     def say(self, question):
         found = self.ask_it.dispatch("askOracle", {"question": question})
@@ -111,6 +114,30 @@ class AnswerTests(JobCase):
                 for text in asked:
                     self.ask_it.dispatch("askOracle", {"question": text})
         self.assertEqual((self.desk.path.read_bytes(), self.arena.path.exists()), (before, False))
+
+    def test_articles_by_subject_and_month(self):
+        keep = self.reading.store.keep
+        for source, title, day in (("fed-news", "December decision", date(2026, 12, 9)), ("fed-speeches", "A speech on banks", date(2027, 1, 4)), ("eia", "Demo Widgets Inc. and gas", date(2026, 12, 20))):
+            at = sm.stamp(day, (12, 0))
+            with patch("reading._now", lambda at=at: at):
+                keep(source, f"https://example.com/{title[:3]}", at, title, "", "Public domain", None, [["p", ["Invented words"]]], {"companies": [], "topics": []})
+        ask = lambda text: self.ask_it.dispatch("askOracle", {"question": text})
+        for text, titles in (("What did I read about Demo Widgets?", ["Demo Widgets Inc. and gas"]), ("What did the Fed say in December?", ["December decision"]), ("what did the fed say last month", ["December decision"]),
+                             ("What did the Fed say about banks?", ["A speech on banks"]), ("Any articles in January?", ["A speech on banks"]), ("What did the Fed say on January 4, 2027?", ["A speech on banks"]), ("What did the Fed say on January 3, 2027?", []), ("News about Walmart", []), ("Show my articles", ["A speech on banks", "Demo Widgets Inc. and gas", "December decision"])):
+            with self.subTest(text):
+                found = ask(text)
+                self.assertEqual([a["title"] for a in found["articles"]], titles)
+                self.assertEqual(set(found["articles"][0]) if titles else set(), {"id", "title", "published", "received", "source", "link"} if titles else set())
+        self.assertIn("It knows only articles it has loaded", ask("News about Walmart")["answer"])
+        self.assertNotIn("Invented words", json.dumps(ask("Show my articles")))  # Titles, dates and links only
+
+    def test_months(self):
+        today = date(2027, 1, 4)
+        for text, first in (("in december", date(2026, 12, 1)), ("last month", date(2026, 12, 1)), ("in may 2025", date(2025, 5, 1)), ("this month", date(2027, 1, 1)), ("may I ask", None), ("nothing", None), ("marching", None)):
+            with self.subTest(text):
+                found = asking.named_month(text, today)
+                self.assertEqual(found and found[0], first)
+        self.assertEqual(asking.named_month("in december", today)[1], date(2027, 1, 1))
 
     def test_bad_requests(self):
         for payload in ({}, {"question": ""}, {"question": 5}, {"question": "x" * 301}, {"question": "x", "y": 1}):
