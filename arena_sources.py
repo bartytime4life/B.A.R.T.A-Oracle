@@ -61,12 +61,14 @@ def load(source, now, ahead=False) -> dict:
 # Fuel
 
 def gasoline(page, today) -> list:
-    """The last ten weekly prices, oldest first. Each line of the table is a month and holds up to five weeks."""
+    """The last ten weekly prices, oldest first. Each line of the table is a month and holds up to five weeks.
+
+    Only the newest lines are read. Some weeks of 1990 have a mark instead of a price."""
     need(re.search(r"Weekly U\.S\. Regular All Formulations Retail Gasoline Prices\s+\(Dollars per Gallon\)", page), "Another price series.")
     released = re.search(r"(?<!Next )Release Date: (\d{1,2})/(\d{1,2})/(\d{4})<", page)
     need(released)
     found = []
-    for year, month, cells in re.findall(r"<td class='B6'>(?:&nbsp;|\s)*(\d{4})-([A-Z][a-z]{2})</td>(.*?)</tr>", page, re.S):
+    for year, month, cells in re.findall(r"<td class='B6'>(?:&nbsp;|\s)*(\d{4})-([A-Z][a-z]{2})</td>(.*?)</tr>", page, re.S)[-5:]:
         number = [name[:3].title() for name in MONTHS].index(month) + 1
         texts = [re.sub(r"&nbsp;|\s", "", c) for c in re.findall(r"<td class='B[35]'>(.*?)</td>", cells, re.S)]
         need(len(texts) == 10)

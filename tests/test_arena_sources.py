@@ -77,7 +77,7 @@ def prices(weeks=14, last=date(2031, 1, 6), released="1/7/2031", series="Regular
         day = last - timedelta(days=7 * i)
         months.setdefault(f"{day:%Y-%b}", []).append((f"{day:%m/%d}", f"{3 + i / 1000:.3f}"))
     lines = ""
-    for month, found in months.items():
+    for month, found in {"1990-Dec": [("12/10", "--"), ("12/17", "--")], **months}.items():
         cells = "".join(f"\r\n <td class='B5'>{d}&nbsp;</td>\r\n <td class='B3'>{p}&nbsp;&nbsp;&nbsp;</td>" for d, p in found + [("", "")] * (5 - len(found)))
         lines += f"<tr>\r\n <td class='B6'>&nbsp;&nbsp;{month}</td>{cells}\r\n </tr>\r\n"
     return (f"<title>Weekly U.S. {series} All Formulations Retail Gasoline Prices  (Dollars per Gallon)</title><table>{lines}</table>"
