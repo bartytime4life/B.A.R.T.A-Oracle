@@ -225,6 +225,48 @@ class DeskTests(DeskCase):
         self.desk.dispatch("newsRemove", {"list": "companies", "cik": CIK})
         self.assertEqual(len(news.NewsDesk(self.home).dispatch("news", {})["companies"]), 1)
 
+    def find(self, text):
+        return self.desk.dispatch("newsFind", {"text": text, "optIn": True})
+
+    def test_a_company_is_found_by_name(self):
+        rows = [("BIG", 1, "Big Walrus Inc."), ("WAL", 2, "Walrus Foods Corp"), ("WALR", 2, "Walrus Foods Corp"), ("FORD", 3, "Forward Widgets"), ("F", 4, "FORD MOTOR CO"), ("DUP", 5, "Walrus One"), ("DUP", 6, "Walrus Two")]
+        self.replies[news.TICKERS] = json.dumps({str(i): {"cik_str": c, "ticker": t, "title": n} for i, (t, c, n) in enumerate(rows)}).encode()
+        names = lambda text: [m["name"] for m in self.find(text)["matches"]]
+        self.assertEqual(names("walrus"), ["Walrus Foods Corp", "Big Walrus Inc."])  # Names that begin with it come first.
+        self.assertEqual(names("ford"), ["Forward Widgets", "FORD MOTOR CO"])        # A ticker and another company's name: the owner picks.
+        self.assertEqual(names("ford mot"), ["FORD MOTOR CO"])
+        self.assertEqual(names("foods walrus"), [])
+        self.assertEqual(self.calls, [news.TICKERS])
+        with patch.object(news, "MOST_FOUND", 1):
+            self.assertTrue(self.find("walrus")["more"])
+        for bad in ("", "  ", "!", "x" * 101):
+            with self.assertRaises(ValueError):
+                self.find(bad)
+
+    def test_a_removal_can_be_undone_without_asking_the_sec(self):
+        self.add()
+        before = self.add("OTH-B")["companies"]
+        self.assertEqual(len(self.desk.dispatch("newsRemove", {"list": "companies", "cik": CIK})["companies"]), 1)
+        self.assertEqual(self.desk.dispatch("newsUndo", {})["companies"], before)  # At its old place
+        self.assertEqual(self.calls, [news.TICKERS])
+        with self.assertRaisesRegex(ValueError, "nothing to bring back"):
+            self.desk.dispatch("newsUndo", {})
+
+    def test_company_news_for_the_reading_room(self):
+        self.add()
+        rows = [row("8-K", 1, filed="2030-02-20", items="2.02,9.01"), row("8-K", 2, filed="2030-02-19", items="5.02"), row("8-K", 3, filed="2029-11-01", period="2029-10-31", items="2.02,9.01"), row("10-Q", 4)]
+        self.replies[filings.endpoint(CIK)] = submissions(rows)
+        found, = self.desk.releases(CIK)
+        self.assertEqual((found["items"], found["folder"]), (["Earnings results"], self.url(1, "")))
+        self.assertTrue(found["indexUrl"].startswith(found["folder"]))
+        self.replies[self.url(1, "news.htm")] = b"<p>x</p>"
+        self.assertEqual(self.desk.paper(self.url(1, "news.htm")), b"<p>x</p>")
+        with self.assertRaises(ValueError):
+            self.desk.releases(OTHER)
+        for url in ("https://www.sec.gov/other.htm", self.url(1, "../x.htm"), "https://evil.example/Archives/edgar/data/1/1/x.htm", self.url(1, "x.pdf")):
+            with self.subTest(url), self.assertRaises(news.Unavailable):
+                self.desk.paper(url)
+
     def test_limits_and_damaged_list(self):
         with patch.object(news, "MAX_COMPANIES", 1):
             self.add()
