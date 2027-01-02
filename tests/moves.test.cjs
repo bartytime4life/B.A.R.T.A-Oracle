@@ -1,5 +1,5 @@
 const { test } = require("node:test"), a = require("node:assert/strict");
-const { measureMoves, movesExample } = require("../web/moves.js");
+const { measureMoves, movesExample, moveCalendar, insiderTrades } = require("../web/moves.js");
 
 // 101 quiet days that swing by a tenth of a percent, a market that stands still, and news on top.
 const day = i => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
@@ -83,4 +83,17 @@ test("The example is the same each time and shows both kinds of day", () => {
   const f = measureMoves(movesExample());
   a.deepEqual(movesExample(), movesExample());
   a.ok(f.big > 2 && f.big < f.rows.length);
+});
+test("The calendar puts each day in its week and skips a change across a gap", () => {
+  const days = [["2026-01-08", 100], ["2026-01-09", 100.9], ["2026-01-12", 100], ["2026-01-14", 101]];
+  const c = moveCalendar(days, 0, [false, true, true, false]);
+  a.deepEqual(c.cells.map(x => [x.day, x.week, x.row]), [["2026-01-09", 0, 4], ["2026-01-12", 1, 0]]);
+  a.equal(c.full, 1);
+  a.deepEqual(c.cells.map(x => x.level), [4, -4]);
+});
+test("Insiders' trades are added up by report, day and side", () => {
+  const trade = (date, shares, price) => ({ date, shares, price }), one = (accession, more, top = {}) => ({ accession, amendment: false, url: "u", ...top, insider: { owners: [{ name: "P", roles: ["Director"] }], otherIssuer: false, plan: false, purchases: [], sales: [], other: [], ...more } });
+  const rows = insiderTrades([one("1", { purchases: [trade("2026-02-02", "10", "5"), trade("2026-02-02", "10", "7")] }), one("2", { sales: [trade("2026-03-02", "4", null)] }),
+    one("3", { sales: [trade("2026-03-02", "4", "1")] }, { amendment: true }), one("4", { sales: [trade("2026-03-02", "4", "1")], otherIssuer: true }), one("5", { sales: [trade("2025-01-02", "4", "1")] }), { accession: "6", insider: null }], "2026-01-01");
+  a.deepEqual(rows.map(r => [r.day, r.side, r.shares, r.value]), [["2026-03-02", "sell", 4, null], ["2026-02-02", "buy", 20, 120]]);
 });

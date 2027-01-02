@@ -1469,3 +1469,21 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 #moves .stack h2 {margin-bottom:0}
 #mvKinds td, #mvKinds th {white-space:normal}
 #mvKinds table {min-width:0}
+.mvPlot circle.buy, .mvKey i.buy {fill:var(--accent);background:var(--accent);border-color:var(--accent)}
+.mvPlot .account {stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round} .mvPlot .mix {stroke:var(--blue);stroke-width:1.7;stroke-linejoin:round} .mvPlot .index {stroke:var(--amber);stroke-width:1.7;stroke-linejoin:round;stroke-dasharray:5 4}
+.mvKey i.line.mix, .mvTip i.line.mix {border-color:var(--blue)} .mvKey i.line.index, .mvTip i.line.index {border-color:var(--amber);border-top-style:dashed}
+.mvPlot rect {fill:var(--grid)} .mvPlot rect.up, .mvScale i.up {fill:var(--blue);background:var(--blue)} .mvPlot rect.down, .mvScale i.down {fill:var(--red);background:var(--red)}
+.mvPlot rect.d1, .mvScale i.d1 {opacity:.25} .mvPlot rect.d2, .mvScale i.d2 {opacity:.48} .mvPlot rect.d3, .mvScale i.d3 {opacity:.74}
+.mvPlot rect.news {stroke:var(--ink);stroke-width:2;opacity:1;cursor:pointer} .mvPlot rect.news.d1 {fill-opacity:.25} .mvPlot rect.news.d2 {fill-opacity:.48} .mvPlot rect.news.d3 {fill-opacity:.74}
+.mvKey .mvScale {gap:3px} .mvKey .mvScale i {border:0;border-radius:2.5px;width:13px;height:13px} .mvKey i.news {border-radius:2.5px;border-color:var(--ink)}
+.mvPlot .luck {stroke:var(--soft);stroke-width:7;stroke-linecap:round;opacity:.35} .mvKey i.luckKey {width:7px;height:15px;border:0;border-radius:4px;background:var(--soft);opacity:.45}
+.mvOne.done {border-color:var(--accent)}
+#picture, #picture .stack {grid-template-columns:minmax(0,1fr);min-width:0} #picture .stack h2 {margin-bottom:0} #picture td, #picture th {white-space:normal}
+#piTiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+#piTiles article {display:flex;flex-direction:column;gap:6px;padding:16px 18px;min-width:0;overflow-wrap:anywhere} #piTiles p {margin:0;font-size:13px} #piTiles strong {font-size:25px;line-height:1.2;color:var(--ink)}
+#piTiles button:not(.link) {align-self:flex-start;margin-top:auto} #piTiles .link {text-align:left;white-space:normal;font-size:13px}
+#piTiles .up {color:var(--blue)} #piTiles .down {color:var(--red)}
+.piTiny {width:100%;height:38px;margin-top:auto} .piTiny path {fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+.piRight {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center} .piSquare {width:100%;max-width:430px;height:auto;display:block;margin:auto}
+@media (max-width:800px) {.piRight {grid-template-columns:minmax(0,1fr)}}
+#mvInside :is(th, td):nth-child(2) {text-align:left}

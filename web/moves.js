@@ -37,8 +37,34 @@ function measureMoves(d, from = "") {
   const kinds = new Map();
   for (const r of rows) for (const kind of new Set(r.events.map(e => e.kind))) kinds.set(kind, [...(kinds.get(kind) || []), r]);
   const middle = list => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  return { days, base: base && days.map(([day]) => base.get(day)), normal, rows, waiting, missing, big: rows.filter(r => r.big).length, chance: rows.length * (1 - MOVES_NORMAL),
+  const solid = days.map((_, i) => i > 0 && order[i] - order[i - 1] === 1);  // Whether the day before is there too
+  return { days, solid, base: base && days.map(([day]) => base.get(day)), normal, rows, waiting, missing, big: rows.filter(r => r.big).length, chance: rows.length * (1 - MOVES_NORMAL),
     kinds: [...kinds].map(([kind, r]) => ({ kind, n: r.length, size: middle(r.map(x => Math.abs(x.beyond))), big: r.filter(x => x.big).length })).sort((a, b) => b.size - a.size) };
+}
+
+// Every day of the period as a square: weeks across, Monday to Friday down.
+function moveCalendar(days, first, solid = null) {
+  const cells = [], monday = iso => { const d = new Date(iso + "T12:00:00Z"); return Math.round(d.getTime() / 864e5) - (d.getUTCDay() + 6) % 7; };
+  for (let i = Math.max(1, first); i < days.length; i++) if (!solid || solid[i]) cells.push({ i, day: days[i][0], change: 100 * (days[i][1] / days[i - 1][1] - 1), week: monday(days[i][0]), row: (new Date(days[i][0] + "T12:00:00Z").getUTCDay() + 6) % 7 });
+  const sizes = cells.map(c => Math.abs(c.change)).sort((a, b) => a - b), most = sizes[Math.floor(0.95 * (sizes.length - 1))] || 1;
+  const full = [0.5, 1, 2, 3, 4, 6, 8, 10, 15, 20, 30].find(v => v >= most) || 50;
+  return { full, cells: cells.map(c => ({ ...c, week: (c.week - cells[0].week) / 7, level: Math.sign(c.change) * Math.min(4, Math.ceil(4 * Math.abs(c.change) / full)) })) };
+}
+
+// Insiders' own trades in the shares on the open market, one row for each person and day, newest first.
+function insiderTrades(rows, from = "") {
+  const found = new Map();
+  for (const r of rows) {
+    if (!r.insider || r.insider.otherIssuer || r.amendment) continue;  // An amendment repeats trades of the report before it.
+    for (const [side, list] of [["buy", r.insider.purchases], ["sell", r.insider.sales]]) for (const t of list) {
+      if (!t.date || t.date < from || !Number(t.shares)) continue;
+      const key = [r.accession, t.date, side].join(), e = found.get(key) || { day: t.date, side, who: r.insider.owners.map(o => o.name).join(", "), role: r.insider.owners.flatMap(o => o.roles).join(", "), shares: 0, value: 0, plan: r.insider.plan, url: r.url };
+      e.shares += Number(t.shares);
+      e.value = e.value === null || !Number(t.price) ? null : e.value + t.shares * t.price;  // One missing price leaves the sum unknown.
+      found.set(key, e);
+    }
+  }
+  return [...found.values()].sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
 }
 
 // An invented company, so the page shows what it does before anything is loaded.
@@ -59,7 +85,11 @@ function movesExample() {
     if (own) events.push({ day: iso, at: Date.parse(iso + "T14:00:00Z") / 1000, title: own[1], kind: own[1], link: null, article: null });
     do day.setUTCDate(day.getUTCDate() + 1); while (day.getUTCDay() % 6 === 0);
   }
-  return { cik: "", name: "Example Widgets Inc.", days, base, events, problem: "", received: null, index: "An invented market", example: true };
+  const person = (i, side, name, role, shares, plan) => ({ accession: name + i, amendment: false, url: null, insider: { owners: [{ name, roles: [role] }], otherIssuer: false, plan, purchases: [], sales: [], other: [],
+    [side]: [{ date: days[i][0], shares: String(shares), price: days[i][1].toFixed(2) }] } });
+  const insiders = { unread: 0, more: false, rows: [person(85, "purchases", "Example Person A", "Chief Executive Officer", 9000, false), person(88, "purchases", "Example Person B", "Director", 2500, false),
+    person(150, "sales", "Example Person C", "Chief Financial Officer", 4000, true), person(206, "sales", "Example Person A", "Chief Executive Officer", 12000, true)] };
+  return { cik: "", name: "Example Widgets Inc.", insiders, days, base, events, problem: "", received: null, index: "An invented market", example: true };
 }
 
 function moves() {
@@ -115,21 +145,24 @@ function moves() {
       ${n ? `<section class="card stack" id="mvList"><h2>Every news day</h2><p>How far the price moved that day${beyond}. ${f.normal ? "The shaded part is a normal day." : ""} Press one to see it on the chart.</p>${list(f)}</section>` : ""}
       ${kinds.length ? `<section class="card stack" id="mvKinds"><h2>Which kind of news came with bigger moves</h2>${table(["Kind of news", "Days", "Typical size", "Bigger than normal"], kinds.map(k => [esc(k.kind), k.n, num(k.size, 1) + "%", `${k.n && f.normal ? `${k.big} of ${k.n}` : "—"}`]))}
         <p><small>Only kinds that happened at least twice. These are few days. Another year could look different.</small></p></section>` : ""}
+      <section class="card stack" id="mvYear"></section>${whole ? "" : '<section class="card stack" id="mvInside"></section>'}
       <section class="card stack"><h2>How to read this</h2>
         <p><b>After the news does not mean because of the news.</b> Other things happen on the same day, and a price often moves before the news is out. This page is for understanding the past. It does not say what to buy or sell, and the AI never sees it.</p>
         <details><summary>How it is measured</summary><p>News that came out after the market closed counts for the next trading day. ${whole ? "The move is" : `The move beyond the market is the stock’s change minus the change of ${esc(d.index)}. It is counted`} from one closing price to the next.
           A normal day is the middle 90% of the days without news in the last year. Prices include dividends and splits.${f.waiting ? ` ${f.waiting} ${f.waiting === 1 ? "item has" : "items have"} no closing price yet.` : ""}${f.missing ? ` ${f.missing} ${f.missing === 1 ? "item is" : "items are"} left out, because a price that day or the day before is missing.` : ""}</p>
           <p>${d.example ? "Everything in this example is invented." : whole ? "News: decisions and minutes of the Federal Reserve. Its own list reaches back about six months." : "News: the events the company reported to the SEC, and articles in Reading that name it. News that only other sites had is missing."}${d.received ? ` Prices: Alpaca, received ${clock(d.received)}. They are not saved.` : ""}</p></details></section>`;
     body.querySelectorAll("[data-months]").forEach(el => { el.onclick = () => { m.months = Number(el.dataset.months); draw(); body.querySelector(`[data-months="${m.months}"]`).focus(); }; });
-    body.querySelectorAll("[data-row]").forEach(el => { el.onclick = () => { choose(Number(el.dataset.row)); $("#mvMain").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }; });
+    body.querySelectorAll("[data-row]").forEach(el => { el.onclick = () => { choose(Number(el.dataset.row)); show(); }; });
     const choose = i => { m.at = i; one(f, whole); chart(f, first, choose, whole); body.querySelectorAll("[data-row]").forEach(el => el.setAttribute("aria-pressed", Number(el.dataset.row) === i)); };
     one(f, whole);
+    year(f, first, choose);
+    if (!whole) inside(f, from);
     watch?.disconnect();
     let width = 0;
     watch = new ResizeObserver(() => {
       const box = $("#mvChart");
       if (!box) return watch.disconnect();
-      if (box.clientWidth !== width) { width = box.clientWidth; chart(f, first, choose, whole); }
+      if (box.clientWidth !== width) { width = box.clientWidth; chart(f, first, choose, whole); year(f, first, choose); if (!whole) inside(f, from); }
     });
     watch.observe($("#mvChart"));
   }
@@ -140,6 +173,8 @@ function moves() {
       <span class="mvBar" aria-hidden="true">${f.normal ? `<i class="band" style="left:${x(f.normal[0])}%;width:${x(f.normal[1]) - x(f.normal[0])}%"></i>` : ""}<i class="zero"></i><i class="bar ${look(r)}" style="left:${x(Math.min(0, r.beyond))}%;width:${Math.max(0.6, x(Math.abs(r.beyond)) - 50)}%"></i></span>
       <span class="mvValue">${signed(r.beyond)}<span class="sr">. ${words(r)}</span></span></button>`).join("")}</div>`;
   }
+
+  const show = () => $("#mvMain").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
   // The day that is picked, in words.
   function one(f, whole) {
@@ -155,6 +190,71 @@ function moves() {
     $("#mvBack").onclick = () => go(-1);
     $("#mvNext").onclick = () => go(1);
     box.querySelectorAll("[data-read]").forEach(el => { el.onclick = () => guard(() => { Object.assign(readingTo, { id: Number(el.dataset.read), until: null }); return navigate("reading"); }); });
+  }
+
+  // Calm and wild stretches at a glance.
+  function year(f, first, choose) {
+    const c = moveCalendar(f.days, first, f.solid), box = $("#mvYear"), news = new Map(f.rows.map(r => [r.i, r]));
+    if (c.cells.length < 20) { box.innerHTML = "<h2>Day by day</h2><p>There are too few prices yet.</p>"; return; }
+    const weeks = c.cells.at(-1).week + 1, w = Math.max(280, $("#mvMain").clientWidth - 48), lines = Math.ceil(weeks / Math.max(1, Math.floor((w - 34) / 13))), across = Math.ceil(weeks / lines), cell = Math.min(20, (w - 34) / across), high = cell * 5 + 24;
+    const x = k => 34 + (k.week % across) * cell, y = k => 16 + Math.floor(k.week / across) * high + k.row * cell, ups = c.cells.filter(k => k.change > 0).length;
+    const best = c.cells.reduce((a, b) => b.change > a.change ? b : a), worst = c.cells.reduce((a, b) => b.change < a.change ? b : a);
+    let svg = "", month = "";
+    for (const k of c.cells) {
+      const now = k.day.slice(0, 7);
+      if (now !== month && Number(k.day.slice(8)) <= 7 && k.week % across < across - 1) { svg += `<text x="${x(k)}" y="${y(k) - k.row * cell - 5}">${new Date(k.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</text>`; }
+      month = now;
+      svg += `<rect class="d${Math.abs(k.level)} ${k.level > 0 ? "up" : k.level < 0 ? "down" : ""}${news.has(k.i) ? " news" : ""}" data-i="${k.i}" x="${x(k) + 1}" y="${y(k) + 1}" width="${cell - 2.5}" height="${cell - 2.5}" rx="2.5"/>`;
+    }
+    for (let line = 0; line < lines; line++) for (const [row, name] of [[0, "Mon"], [4, "Fri"]]) svg += `<text x="0" y="${16 + line * high + row * cell + cell / 2 + 4}">${name}</text>`;
+    box.innerHTML = `<h2>Day by day</h2><p>Up on ${ups} of ${c.cells.length} days. Best ${date(best.day, true)} with ${signed(best.change)}, worst ${date(worst.day, true)} with ${signed(worst.change)}.</p>
+      <div class="mvPlot" id="mvGrid"><svg viewBox="0 0 ${w} ${16 + lines * high}" width="${w}" height="${16 + lines * high}" role="img" aria-label="Each trading day as a square. Up on ${ups} of ${c.cells.length} days. The news days are in the list above.">${svg}</svg><div class="mvTip" hidden></div></div>
+      <div class="row mvKey"><span class="mvScale">−${c.full}% ${[-4, -3, -2, -1, 1, 2, 3, 4].map(v => `<i class="d${Math.abs(v)} ${v > 0 ? "up" : "down"}"></i>`).join("")} +${c.full}%</span><span><i class="news"></i>News that day</span></div>`;
+    const plot = $("#mvGrid"), tip = plot.querySelector(".mvTip"), at = new Map(c.cells.map(k => [k.i, k]));
+    plot.onpointermove = e => {
+      const k = at.get(Number(e.target.dataset?.i)), r = k && news.get(k.i);
+      tip.hidden = !k;
+      if (!k) return;
+      tip.innerHTML = `<small>${date(k.day, true)}</small><div><b>${signed(k.change)}</b></div>${r ? r.events.slice(0, 2).map(v => `<div>${esc(v.title)}</div>`).join("") : ""}`;
+      tip.style.top = `${y(k) + cell + 6}px`;
+      tip.style.left = `${Math.max(0, Math.min(plot.clientWidth - tip.offsetWidth, x(k) - tip.offsetWidth / 2))}px`;
+    };
+    plot.onpointerleave = () => { tip.hidden = true; };
+    plot.onclick = e => { const i = Number(e.target.dataset?.i); if (news.has(i)) { choose(i); show(); } };
+  }
+
+  // What the company's own people did with their shares.
+  function inside(f, from) {
+    const box = $("#mvInside"), d = m.data, found = d.insiders;
+    const ask = `<button type="button" id="mvAsk">${found ? "Read more reports" : "Show insiders’ trades"}</button>`;
+    if (!found) {
+      box.innerHTML = `<h2>Who inside the company bought or sold</h2><p>Directors and top managers must report their own trades to the SEC. Oracle reads the newest six reports at a time.</p><div>${ask}</div><p id="mvAsked" role="status"></p>`;
+    } else {
+      const rows = insiderTrades(found.rows, from), most = Math.max(1, ...rows.map(r => r.value || 0)), w = Math.max(280, $("#mvMain").clientWidth - 48), h = 190, days = f.days.filter(([day]) => day >= from), n = days.length;
+      const prices = days.map(([, p]) => p), lo = Math.min(...prices), hi = Math.max(...prices), x = i => 16 + (w - 32) * i / (n - 1), y = p => 18 + (h - 52) * (hi - p) / (hi - lo || 1);
+      const place = day => days.findLastIndex(([v]) => v <= day), name = r => r.side === "buy" ? "Bought" : "Sold", bought = rows.filter(r => r.side === "buy").length;
+      const dots = n > 1 ? [...rows].sort((a, b) => (b.value || 0) - (a.value || 0)).map(r => { const i = place(r.day); return i < 0 ? "" : `<circle class="${r.side === "buy" ? "buy" : "calm"}" cx="${x(i)}" cy="${y(prices[i])}" r="${5 + 13 * Math.sqrt((r.value || 0) / most)}"><title>${esc(r.who)} ${name(r).toLowerCase()} ${num(r.shares, 0)} shares on ${date(r.day, true)}</title></circle>`; }).join("") : "";
+      box.innerHTML = `<h2>Who inside the company bought or sold</h2><p>${rows.length ? `${bought} ${bought === 1 ? "purchase" : "purchases"} and ${rows.length - bought} ${rows.length - bought === 1 ? "sale" : "sales"} on the open market in this period, in the reports read so far.` : "No trade on the open market in this period, in the reports read so far."}</p>
+        ${rows.length && n > 1 ? `<div class="mvPlot"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="The price with a dot for each trade. The same trades are in the table."><path class="market" d="${prices.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join("")}"/>${dots}<text x="16" y="${h - 6}">${date(days[0][0], true)}</text><text x="${w - 16}" y="${h - 6}" text-anchor="end">${date(days.at(-1)[0], true)}</text></svg></div>
+        <div class="row mvKey"><span><i class="line market"></i>Price</span><span><i class="buy"></i>Bought</span><span><i class="calm"></i>Sold</span><span>A bigger dot is a bigger trade</span></div>
+        <div class="scroll" tabindex="0" role="group" aria-label="Insiders’ trades">${table(["Day", "Who", "", "Shares", "Worth"], rows.slice(0, 30).map(r => [r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${date(r.day, true)} ↗</a>` : date(r.day, true), `${esc(r.who)}<br><small>${esc(r.role)}</small>`, `${name(r)}${r.plan ? "<br><small>Planned ahead</small>" : ""}`, num(r.shares, 0), r.value === null ? "Not given" : usd(r.value, 0)]))}</div>` : ""}
+        <p><small>People sell for many reasons, such as taxes, a house or a plan set months before. Grants, options and gifts are left out. So are corrected reports.${found.unread ? ` ${found.unread} ${found.unread === 1 ? "report is" : "reports are"} not read yet.` : ""}${found.more ? " The SEC has older filings that Oracle does not show." : ""}</small></p>
+        ${found.unread && !d.example ? `<div>${ask}</div>` : ""}<p id="mvAsked" role="status"></p>`;
+    }
+    const press = $("#mvAsk"), asked = $("#mvAsked");
+    if (press) press.onclick = async () => {
+      press.disabled = true;
+      asked.textContent = "Asking the SEC…";
+      let text = "";
+      try {
+        const before = d.insiders?.unread;
+        d.insiders = await api("newsCompany", { cik: d.cik, optIn: true });
+        if (before && before === d.insiders.unread) text = "Nothing new yet. Oracle asks the SEC about one company at most once a minute.";
+      } catch (err) { text = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message; }
+      if (!box.isConnected) return;
+      inside(f, from);
+      $("#mvAsked").textContent = text;
+    };
   }
 
   // Both lines start at zero, so they share one scale.
@@ -209,4 +309,4 @@ function moves() {
   })();
 }
 
-if (typeof module !== "undefined") module.exports = { measureMoves, movesExample };
+if (typeof module !== "undefined") module.exports = { measureMoves, movesExample, moveCalendar, insiderTrades };

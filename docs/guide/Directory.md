@@ -38,6 +38,7 @@
 - [New York high contracts and the weather forecast](../KALSHI-WEATHER.md)
 - [Kalshi markets in Oracle](../KALSHI.md)
 - [Distress radar · research release 25](../LIQUIDITY.md)
+- [Big picture](../BIG-PICTURE.md)
 - [Managed account](../MANAGED.md)
 - [News and filings](../NEWS.md)
 - [News and prices](../NEWS-AND-PRICES.md)

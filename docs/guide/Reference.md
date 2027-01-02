@@ -61,6 +61,7 @@ node --check web/connections.js
 node --check web/news.js
 node --check web/reading.js
 node --check web/moves.js
+node --check web/picture.js
 python3 build_preview.py ../Oracle-Preview.html
 ```
 

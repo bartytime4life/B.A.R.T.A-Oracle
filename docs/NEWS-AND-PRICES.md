@@ -10,6 +10,8 @@ Until you pick something, the page shows an invented example and says so.
 2. Point at the chart, or use the left and right arrow keys, to go from news to news. Press a mark to see that day's numbers and the article, where Oracle has it.
 3. **Every news day** lists the same days as bars. The shaded part is a normal day, so a bar that leaves it was unusual.
 4. **Which kind of news came with bigger moves** compares kinds that happened at least twice, such as earnings results.
+5. **Day by day** is a calendar with a square for each trading day, blue for up and red for down. Stronger colors are bigger moves, and a frame marks news. Calm and wild stretches stand out.
+6. **Who inside the company bought or sold** loads when you press **Show insiders' trades**. It marks the trades that directors, top managers and large owners made with their own shares on the open market, with a bigger dot for a bigger trade.
 
 Real prices need the Linux desktop app and your [Alpaca key](MANAGED.md#real-prices).
 
@@ -30,6 +32,8 @@ Real prices need the Linux desktop app and your [Alpaca key](MANAGED.md#real-pri
 **After the news does not mean because of the news.** Other things happen on the same day, and prices often move before the news is out. A few events a year are too few for a rule, and nothing here is a forecast or a reason to buy or sell.
 
 For a company, the news is what it reported to the SEC on Form 8-K, and articles in Reading that name it. News that only other sites had is missing, and a day with such news counts as a normal day. For the market, it is the Federal Reserve's decisions and minutes, whose own list reaches back about six months.
+
+Insiders sell for many reasons, such as taxes, a house or a plan set months before. Oracle reads the newest six reports at a time and only the company's 40 newest filings, so older trades can be missing, and the page says how many reports are unread. Grants, options, gifts and corrected reports are left out.
 
 ## Requests and privacy
 

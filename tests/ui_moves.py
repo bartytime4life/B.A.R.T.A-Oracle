@@ -46,6 +46,10 @@ def check_moves(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
         server.reading.get = lambda url, limit: statements
         server.news.year = lambda cik: year
         server.moves.prices = prices
+        trade = lambda i, n, price: {"date": str(days[i]), "shares": n, "price": price}
+        person = lambda n, **more: {"accession": str(n), "amendment": False, "url": FOLDER.format(n) + "b-index.html", "insider": {
+            "owners": [{"name": "Invented Person", "roles": ["Director"]}], "otherIssuer": False, "plan": None, "purchases": [], "sales": [], "other": [], **more}}
+        server.news._company = lambda cik: {"unread": 2, "more": False, "rows": [person(7, purchases=[trade(100, "500", "48.10")]), person(8, sales=[trade(210, "90", "51")])]}
         article = server.reading.store.keep("sec", FOLDER.format(2) + "news.htm", year[2]["accepted"], "Demo Widgets Inc.: Earnings results", "", "SEC filing", None,
                                             [["p", ["Invented words about a weak quarter."]]], {"companies": [{"cik": "0000000101", "name": "Demo Widgets Inc.", "words": "Demo Widgets"}], "topics": [], "days": [], "numbers": []})
         assert article
@@ -82,6 +86,15 @@ def check_moves(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#mvOne")).to_contain_text("Much worse than the market")  # The biggest move comes first.
             expect(p.locator("#mvOne")).to_contain_text("After five trading days, beyond the market")
             expect(p.locator("#mvKinds tbody tr").first).to_contain_text("Earnings results")
+            expect(p.locator("#mvGrid rect")).to_have_count(249)
+            expect(p.locator("#mvGrid rect.news")).to_have_count(5)
+            p.locator("#mvGrid rect.news").last.click()
+            expect(p.locator("#mvOne")).to_contain_text("Much better than the market")
+            expect(p.locator("#mvInside table")).to_have_count(0)  # Nothing is asked before it is pressed.
+            p.click("#mvAsk")
+            expect(p.locator("#mvInside")).to_contain_text("1 purchase and 1 sale")
+            expect(p.locator("#mvInside tbody tr").nth(1)).to_contain_text("$24,050")
+            expect(p.locator("#mvInside")).to_contain_text("2 reports are not read yet")
             fits("company")
             p.click('[data-action="theme"]')
             fits("company-light")
@@ -90,11 +103,11 @@ def check_moves(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             # The mouse, the keyboard and the list pick the same day.
             dot = p.locator("#mvChart circle.up").first.bounding_box()
             p.mouse.move(dot["x"] + 5, dot["y"] + 5)
-            expect(p.locator(".mvTip")).to_contain_text("Earnings results")
+            expect(p.locator("#mvChart .mvTip")).to_contain_text("Earnings results")
             p.mouse.click(dot["x"] + 5, dot["y"] + 5)
             expect(p.locator("#mvOne")).to_contain_text("Much better than the market")
             expect(p.locator("#mvBack")).to_be_disabled()
-            p.locator(".mvPlot").focus()
+            p.locator("#mvChart .mvPlot").focus()
             p.keyboard.press("ArrowRight")
             expect(p.locator("#mvOne")).to_contain_text("Leadership change")
             p.keyboard.press("ArrowRight")

@@ -7,7 +7,7 @@ Explore a forecast before its outcome, compare it with a simple baseline and pra
 **[Open the guide](docs/guide/Home.md)** · [All documents](docs/guide/Directory.md) · [Current checks](docs/VERIFICATION.md) · [Roadmap](docs/ROADMAP.md)
 
 - You can place [paper orders on real Kalshi contracts](docs/KALSHI-PAPER.md), one approval at a time, with limits, a stop button and a scoreboard.
-- You can lock forecasts before the outcome and score them, read current company filings, and [read official articles](docs/READING.md) as clean text without ads. [News and prices](docs/NEWS-AND-PRICES.md) shows what a stock did when its news came out.
+- You can lock forecasts before the outcome and score them, read current company filings, and [read official articles](docs/READING.md) as clean text without ads. [News and prices](docs/NEWS-AND-PRICES.md) shows what a stock did when its news came out, and [Big picture](docs/BIG-PICTURE.md) shows your day, your money and the AI's record at a glance.
 - You can replay many historical studies. Most end in ABSTAIN, and failed results stay visible.
 - **[Decisions](docs/MANAGED.md#decisions)** is the first page. In the Linux desktop app Oracle can do [a week's routine work](docs/MANAGED.md#weekly-work) by itself and leave each pretend order for you to approve or reject, with every step behind it in view. It has run only with stand-in prices so far.
 - You can [set up a pretend managed account](docs/MANAGED.md) with an amount, a goal and limits, get a proposed plan, approve practice orders one at a time on invented prices, or on [real ones](docs/MANAGED.md#real-prices) in the Linux desktop app, and compare the result with a plain mix and an index fund.
