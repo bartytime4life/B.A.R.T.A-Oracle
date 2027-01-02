@@ -1432,3 +1432,80 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 }
 #reProgress:empty, #auSaid:empty {position:absolute}
 #auto {margin-bottom:var(--space)}
+
+#moves, #mvBody, #moves .stack {grid-template-columns:minmax(0,1fr);min-width:0}
+#mvSaid:empty {position:absolute}
+.mvKey {gap:8px 18px;color:var(--muted);font-size:12.5px}
+.mvKey span {display:inline-flex;align-items:center;gap:7px}
+.mvKey i, .mvTip i {display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--soft);flex:none}
+.mvKey i.up {background:var(--blue);border-color:var(--blue)} .mvKey i.down {background:var(--red);border-color:var(--red)}
+.mvKey i.line, .mvTip i.line {width:16px;height:0;border:0;border-top:2px solid var(--accent);border-radius:0}
+.mvKey i.market, .mvTip i.market {border-color:var(--soft)}
+.mvPlot {position:relative;border-radius:8px;touch-action:pan-y;overflow-x:clip}
+.mvPlot svg {display:block;max-width:100%;height:auto}
+.mvPlot path {fill:none}
+.mvPlot .grid {stroke:var(--grid)} .mvPlot .zero {stroke:var(--soft);opacity:.6}
+.mvPlot text {fill:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.mvPlot .own {stroke:var(--accent);stroke-width:2;stroke-linejoin:round} .mvPlot .market {stroke:var(--soft);stroke-width:1.6;stroke-linejoin:round}
+.mvPlot .cross {stroke:var(--soft)} .mvPlot .stem {stroke:var(--muted);stroke-dasharray:3 4}
+.mvPlot circle {stroke:var(--panel);stroke-width:2} .mvPlot circle.up {fill:var(--blue)} .mvPlot circle.down {fill:var(--red)}
+.mvPlot circle.calm {fill:var(--panel);stroke:var(--muted)} .mvPlot circle.on {stroke:var(--ink);stroke-width:2.5}
+.mvTip {position:absolute;top:6px;max-width:min(250px,70%);padding:9px 12px;background:var(--layer);border:1px solid var(--line);border-radius:9px;font-size:12.5px;line-height:1.55;pointer-events:none;overflow-wrap:anywhere;box-shadow:0 6px 20px #0003}
+.mvTip i {vertical-align:middle;margin-right:6px} .mvTip hr {margin:6px 0} .mvTip[hidden] {display:none}
+.mvOne {display:grid;gap:12px;padding:16px 18px;background:var(--layer);border-radius:11px;border-left:4px solid var(--soft)}
+.mvOne.up {border-color:var(--blue)} .mvOne.down {border-color:var(--red)}
+.mvFacts {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.mvFacts small {display:block} .mvFacts strong {font-size:21px;color:var(--ink)}
+.mvRows {display:grid}
+.mvRows button {display:grid;grid-template-columns:minmax(150px,1.1fr) 2fr 62px;gap:16px;align-items:center;width:100%;padding:9px 8px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400;white-space:normal}
+.mvRows button:hover, .mvRows button[aria-pressed="true"] {background:var(--layer)}
+.mvName b {display:block;overflow-wrap:anywhere} .mvName small {color:var(--muted)}
+.mvBar {position:relative;height:30px} .mvBar i {position:absolute;top:0;bottom:0}
+.mvBar .band {background:var(--grid);opacity:.55;border-radius:4px} .mvBar .zero {left:50%;width:1px;background:var(--soft)}
+.mvBar .bar {top:9px;bottom:9px;border-radius:4px;background:var(--soft)} .mvBar .bar.up {background:var(--blue)} .mvBar .bar.down {background:var(--red)}
+.mvValue {text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+@media (max-width:640px) {.mvRows button {grid-template-columns:minmax(0,1fr) 62px;gap:4px 10px} .mvBar {grid-column:1/-1;grid-row:2;height:22px} .mvBar .bar {top:6px;bottom:6px}}
+#moves .sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#moves .stack h2 {margin-bottom:0}
+#mvKinds td, #mvKinds th {white-space:normal}
+#mvKinds table {min-width:0}
+.mvPlot circle.buy, .mvKey i.buy {fill:var(--accent);background:var(--accent);border-color:var(--accent)}
+.mvPlot .account {stroke:var(--accent);stroke-width:2.4;stroke-linejoin:round} .mvPlot .mix {stroke:var(--blue);stroke-width:1.7;stroke-linejoin:round} .mvPlot .index {stroke:var(--amber);stroke-width:1.7;stroke-linejoin:round;stroke-dasharray:5 4}
+.mvKey i.line.mix, .mvTip i.line.mix {border-color:var(--blue)} .mvKey i.line.index, .mvTip i.line.index {border-color:var(--amber);border-top-style:dashed}
+.mvPlot rect {fill:var(--grid)} .mvPlot rect.up, .mvScale i.up {fill:var(--blue);background:var(--blue)} .mvPlot rect.down, .mvScale i.down {fill:var(--red);background:var(--red)}
+.mvPlot rect.d1, .mvScale i.d1 {opacity:.25} .mvPlot rect.d2, .mvScale i.d2 {opacity:.48} .mvPlot rect.d3, .mvScale i.d3 {opacity:.74}
+.mvPlot rect.news {stroke:var(--ink);stroke-width:2;opacity:1;cursor:pointer} .mvPlot rect.news.d1 {fill-opacity:.25} .mvPlot rect.news.d2 {fill-opacity:.48} .mvPlot rect.news.d3 {fill-opacity:.74}
+.mvKey .mvScale {gap:3px} .mvKey .mvScale i {border:0;border-radius:2.5px;width:13px;height:13px} .mvKey i.news {border-radius:2.5px;border-color:var(--ink)}
+.mvPlot .luck {stroke:var(--soft);stroke-width:7;stroke-linecap:round;opacity:.35} .mvKey i.luckKey {width:7px;height:15px;border:0;border-radius:4px;background:var(--soft);opacity:.45}
+.mvOne.done {border-color:var(--accent)}
+#picture, #picture .stack {grid-template-columns:minmax(0,1fr);min-width:0} #picture .stack h2 {margin-bottom:0} #picture td, #picture th {white-space:normal}
+#piTiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+#piTiles article {display:flex;flex-direction:column;gap:6px;padding:16px 18px;min-width:0;overflow-wrap:anywhere} #piTiles p {margin:0;font-size:13px} #piTiles strong {font-size:25px;line-height:1.2;color:var(--ink)}
+#piTiles button:not(.link) {align-self:flex-start;margin-top:auto} #piTiles .link {text-align:left;white-space:normal;font-size:13px}
+#piTiles .up {color:var(--blue)} #piTiles .down {color:var(--red)}
+.piTiny {width:100%;height:38px;margin-top:auto} .piTiny path {fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+.piRight {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center} .piSquare {width:100%;max-width:430px;height:auto;display:block;margin:auto}
+@media (max-width:800px) {.piRight {grid-template-columns:minmax(0,1fr)}}
+#mvInside :is(th, td):nth-child(2) {text-align:left}
+
+#strategies, #strategies .stack {grid-template-columns:minmax(0,1fr);min-width:0} #strategies .stack h2 {margin-bottom:0}
+.stControls output {font-weight:700;color:var(--ink);margin-left:6px} .stControls input[type=range] {width:100%;accent-color:var(--accent);padding:0;margin:10px 0 6px}
+.mvPlot rect.stOver {fill:var(--red);opacity:.07} .mvPlot .stEdge {stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4} .mvPlot .stEdgeName {fill:var(--ink)}
+.mvPlot .stLine {stroke:var(--soft);stroke-width:1.5;opacity:.7} .mvPlot .stLine.on {stroke:var(--accent);stroke-width:2.6;opacity:1}
+.mvPlot circle.stEnd {fill:var(--soft);stroke:none} .mvPlot circle.stEnd.on {fill:var(--accent)} .mvPlot .stName {paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round} .mvPlot .stName.on {fill:var(--ink);font-weight:700}
+.mvPlot circle.stDot {fill:var(--panel);stroke:var(--muted)} .mvPlot circle.stDot.on, .mvKey i.stPick {fill:var(--accent);background:var(--accent);stroke:var(--panel);border-color:var(--accent)}
+#stCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+#stCards button {display:flex;flex-direction:column;align-items:stretch;gap:9px;text-align:left;white-space:normal;font-weight:400;font-size:13px;color:var(--muted);padding:16px 18px;min-width:0} #stCards b {font-size:15px;color:var(--ink)} #stCards strong {color:var(--ink);font-size:17px}
+#stCards button[aria-pressed="true"] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)} #stCards .stDoes {flex:1}
+.stShare {display:block;height:8px;border-radius:4px;background:var(--grid);overflow:hidden} .stShare i {display:block;height:100%;background:var(--accent);border-radius:4px}
+.stSteps {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;list-style:none;counter-reset:st;margin:0;padding:0} .stSteps li {counter-increment:st;background:var(--layer);border-radius:11px;padding:13px 15px} .stSteps li::before {content:counter(st);display:block;color:var(--accent);font-weight:700;margin-bottom:3px}
+.stHeld {display:grid;gap:4px} .stHeld>div {display:grid;grid-template-columns:minmax(130px,1fr) 2.4fr 92px;gap:16px;align-items:center} .stHeld b {text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:640px) {.stSteps {grid-template-columns:1fr} .stHeld>div {grid-template-columns:minmax(0,1fr) 92px;gap:2px 10px} .stHeld>div>:nth-child(2) {grid-column:1/-1;grid-row:2;margin-bottom:8px}}
+
+#odds, #odds .stack {grid-template-columns:minmax(0,1fr);min-width:0} #odds .stack h2 {margin-bottom:0} #odds p:empty {position:absolute} #odds td, #odds th {white-space:normal}
+#moNext {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px} #moNext article {display:flex;flex-direction:column;gap:6px;padding:16px 18px} #moNext p {margin:0;font-size:13px} #moNext strong {font-size:21px;line-height:1.25;color:var(--ink)}
+.moRows {display:grid} .moRows>div {display:grid;grid-template-columns:minmax(190px,1.1fr) 2fr 100px;gap:16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+@media (max-width:640px) {.moRows>div {grid-template-columns:minmax(0,1fr) 96px;gap:4px 10px} .moRows .mvBar {height:22px} .moRows .mvBar .bar {top:6px;bottom:6px}}
+.mvPlot .moEdge {stroke:var(--ink);stroke-width:2} .mvPlot rect.moLuck {fill:var(--soft);opacity:.16} .mvPlot rect.moCalm {fill:var(--soft);opacity:.8}
+.stShare.moBond i {background:var(--amber)}
+.mvPlot .moThen {stroke:var(--ink);stroke-width:2} .mvKey i.line.moThen {border-color:var(--ink)} #moBonds .mvName b {text-align:left}

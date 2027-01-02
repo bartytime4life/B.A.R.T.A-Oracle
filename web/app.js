@@ -65,6 +65,10 @@ paths.paperOrders = paths.desk;
 paths.managed = paths.allocation;
 paths.decisions = paths.shield;
 paths.arena = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8";
+paths.strategies = "M4 20V4M4 20h16M4 20C9 18 12 8 20 6M14 4v16";
+paths.odds = "M3 20h18M5 20v-4M9 20v-9M13 20V5M17 20v-7M21 20v-3";
+paths.picture = "M3 4h8v9H3zM14 4h7v5h-7zM14 12h7v8h-7zM3 16h8v4H3z";
+paths.moves = "M3 17l5-6 4 3 8-9M3 21h18M8 11a1.6 1.6 0 1 0 0-.1M12 14a1.6 1.6 0 1 0 0-.1";
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
 paths.settings = "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4";
 paths.news = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4";
@@ -73,6 +77,9 @@ paths.letter = "M4 6h16v12H4zM4 7l8 6 8-6";
 const pages = {
   decisions: "Decisions",
   managed: "Managed account",
+  picture: "Big picture",
+  strategies: "Strategies",
+  odds: "Market odds",
   letter: "Sunday letter",
   arena: "Practice arena",
   overview: "Overview",
@@ -86,6 +93,7 @@ const pages = {
   eventDesk: "Event intelligence",
   news: "News & filings",
   reading: "Reading",
+  moves: "News and prices",
   cpi: "CPI forecast lab",
   forward: "Forecast journal",
   health: "System health",
@@ -280,8 +288,8 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const ARCHIVE = "Research archive";
 const groups = {
-  "Your money": ["decisions", "managed", "letter"],
-  "Markets": ["reading", "overview", "news", "kalshi", "paperOrders"],
+  "Your money": ["decisions", "picture", "strategies", "odds", "managed", "letter"],
+  "Markets": ["reading", "moves", "overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["arena", "forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections", "settings"],
   "Practice tools": ["wealth", "lab", "replay", "desk", "council"],
@@ -294,7 +302,7 @@ const groups = {
 };
 const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
 // The pages most people need. "ask" opens the question box. Oracle remembers if the owner prefers the full menu.
-const SHORT = ["decisions", "managed", "reading", "ask", "arena", "settings"];
+const SHORT = ["decisions", "picture", "strategies", "odds", "managed", "reading", "moves", "ask", "arena", "settings"];
 let fullMenu = document.body.dataset.menu !== "short", menuSearch = "";
 function frame() {
   const list = (keys) =>
@@ -355,7 +363,7 @@ function frameTop() {
   $(".foot").innerHTML =
     `<div><span class="row green">${ico("shield")} Research and paper</span><small>${connected ? "Local database" : "Offline preview"} · Real orders off</small></div>`;
   $("#top").innerHTML =
-    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "letter", "arena", "kalshi", "paperOrders", "news", "reading", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
+    `${icon("menu", "menu", "Navigation")}<div class="crumb"><span>${esc(groupOf(page))}</span>${ico("right")}<b>${pages[page]}</b></div><div class="actions">${button("ask", `${ico("star")} Ask Oracle <kbd>Ctrl K</kbd>`, "ask")}${icon("theme", document.documentElement.classList.contains("light") ? "moon" : "sun", "Switch theme")}${["decisions", "managed", "letter", "arena", "kalshi", "paperOrders", "news", "reading", "moves", "odds", "picture", "eventDesk", "cpi", "forward", "health", "connections", "settings"].includes(page) ? "" : icon("export", "download", "Export report")}</div>`;
 }
 function spark(data, c, id) {
   const min = Math.min(...data),
@@ -2192,6 +2200,10 @@ async function navigate(key, top = true) {
     arena,
     news: newsPage,
     reading,
+    moves,
+    picture,
+    strategies: strategyPage,
+    odds: oddsPage,
     forward: forwardLab,
     health: systemHealth,
     connections: connectionsPage,

@@ -43,6 +43,7 @@ Fixed rules pick out companies, topics, dates and numbers, each with the words t
 |---|---|
 | Decisions | **Worth reading**: at most three unopened articles from the last seven days. Federal Reserve decisions come first, then companies you follow. |
 | News & filings | Articles about the selected company, beside its filings |
+| [News and prices](NEWS-AND-PRICES.md) | A mark on the price chart for each article that names the company |
 | Ask Oracle | Titles, dates and links for questions such as "What did the Fed say in December?" |
 | Look back | Only articles Oracle had already received by that evening |
 

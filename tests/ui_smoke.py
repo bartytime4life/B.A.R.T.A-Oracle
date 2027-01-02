@@ -12,6 +12,10 @@ from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
 from ui_dreams import check_arena, check_records
+from ui_moves import check_moves
+from ui_odds import check_odds
+from ui_picture import check_picture
+from ui_strategies import check_strategies
 from ui_reading import check_reading
 from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 
@@ -2150,6 +2154,10 @@ if __name__=='__main__':
             check_arena(b)
             check_records(b)
             check_reading(b)
+            check_moves(b)
+            check_picture(b)
+            check_strategies(b)
+            check_odds(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'

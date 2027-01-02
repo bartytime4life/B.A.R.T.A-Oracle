@@ -160,6 +160,28 @@ def look(get, first, now) -> dict:
         raise Failure("response") from None
 
 
+def history(get, symbols, now, days=372) -> dict:
+    """A year or so of closing prices for the owner's charts, with splits and dividends already worked in. Only finished sessions."""
+    if not 1 <= len(symbols) <= 2 or not all(re.fullmatch(r"[A-Z][A-Z0-9]{0,5}(\.[A-Z]{1,2})?", s) for s in symbols):
+        raise Failure("response")
+    until = datetime.fromtimestamp(now - 16 * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        data = get("/v2/stocks/bars", symbols=",".join(symbols), timeframe="1Day", start=str(market.new_york_day(now) - timedelta(days=days)), end=until,
+                   adjustment="all", feed="sip", currency="USD", limit=1000)
+        if data.get("next_page_token"):
+            raise Failure("response")
+        rows = {}
+        for name in symbols:
+            found = [(market.new_york_day(_seconds(bar["t"])), number(bar["c"])) for bar in data["bars"].get(name) or ()]
+            days = [day for day, _ in found]
+            if days != sorted(set(days)) or not all(price > 0 for _, price in found):
+                raise Failure("response")
+            rows[name] = [[str(day), float(price)] for day, price in found if market.session(day) and now >= market.stamp(day, market.closing(day)) + SETTLED]
+        return rows
+    except (KeyError, TypeError, AttributeError, ValueError, ArithmeticError, InvalidOperation):
+        raise Failure("response") from None
+
+
 def verify():
     """One small request, to learn whether Alpaca accepts the key. It returns no price."""
     if type(getter(KEY.read())("/v2/stocks/snapshots", symbols=FUNDS["us"], feed="iex").get(FUNDS["us"])) is not dict:
@@ -169,5 +191,7 @@ def verify():
 if __name__ == "__main__":
     raise SystemExit(run({
         "status": KEY.status, "remove": KEY.remove, "verify": verify,
+        "history": lambda *symbols: history(getter(KEY.read()), symbols, int(time.time())),
+        "longer": lambda *symbols: history(getter(KEY.read()), symbols, int(time.time()), 480),
         "look": lambda first: look(getter(KEY.read()), None if first == "new" else date.fromisoformat(first),
                                    int(time.time()))}, ERRORS))

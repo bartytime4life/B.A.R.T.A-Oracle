@@ -68,7 +68,7 @@ The menu had 43 pages in six groups, most of them finished studies. Proposed ord
 
 No page, study or failed result is removed.
 
-Since January 2, 2027 the menu starts short: Decisions, Managed account, [Reading](READING.md), Ask Oracle, Practice arena and Settings. Everything else is under **All pages**, which has a search box. **Show the full menu** brings the groups above back, and Oracle remembers the choice.
+Since January 2, 2027 the menu starts short: Decisions, [Big picture](BIG-PICTURE.md), [Strategies](STRATEGIES.md), [Market odds](MARKET-ODDS.md), Managed account, [Reading](READING.md), [News and prices](NEWS-AND-PRICES.md), Ask Oracle, Practice arena and Settings. Everything else is under **All pages**, which has a search box. **Show the full menu** brings the groups above back, and Oracle remembers the choice.
 
 ## Lines that do not move
 
