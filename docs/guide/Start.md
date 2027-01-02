@@ -9,7 +9,7 @@ For Ubuntu 26.04 and similar desktops with Python 3.12 or newer. You need no ter
 3. Open **B.A.R.T.A Oracle** from the app menu. If Oracle finds records from before, it asks whether to use them. They stay in their folder.
 4. The first page, **Decisions**, lists what is still missing, such as the two keys, Ollama or the AI model, with a button for each step you can do there.
 
-This was tested on Ubuntu 24.04. Opening the file by double-click on a real Ubuntu 26.04 desktop is not tested yet. If nothing offers to install it, use the command under [For developers](#for-developers).
+This was tested on Ubuntu 24.04. Opening the file by double-click on a real Ubuntu 26.04 desktop is not tested yet, and sources disagree about it. Ubuntu's [notes for 26.04](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/) say App Center can install such files. [One guide](https://linuxconfig.org/ubuntu-26-04-no-app-deb-files) reports the message "No app installed for Debian package files" instead. Both were read on January 1, 2027. If that happens, right-click the file and look for **App Center** under **Open With**. If nothing offers to install it, use the command under [For developers](#for-developers).
 
 ### Update
 
