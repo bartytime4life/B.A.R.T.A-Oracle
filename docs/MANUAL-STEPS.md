@@ -19,6 +19,20 @@ In a normal week the managed account asks for one thing: **Approve** or **Reject
 | Press **Update** when a new version is ready | Oracle never changes its own program without you. |
 | Publish a version on GitHub (project owner) | GitHub prepares a draft after every check passed. Only the owner makes it public. |
 
+**Settings** lists everything Oracle does by itself, with what it contacts and when it runs next.
+
+## Steps for five common jobs
+
+Presses and typed fields, counted on January 2, 2027, with Oracle open on **Decisions**. Creating accounts on other sites is not counted.
+
+| Job | Before | Now | What changed |
+|---|---|---|---|
+| First setup, to the first prepared order | 11 | 11 | Only keys, decisions and locks are left, and these stay yours |
+| Monday: see what Oracle wants and decide | 1 for each order | 1 for each order | Nothing. One decision for each order is the point |
+| "What happened today that matters to me?" | 4 to see it | 0 with morning loading, or 2 without | **Worth reading** on Decisions, one **Refresh** for every source |
+| Follow a new company | 4, and you needed its ticker | 3, by name | **Follow a company** on Reading. Its filings load by themselves |
+| Find out why Oracle did something | 0 for a waiting order, 2 for a past one | The same | What Oracle last did is now one line near the top of Decisions |
+
 ## File pickers
 
 | Page | File | What was decided |
@@ -39,7 +53,8 @@ None of these feeds a decision in the managed account.
 | Managed account | Check prices, ask the AI, make a plan, write an order | Now automatic with weekly work. The buttons stay for doing it yourself and for the invented account. |
 | Kalshi markets | Load markets, show balance | A balance may appear only when you ask for it. |
 | Kalshi paper orders | Write orders, check results | It is a separate test with its own locked rules. |
-| News & filings | Refresh companies and reports | It contacts the SEC with your contact details, so it waits for you. The announcements the AI reads load by themselves. |
+| News & filings | Refresh companies and reports | It contacts the SEC with your contact details, so it waits for you. |
+| Reading | Press Refresh, or turn on morning loading once | It contacts sites, and the SEC with your contact details, so the first yes is yours. |
 | Forecast center | Check sources once | The weather study has its own timer. The button is only an extra check. |
 | Forecast journal, CPI lab, Event intelligence | Type a forecast or choose dates | They record your own forecasts or replay finished studies. |
 | Practice tools and research archive | Change settings | They are for experiments. No study or failed result was removed. |

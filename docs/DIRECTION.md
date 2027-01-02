@@ -68,6 +68,8 @@ The menu had 43 pages in six groups, most of them finished studies. Proposed ord
 
 No page, study or failed result is removed.
 
+Since January 2, 2027 the menu starts short: Decisions, Managed account, [Reading](READING.md), Ask Oracle, Practice arena and Settings. Everything else is under **All pages**, which has a search box. **Show the full menu** brings the groups above back, and Oracle remembers the choice.
+
 ## Lines that do not move
 
 - Existing studies stay sealed from January 2016 onward. The managed account uses current data under its own rules and never scores or retunes an old study.

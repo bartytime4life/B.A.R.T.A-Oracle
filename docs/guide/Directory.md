@@ -40,6 +40,7 @@
 - [Distress radar · research release 25](../LIQUIDITY.md)
 - [Managed account](../MANAGED.md)
 - [News and filings](../NEWS.md)
+- [Reading](../READING.md)
 - [Phase 57 · Forecast operations](../OPERATIONS57.md)
 - [Payroll replay · Phase 30C-1](../PAYROLL.md)
 - [Physical economy · freight pilot](../PHYSICAL-ECONOMY.md)

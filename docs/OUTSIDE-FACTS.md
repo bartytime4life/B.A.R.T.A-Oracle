@@ -25,7 +25,9 @@ Nothing re-reads these pages automatically. When a fact changes, correct this pa
 | Alpaca customer agreement, version V26.2026.07: market data may not be reproduced, passed on, sold or used commercially. No AI rule in the pages that could be read | [Managed account](MANAGED.md) | [Alpaca customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) | January 1, 2027 | April 1, 2027 |
 | FINRA website terms, November 9, 2023: reading by a program, building a database and AI use are barred. Short interest would need FINRA's own data service and credentials | [Sources](SOURCES.md) | [FINRA terms of use](https://www.finra.org/terms-of-use) | January 1, 2027 | Before any FINRA reader is built |
 | FINRA data service: public credentials cost $0 a month. Individual accounts are for personal or non-commercial use. Equity data terms last updated December 20, 2022 | [Sources](SOURCES.md) | [Fees](https://developer.finra.org/fees), [equity data terms](https://developer.finra.org/specific-terms-equity-data) | January 1, 2027 | Before any FINRA reader is built |
-| TechCrunch feed: show items as provided, with the source named and a link to the full article | [News and filings](NEWS.md) | [TechCrunch feed terms](https://techcrunch.com/rss-terms-of-use) | January 1, 2027 | July 1, 2027 |
+| TechCrunch feed: show items as provided, with the source named and a link to the full article | [Reading](READING.md) | [TechCrunch feed terms](https://techcrunch.com/rss-terms-of-use) | January 1, 2027 | July 1, 2027 |
+| Federal Reserve Board and Energy Information Administration: text is in the public domain unless marked otherwise. Both ask for credit | [Reading](READING.md), `reading_sources.py` | [Board](https://www.federalreserve.gov/disclaimer.htm), [EIA](https://www.eia.gov/about/copyrights_reuse.php) | January 2, 2027 | January 2, 2028 |
+| SEC: information on its site may be copied, and it asks to be cited | [Reading](READING.md) | [SEC site information](https://www.sec.gov/privacy) | January 2, 2027 (stored copy) | January 2, 2028 |
 
 ## Rules and services
 
@@ -46,4 +48,5 @@ Nothing re-reads these pages automatically. When a fact changes, correct this pa
 - What the old Kalshi address answers after January 14, 2027. The changelog does not say.
 - Whether the government revises weekly fuel prices after it publishes them. Its method page and its questions page do not say.
 - Terms of use for the weekly unemployment claims page. None were found on it.
+- Whether the Energy Information Administration lets Oracle read its articles. It refused a test computer on January 2, 2027.
 - How Android's browser treats an 8 MB saved page with scripts. Guides say a single file "usually shows up fine". Not tried.
