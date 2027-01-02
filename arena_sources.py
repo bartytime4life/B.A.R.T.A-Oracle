@@ -68,7 +68,7 @@ def gasoline(page, today) -> list:
     released = re.search(r"(?<!Next )Release Date: (\d{1,2})/(\d{1,2})/(\d{4})<", page)
     need(released)
     found = []
-    for year, month, cells in re.findall(r"<td class='B6'>(?:&nbsp;|\s)*(\d{4})-([A-Z][a-z]{2})</td>(.*?)</tr>", page, re.S)[-5:]:
+    for year, month, cells in re.findall(r"<td class='B6'>(?:&nbsp;|\s)*(\d{4})-([A-Z][a-z]{2})</td>(.*?)</tr>", page, re.S)[-4:]:  # Ten weeks touch four months at most.
         number = [name[:3].title() for name in MONTHS].index(month) + 1
         texts = [re.sub(r"&nbsp;|\s", "", c) for c in re.findall(r"<td class='B[35]'>(.*?)</td>", cells, re.S)]
         need(len(texts) == 10)
