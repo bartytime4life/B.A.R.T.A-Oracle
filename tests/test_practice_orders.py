@@ -348,6 +348,42 @@ class PracticeTests(Case):
         with self.assertRaisesRegex(ValueError, "off"):
             self.check()
 
+    def test_an_order_left_open_is_never_forgotten(self):
+        self.on()
+        self.broker.fills = 0
+        number, _ = self.approved()
+        self.broker.down = True
+        self.practice.dispatch("practiceSwitch", {"on": False})
+        self.assertEqual(self.practice.status()["left"], 1)
+        with self.assertRaises(ValueError):  # Connecting again would forget it.
+            self.on()
+        found = self.practice.after("managedStop", {"stopped": True}, self.desk.dispatch("managedStop", {"stopped": True}))
+        self.assertEqual(found["practice"]["problem"], ao.ERRORS["network"])
+        self.broker.down = False
+        self.practice.after("managedStop", {"stopped": True}, self.desk.dispatch("managedStop", {"stopped": True}))
+        self.assertEqual([o["status"] for o in self.broker.orders.values()], ["canceled"])
+        self.assertEqual((self.practice.status()["left"], self.on()["on"]), (0, True))
+
+    def test_connecting_again_cancels_what_was_left(self):
+        self.on()
+        self.broker.fills = 0
+        self.approved()
+        self.broker.down = True
+        self.practice.dispatch("practiceSwitch", {"on": False})
+        self.broker.down = False
+        self.assertTrue(self.on()["on"])
+        self.assertEqual([o["status"] for o in self.broker.orders.values()], ["canceled"])
+
+    def test_an_order_alpaca_never_got_does_not_block_a_new_start(self):
+        self.on()
+        self.broker.lose = "before"
+        self.approved()
+        self.practice.dispatch("practiceSwitch", {"on": False})
+        with self.assertRaises(ValueError):
+            self.on()
+        self.now += 61
+        self.assertTrue(self.on()["on"])
+
     def test_a_damaged_file_never_undoes_an_approval(self):
         self.on()
         self.practice.path.write_bytes(b"not a database, and long enough to be noticed as one" * 20)

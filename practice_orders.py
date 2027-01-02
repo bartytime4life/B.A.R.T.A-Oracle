@@ -16,6 +16,7 @@ import threading
 import time
 
 from alpaca_orders import ERRORS
+import stock_feed
 import stock_prices as market
 
 NAME = "alpaca-practice.sqlite3"
@@ -39,9 +40,10 @@ class Practice:
     FIELDS = {"practice": set(), "practiceSwitch": {"on"}, "practiceCheck": set(), "practiceSend": {"id"}, "practiceCancel": {"id"}}
     ACTIONS = frozenset(FIELDS)
 
-    def __init__(self, home, ledger, ask):
+    def __init__(self, home, ledger, ask=None, env=dict):
         """`ledger()` is the managed account as the page sees it. `ask(command, *args)` runs the helper once."""
-        self.path, self._ledger, self._ask = Path(home) / NAME, ledger, ask
+        self.path, self._ledger = Path(home) / NAME, ledger
+        self._ask = ask or (lambda *command: stock_feed.ask("alpaca_orders", *command, env=env()))
         self._lock = threading.RLock()
 
     # The notes. Each is added and never changed.
@@ -109,7 +111,7 @@ class Practice:
     def status(self) -> dict:
         s, ledger = self._state(), self._ledger()
         expected = self._expected(s) if s["on"] else {}
-        return {"on": s["on"], "since": s["since"], "paused": s["paused"], "checked": s["checked"],
+        return {"on": s["on"], "left": self._left(), "since": s["since"], "paused": s["paused"], "checked": s["checked"],
                 "holdings": [{"fund": f, "oracle": next((p["shares"] for p in ledger["positions"] if p["fund"] == f), 0),
                               "expected": str(n), "alpaca": s["held"][f]} for f, n in expected.items()],
                 "cash": s["cash"] if s["on"] else None, "open": market.is_open(_now()),
@@ -171,9 +173,20 @@ class Practice:
     def _cancel(self, number):
         order = self._state()["orders"].get(number)
         _need(order is not None and order["state"] in WAITING, "This order is over at Alpaca.")
-        self._answer(number, self._ask("cancel", order["name"]))
+        try:
+            found = self._ask("cancel", order["name"])
+        except ValueError as problem:
+            if str(problem) != ERRORS["missing"] or _now() - order["sent"] < LATE:
+                raise
+            self._note("problem", id=number, state="unsent", note="Alpaca never got this order.")
+            return
+        self._answer(number, found)
+
+    def _left(self) -> int:
+        return sum(o["state"] in WAITING for o in self._state()["orders"].values())
 
     def _cancel_all(self) -> str:
+        """Also after the connection was turned off, because an order Alpaca still has can be filled without it."""
         problem = ""
         for o in list(self._state()["orders"].values()):
             if o["state"] in WAITING:
@@ -192,7 +205,7 @@ class Practice:
         state = None
         try:
             with self._lock:
-                if not self._state()["on"]:
+                if not self._state()["on"] and not (action == "managedStop" and self._left()):
                     return result
                 if action == "managedStop":
                     said = self._cancel_all() if payload["stopped"] else ""
@@ -217,15 +230,17 @@ class Practice:
                     if p["on"]:
                         _need(not on or self._state()["paused"], "The connection is already on.")
                         _need(self._ledger()["setup"] is not None, "Set up the real-price account first.")
-                        if on:
-                            note = self._cancel_all()
-                            _need(not note, note)
+                        # A new start forgets the old orders, so none of them may still be open.
+                        note = self._cancel_all()
+                        _need(not note, note)
+                        _need(not self._left(), "An earlier order is still open at Alpaca. Try again in a moment.")
                         found = self._ask("look")
                         _need(found["ready"], ERRORS["blocked"])
                         self._note("on", mark=found["mark"], held=found["held"], cash=found["cash"])
-                    elif on:
+                    else:
                         note = self._cancel_all()  # Turning it off always works, even when Alpaca cannot be reached.
-                        self._note("off")
+                        if on:
+                            self._note("off")
                 elif action != "practice":
                     _need(on, "The connection is off.")
                     if action == "practiceCheck":

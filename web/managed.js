@@ -362,7 +362,8 @@ function managed() {
     const steps = `<ol class="maFlow"><li><b>You approve</b><small>One order at a time</small></li><li><b>Oracle’s record</b><small>Keeps the score</small></li><li class="${d.on ? d.paused ? "bad" : "on" : ""}"><b>Alpaca</b><small>${d.on ? d.paused ? "On hold" : "Gets the same order" : "Not connected"}</small></li></ol>`;
     if (!d.on) return `<div class="split"><h2>Alpaca practice account</h2>${tag("Off")}</div>${steps}
       <p>Connect it, and each order you approve here is also placed at Alpaca with pretend money. Nothing is sent without your approval, and the connection cannot reach a real-money account.</p>${note}
-      <div>${act("on", "Connect", "primary")}</div>`;
+      ${d.left ? `<div class="note red">${d.left === 1 ? "One order" : d.left + " orders"} may still be open at Alpaca and could be filled. Oracle asks Alpaca to cancel before it connects again.</div>` : ""}
+      <div class="row">${act("on", "Connect", "primary")}${d.left ? act("off", "Cancel what is still open") : ""}</div>`;
     const words = { buy: "Buy", sell: "Sell" }, count = n => num(Number(n), Number.isInteger(Number(n)) ? 0 : 3);
     return `<div class="split"><h2>Alpaca practice account</h2>${d.paused ? tag("On hold", "red") : tag("Connected", "glow")}</div>${steps}
       ${d.paused ? `<div class="note red">${esc(d.paused)}</div>` : ""}${note}

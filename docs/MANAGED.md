@@ -43,7 +43,7 @@ These were picked because they are broad and a share costs under about $100, so 
 - **Market closed.** Oracle shows the last closing price from all US exchanges, about 20 minutes after the close. Nothing can fill on it.
 - **Refused prices.** Oracle saves nothing if a price is missing, over a minute old, ahead of your clock, or has a gap over 1%. The free plan does not say outright that a fund is halted. Oracle relies on these checks instead.
 - **Dividends and splits** come from Alpaca too, which [does not promise when they appear](https://docs.alpaca.markets/us/reference/corporateactions-1). A dividend reported after another one for the same fund and day is missed. A merger into another fund or a new ticker stops price checks until Oracle is updated.
-- **Requests.** Oracle asks when you press a button, and once a day if you turned on the [weekly work](#weekly-work). For prices it contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account. Only the [practice connection](#alpacas-practice-account) below sends orders.
+- **Requests.** Oracle asks when you press a button, and once a day if you turned on the [weekly work](#weekly-work). It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account.
 - **What is saved.** Only the prices each check used, in `stock-real-prices.sqlite3` and any backups you make. Alpaca's [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) and [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) limit prices to personal use. Do not publish or share them.
 
 ### Alpaca's practice account
@@ -54,11 +54,11 @@ With **Real prices**, Oracle can also place the orders you approve in Alpaca's p
 2. Choose **Approve paper order**. Oracle fills it in its own record first.
 3. Oracle places the same order at Alpaca, for the shares its own record filled, with your limit price, for that day only.
 
-- **Practice only.** It contacts only `paper-api.alpaca.markets` and uses the practice key you already saved. Oracle has no address for real-money orders.
+- **Practice only.** This is the one exception to the requests listed above. It contacts only `paper-api.alpaca.markets` and uses the practice key you already saved. Oracle has no address for real-money orders.
 - **Never twice.** Each order has its own name at Alpaca and is noted before it is sent. If a reply is lost, Oracle asks Alpaca about that name instead of sending again. If Alpaca never got the order, **Send it now** appears, until the market closes that day.
 - **Never short.** Oracle does not sell more than the practice account holds. Shares you held in Oracle before you connected are not at Alpaca, so selling those is refused there and stays in Oracle's record only.
 - **Differences stop it.** Once no order is open, Oracle compares Alpaca's shares with what Alpaca held when you connected, plus what it filled since. If they differ, for example after a trade you made on Alpaca's site or a share split, nothing more is sent until you choose **Start the connection again**.
-- **Stop and disconnect.** **Stop account** and **Disconnect** both ask Alpaca to cancel whatever is still open. An order can fill just before that. If Alpaca cannot be reached, Oracle says so, and the order may stay open until the market closes.
+- **Stop and disconnect.** **Stop account** and **Disconnect** both ask Alpaca to cancel whatever is still open. An order can fill just before that. If Alpaca cannot be reached, Oracle says so and keeps the order on its list. It asks again on the next **Stop account**, and connects again only once nothing is left open.
 - **Oracle's record keeps the score.** Alpaca's practice service [leaves out dividends, fees and the number of shares on offer](https://docs.alpaca.markets/us/docs/paper-trading), and fills part of an order at random about 1 time in 10. The two results will not be equal.
 
 Notes about these orders are saved in `alpaca-practice.sqlite3`. They hold no key. They are not part of Oracle's backups, because Alpaca has its own list of the orders. The AI never sees any of this.

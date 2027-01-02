@@ -11,8 +11,8 @@ from stock_public import Public
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
-from ui_dreams import check_arena, check_records
 from ui_practice import check_practice
+from ui_dreams import check_arena, check_records
 from ui_reading import check_reading
 from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 

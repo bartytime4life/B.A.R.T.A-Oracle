@@ -1430,9 +1430,6 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .apSaid:empty {
   display: none;
 }
-#reProgress:empty, #auSaid:empty {position:absolute}
-#auto {margin-bottom:var(--space)}
-
 /* The connection to Alpaca's practice account */
 .maFlow{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;list-style:none;margin:0;padding:0}
 .maFlow li{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}
@@ -1450,3 +1447,5 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .maFill{display:inline-block;vertical-align:middle;width:64px;height:6px;border-radius:3px;background:var(--line);margin-right:8px;overflow:hidden}
 .maFill i{display:block;height:100%;background:var(--accent)}
 @media(max-width:600px){.maFlow{grid-template-columns:1fr;gap:16px}.maFlow li+li::before{left:20px;top:-17px;width:0;height:16px;border-top:0;border-left:2px solid var(--line)}}
+#reProgress:empty, #auSaid:empty {position:absolute}
+#auto {margin-bottom:var(--space)}
