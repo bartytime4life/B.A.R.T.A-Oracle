@@ -63,6 +63,7 @@ node --check web/reading.js
 node --check web/moves.js
 node --check web/picture.js
 node --check web/strategies.js
+node --check web/odds.js
 python3 build_preview.py ../Oracle-Preview.html
 ```
 

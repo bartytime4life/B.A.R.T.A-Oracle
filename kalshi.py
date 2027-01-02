@@ -15,6 +15,8 @@ SERIES_URL = "https://external-api-read.kalshi.com/trade-api/v2/series"
 PAGE_SIZE = 500
 MAX_PAGES = 3
 MAX_BYTES = 2 * 1024 * 1024
+CANDLE_BYTES = 8 * 1024 * 1024
+CANDLE_MARKETS, CANDLES = 100, 10_000  # The most Kalshi gives in one reply
 DEPTH = 5
 DOLLAR = 10_000  # Prices in $0.0001 units. Never round to a whole cent.
 SERIES = re.compile(r"[A-Z0-9][A-Z0-9_-]{0,63}")
@@ -45,14 +47,14 @@ def _unique(pairs):
     return obj
 
 
-def _get(url: str) -> dict:
+def _get(url: str, most: int = MAX_BYTES) -> dict:
     req = request.Request(url, method="GET", headers={
         "Accept": "application/json", "User-Agent": "BARTA-Oracle/1.0"})
     with request.build_opener(_NoRedirect()).open(req, timeout=8) as response:
         _check(response.status == 200 and response.geturl() == url and
                response.headers.get_content_type() == "application/json")
-        data = response.read(MAX_BYTES + 1)
-    _check(0 < len(data) <= MAX_BYTES)
+        data = response.read(most + 1)
+    _check(0 < len(data) <= most)
     obj = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
     _check(type(obj) is dict)
     return obj
@@ -214,6 +216,33 @@ def _result(ticker: str) -> dict:
     return {"ticker": ticker, "status": status, "value": value}
 
 
+def _chance(value) -> float | None:
+    """A past price in dollars, or None where there was none."""
+    if value is None:
+        return None
+    _check(isinstance(value, str) and re.fullmatch(r"[01](?:\.[0-9]{1,6})?", value) and float(value) <= 1)
+    return float(value)
+
+
+def _past(asked) -> dict:
+    """Past bids and asks by contract: [end of the period, Yes bid, Yes ask], oldest first."""
+    tickers, start, end, minutes = asked
+    page = _get(MARKETS + "/candlesticks?" + parse.urlencode(
+        {"market_tickers": ",".join(tickers), "start_ts": start, "end_ts": end, "period_interval": minutes}), CANDLE_BYTES)
+    _check(type(page["markets"]) is list)
+    found = {}
+    for market in page["markets"]:
+        ticker, rows = market["market_ticker"], []
+        _check(ticker in tickers and ticker not in found and type(market["candlesticks"]) is list)
+        for candle in market["candlesticks"]:
+            at = candle["end_period_ts"]
+            _check(type(at) is int and start <= at <= end + 60 * minutes and (not rows or at > rows[-1][0]))
+            if at <= end:  # A later one is not over yet.
+                rows.append([at, _chance(candle["yes_bid"]["close_dollars"]), _chance(candle["yes_ask"]["close_dollars"])])
+        found[ticker] = rows
+    return found
+
+
 class KalshiReader:
     """One request at a time per server. Never retry in the background."""
 
@@ -244,6 +273,14 @@ class KalshiReader:
             raise ValueError("Invalid Kalshi ticker.")
         return self._run(_series, series)
 
+    def past(self, tickers, start: int, end: int, minutes: int) -> dict:
+        """Past prices for the owner's screen. They are never saved."""
+        if (not 1 <= len(tickers) <= CANDLE_MARKETS or len(set(tickers)) != len(tickers) or minutes not in (60, 1440)
+                or not all(isinstance(t, str) and TICKER.fullmatch(t) for t in tickers)
+                or not 0 < (end - start) // (60 * minutes) * len(tickers) <= CANDLES):
+            raise ValueError("Too many past prices at once.")
+        return self._run(_past, (tickers, start, end, minutes))
+
     def result(self, ticker: str) -> dict:
         return self._contract(_result, ticker)
 
@@ -252,7 +289,7 @@ class KalshiReader:
             raise ValueError("Invalid Kalshi ticker.")
         return self._run(fetch, ticker)
 
-    def _run(self, fetch, value: str) -> dict:
+    def _run(self, fetch, value) -> dict:
         if not self._lock.acquire(blocking=False):
             raise Unavailable("A Kalshi request is already in progress.")
         try:

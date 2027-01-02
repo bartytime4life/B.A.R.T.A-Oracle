@@ -37,6 +37,7 @@
 - [Kalshi paper orders](../KALSHI-PAPER.md)
 - [New York high contracts and the weather forecast](../KALSHI-WEATHER.md)
 - [Kalshi markets in Oracle](../KALSHI.md)
+- [Market odds](../MARKET-ODDS.md)
 - [Distress radar · research release 25](../LIQUIDITY.md)
 - [Big picture](../BIG-PICTURE.md)
 - [Strategies](../STRATEGIES.md)

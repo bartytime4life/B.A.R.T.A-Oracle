@@ -1501,3 +1501,11 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .stSteps {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;list-style:none;counter-reset:st;margin:0;padding:0} .stSteps li {counter-increment:st;background:var(--layer);border-radius:11px;padding:13px 15px} .stSteps li::before {content:counter(st);display:block;color:var(--accent);font-weight:700;margin-bottom:3px}
 .stHeld {display:grid;gap:4px} .stHeld>div {display:grid;grid-template-columns:minmax(130px,1fr) 2.4fr 92px;gap:16px;align-items:center} .stHeld b {text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:640px) {.stSteps {grid-template-columns:1fr} .stHeld>div {grid-template-columns:minmax(0,1fr) 92px;gap:2px 10px} .stHeld>div>:nth-child(2) {grid-column:1/-1;grid-row:2;margin-bottom:8px}}
+
+#odds, #odds .stack {grid-template-columns:minmax(0,1fr);min-width:0} #odds .stack h2 {margin-bottom:0} #odds p:empty {position:absolute} #odds td, #odds th {white-space:normal}
+#moNext {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px} #moNext article {display:flex;flex-direction:column;gap:6px;padding:16px 18px} #moNext p {margin:0;font-size:13px} #moNext strong {font-size:21px;line-height:1.25;color:var(--ink)}
+.moRows {display:grid} .moRows>div {display:grid;grid-template-columns:minmax(190px,1.1fr) 2fr 100px;gap:16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+@media (max-width:640px) {.moRows>div {grid-template-columns:minmax(0,1fr) 96px;gap:4px 10px} .moRows .mvBar {height:22px} .moRows .mvBar .bar {top:6px;bottom:6px}}
+.mvPlot .moEdge {stroke:var(--ink);stroke-width:2} .mvPlot rect.moLuck {fill:var(--soft);opacity:.16} .mvPlot rect.moCalm {fill:var(--soft);opacity:.8}
+.stShare.moBond i {background:var(--amber)}
+.mvPlot .moThen {stroke:var(--ink);stroke-width:2} .mvKey i.line.moThen {border-color:var(--ink)} #moBonds .mvName b {text-align:left}

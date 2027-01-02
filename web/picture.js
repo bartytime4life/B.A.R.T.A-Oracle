@@ -97,6 +97,12 @@ function picture() {
     tile("market", "The market", `<span class="${tone(change)}">${percent(change)}</span>`, `S&amp;P 500 fund at the close on ${date(last[0])}`, tiny(closes, "soft"));
   }
 
+  function odds() {  // Only what the Market odds page already loaded. This tile asks nobody.
+    const d = oddsMemory.data, f = d && oddsLean(d);
+    tile("odds", "Market odds", !f ? "Not loaded" : f.lean === null ? "Not sure" : f.lean < 0 ? "Toward a downturn" : f.lean > 0 ? "Toward an upturn" : "No lean",
+      f ? `${f.down} of ${f.read} signs point down and ${f.up} up, from Kalshi’s prices over 30 days` : "", button("go:odds", "Open Market odds"));
+  }
+
   function account(d) {
     const line = d.compare.rows.account.line, now = line.at(-1), last = line.length > 1 ? now - line.at(-2) : 0;
     tile("account", d.example ? "Your account · invented example" : "Your pretend account", cash(now), line.length > 1 ? `<span class="${tone(last)}">${plus(last)}</span> since the last price check` : "Its first prices are saved", tiny(line.slice(-30), "accent"));
@@ -106,6 +112,7 @@ function picture() {
     if (!desktop) return;
     tile("needs", "Needs you", "…");
     market();
+    odds();
     tile("next", "Oracle’s next step", "…");
     tile("read", "Worth reading", "…");
     api("needs").then(d => {

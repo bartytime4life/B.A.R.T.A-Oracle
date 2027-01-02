@@ -30,6 +30,7 @@ from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from looking_back import LookingBack
 from moves import Moves
+from odds import Odds
 from news import NewsDesk, Unavailable as NewsUnavailable
 from evening import Evening
 from needs import NAMES, Needs
@@ -66,6 +67,7 @@ STATIC = {
     "/reading.js": "reading.js",
     "/moves.js": "moves.js",
     "/strategies.js": "strategies.js",
+    "/odds.js": "odds.js",
     "/picture.js": "picture.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
@@ -303,6 +305,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.automatic.dispatch(action, payload)
             elif action in Strategies.ACTIONS:
                 result = self.server.strategies.dispatch(action, payload)
+            elif action in Odds.ACTIONS:
+                result = self.server.odds.dispatch(action, payload)
             elif action in Moves.ACTIONS:
                 result = self.server.moves.dispatch(action, payload)
             elif action in Reading.ACTIONS:
@@ -427,6 +431,7 @@ class OracleServer(ThreadingHTTPServer):
             self.reading = Reading(self.fleet_home, self.news, self._occupied, ai=read_article)
             self.strategies = Strategies((lambda symbols: history(symbols, helper_env, longer=True)) if kalshi_balance is True else None)
             self.moves = Moves(self.news, self.reading, (lambda symbols: history(symbols, helper_env)) if kalshi_balance is True else None)
+            self.odds = Odds(KalshiReader(), self.moves, (lambda symbols: history(symbols, helper_env)) if kalshi_balance is True else None)
             self.asking, self.back = Asking(self), LookingBack(self)
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None
