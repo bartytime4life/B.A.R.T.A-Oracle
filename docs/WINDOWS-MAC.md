@@ -7,7 +7,7 @@ The click installer is for Ubuntu only. On Windows and Mac, Oracle runs [from a 
 | Part | On Ubuntu now | Needed on Windows and Mac |
 | --- | --- | --- |
 | Saved keys | Desktop password store | [Built](#saved-keys) for both, but no page opens it yet |
-| One Oracle at a time, reopening, closing | Linux-only code | A version for each system |
+| One Oracle at a time, reopening, closing | Linux-only code | A version for each system. For Windows, Microsoft [suggests](https://learn.microsoft.com/windows/win32/api/synchapi/nf-synchapi-createmutexa) a locked file in the user's own folder, because another program can take a named lock first. Read January 1, 2027. |
 | Installer | One `.deb` file | An installer or Store package on Windows, an app on Mac. Both would have to bring Python along. |
 | Switching versions, going back, uninstalling | Done | The same steps, with other file locks and folders |
 
