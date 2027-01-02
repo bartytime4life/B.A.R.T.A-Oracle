@@ -54,7 +54,7 @@ The first command records an archive only. The second makes a **new** request, s
 
 ## Current reading, not evidence
 
-The [News and filings](NEWS.md) and [Reading](READING.md) pages read official sources and one publisher's headlines, when asked or each morning if the owner turned that on. Their results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026, and the TechCrunch, Fox Business, Boston.com and NPR rows on 1 January 2027. *Reported* means a third party says so.
+The [News and filings](NEWS.md), [Reading](READING.md) and [News and prices](NEWS-AND-PRICES.md) pages read official sources and one publisher's headlines, when asked or each morning if the owner turned that on. Their results stay out of every study. The other sources open in the browser and Oracle fetches nothing from them. Terms were checked on 28 December 2026, and the TechCrunch, Fox Business, Boston.com and NPR rows on 1 January 2027. *Reported* means a third party says so.
 
 | Source | Finding | In Oracle |
 |---|---|---|
