@@ -17,12 +17,15 @@ The arena stays quiet while the weekly account work or a weather check may be ru
 |---|---|---|---|
 | Will tomorrow's high be above the normal high? | Daily, eight cities | First full daily climate report from the [National Weather Service](https://api.weather.gov) | The city's usual rate, plus 1.5 points for each degree the last full report was above normal, kept between 20% and 80% |
 | Will the 2, 10 and 30-year Treasury yields end next week higher? | Weekly | [US Treasury](https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve) daily rates | 50% |
+| Will the US average price of regular gasoline be higher next Monday? | Weekly | [Energy Information Administration](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=EMM_EPMR_PTE_NUS_DPG&f=W) | 67% after a rise, 31% otherwise |
 
 New York is left out because the [weather study](FORWARD55-PROTOCOL.md) uses it. The usual rate of each city and the weather rule come from NOAA's daily records for 2018 to 2025. The rule was fitted on 2018 to 2022 and checked on 2023 to 2025, where, with one usual rate of 52% for all cities, its squared error was 0.232 against 0.249 without the last report. In weekly Treasury data from 2020 to 2026 the yields rose in 50% to 51% of weeks, and the last change did not help.
 
+Gasoline is different, because its price often keeps moving the same way. It rose in 49% of weeks from 2018 to 2025, in 67% after a rise and in 31% otherwise. The same rule fitted on 2018 to 2022 alone had a squared error of 0.230 from 2023 to 2026, against 0.253 for the usual rate. The price is measured on Monday and published on Tuesday, so the question closes before Monday begins.
+
 A missing Friday yield counts as a holiday only once the next day is out. A page with a changed layout, another station's name or an impossible number is refused. A question without a usable report within five days is void and stays in view. Later corrections change nothing.
 
-**Not included:** fuel prices and unemployment claims. Both agencies' sites refused the computer this was built on, so their pages could not be read or tested. Adding them later starts a new count.
+**Not included:** unemployment claims. The Labor Department publishes the first figure only in a PDF, which Oracle can't read reliably, and its table of earlier weeks refused Oracle's one request on January 2, 2027. Without those weeks there is no tested usual rate. Adding them later starts a new count.
 
 ## Who answers
 
@@ -42,11 +45,11 @@ The score is the squared distance between the chance and what happened. Lower is
 
 | Forecaster | Better than the rules by | Week 13 | Week 26 | Week 52 |
 |---|---:|---:|---:|---:|
-| Worse than the rules | −0.0050 | 0.4% | 0.4% | 0.4% |
-| No skill | 0 | 1.4% | 2.7% | 3.7% |
-| Small skill | 0.0025 | 3% | 6% | 10% |
-| Medium skill | 0.0075 | 15% | 32% | 62% |
-| Large skill | 0.0150 | 85% | 99.6% | 100% |
+| Worse than the rules | −0.0050 | 0.1% | 0.1% | 0.1% |
+| No skill | 0 | 0.9% | 1.1% | 1.4% |
+| Small skill | 0.0025 | 3% | 6% | 9% |
+| Medium skill | 0.0075 | 15% | 36% | 65% |
+| Large skill | 0.0150 | 87% | 99.6% | 100% |
 
 So large skill shows in about three months. Medium skill has a fair chance within a year. Small skill probably stays hidden, and "not shown" does not mean "none". The simulation assumes how strongly the cities move together, so real weeks may need more or less time.
 

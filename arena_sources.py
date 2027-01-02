@@ -1,4 +1,4 @@
-"""The arena's two public agencies. Every reader returns checked numbers and dates, never the agency's own text.
+"""The arena's three public agencies. Every reader returns checked numbers and dates, never the agency's own text.
 
 One direct HTTPS read each, without a key, a redirect or anything about the owner. A page whose layout changed is
 refused, so a wrong number can't settle a question.
@@ -19,6 +19,7 @@ import stock_public
 AGENT = "OracleResearch/1.0"   # The Weather Service asks for a name. This one says nothing about the owner.
 LIMIT = 3_000_000
 WEATHER = "https://api.weather.gov"
+FUEL = "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=EMM_EPMR_PTE_NUS_DPG&f=W"  # Energy Information Administration
 MONTHS = {name: i for i, name in enumerate("JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(), 1)}
 
 
@@ -49,9 +50,39 @@ def load(source, now, ahead=False) -> dict:
     today = market.new_york_day(now)
     if source.startswith("weather:"):
         return weather(source[-3:], now, ahead)
+    if source == "fuel":
+        raw = get(FUEL)
+        return {"rows": gasoline(raw.decode("utf-8"), today), "hash": _hash(raw)}
     rows = stock_public.treasury(today)
     found = [{"date": r["date"], **{t: r["values"][feeds.TENORS.index(t)] for t in TENORS}} for r in rows]
     return {"rows": found, "hash": _hash(feeds.canonical(found))}
+
+
+# Fuel
+
+def gasoline(page, today) -> list:
+    """The last ten weekly prices, oldest first. Each line of the table is a month and holds up to five weeks.
+
+    Only the newest lines are read. Some weeks of 1990 have a mark instead of a price."""
+    need(re.search(r"Weekly U\.S\. Regular All Formulations Retail Gasoline Prices\s+\(Dollars per Gallon\)", page), "Another price series.")
+    released = re.search(r"(?<!Next )Release Date: (\d{1,2})/(\d{1,2})/(\d{4})<", page)
+    need(released)
+    found = []
+    for year, month, cells in re.findall(r"<td class='B6'>(?:&nbsp;|\s)*(\d{4})-([A-Z][a-z]{2})</td>(.*?)</tr>", page, re.S)[-4:]:  # Ten weeks touch four months at most.
+        number = [name[:3].title() for name in MONTHS].index(month) + 1
+        texts = [re.sub(r"&nbsp;|\s", "", c) for c in re.findall(r"<td class='B[35]'>(.*?)</td>", cells, re.S)]
+        need(len(texts) == 10)
+        for day, price in zip(texts[::2], texts[1::2]):
+            need(bool(day) == bool(price) or not price)
+            if not price:
+                continue
+            need(re.fullmatch(rf"{number:02}/\d\d", day) and re.fullmatch(r"\d\d?\.\d{3}", price))
+            found.append({"date": str(date(int(year), number, int(day[3:]))), "price": float(price)})
+    found, last = found[-10:], date(int(released[3]), int(released[1]), int(released[2]))
+    days = [date.fromisoformat(r["date"]) for r in found]
+    need(len(found) == 10 and all(d == days[0] + timedelta(days=7 * i) for i, d in enumerate(days)) and days[0].weekday() == 0)
+    need(all(0.5 <= r["price"] <= 20 for r in found) and timedelta(0) < last - days[-1] < timedelta(days=7) and last <= today)
+    return found
 
 
 # Weather

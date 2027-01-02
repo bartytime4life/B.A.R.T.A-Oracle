@@ -86,7 +86,7 @@ def check_arena(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             expect(p.locator("#arBody")).to_contain_text("When it said about 60%")
             expect(p.locator("#arBody")).to_contain_text("<b>close</b>")
             fits("quarter")
-            world.down = {"weather", "rates"}
+            world.down = {"weather", "rates", "fuel"}
             evenings(first + timedelta(days=99), 2, range(0, 90, 5))
             now[0] += 6 * 3600
             server.needs.now = lambda: now[0]

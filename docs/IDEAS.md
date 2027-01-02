@@ -4,7 +4,7 @@ Nothing on this page is built or approved. Each idea names what could go wrong f
 
 | Idea | What it would give you | What could go wrong | First small step |
 |---|---|---|---|
-| **More arena questions** | Fuel prices and unemployment claims would make the arena less dependent on weather | Pages change, and adding a family starts a new count | Read each agency's page once from the owner's computer, then write the reader against it |
+| **Unemployment claims in the arena** | One more weekly question outside weather. [Fuel prices](ARENA.md#the-questions) are in | The first figure is only in a PDF, the table of earlier weeks refused Oracle, and a new kind of question starts a new count | Ask the Labor Department for a page that programs may read |
 | **A second investment test beside the first** | A comparison of two ways to use the AI in the same weeks | Two tests give two chances to be lucky, so each needs a stricter mark. The first test must stay untouched | Write the rules and simulate them before any code |
 | **Truck companies** | Ask whether [truck counts](FLEET.md) say anything about a carrier's next results | Ten carriers are few, and counts can be old. The [spending signals](INVESTMENT.md) already failed | Save counts for four quarters without any forecast |
 | **Kinds of "no view"** | Tell "the evidence is thin" from "both sides are strong" | It changes the AI's instructions, which would start its investment test again | Try it in the arena only, in a new count |
@@ -13,4 +13,4 @@ Nothing on this page is built or approved. Each idea names what could go wrong f
 
 ## The one to build next
 
-**More arena questions.** It is the smallest, needs no new kind of source, and most helps the arena's answer mean more than "good at weather". Do it before the rules are locked or in the first weeks, because a later change starts the count again.
+**Public forecasting questions.** They would most help the arena's answer mean more than "good at weather", because 56 of its 60 weekly questions are about weather. A new kind of question starts a new count, so decide before the arena has collected many weeks.
