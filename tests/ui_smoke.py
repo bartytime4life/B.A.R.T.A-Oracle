@@ -11,6 +11,7 @@ from stock_public import Public
 from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
+from ui_practice import check_practice
 from ui_dreams import check_arena, check_records
 from ui_moves import check_moves
 from ui_odds import check_odds
@@ -2147,6 +2148,7 @@ if __name__=='__main__':
             check_settings(b)
             check_connections(b)
             check_real_prices(b)
+            check_practice(b)
             check_cpi_lock(b)
             check_managed(b)
             check_decisions(b)

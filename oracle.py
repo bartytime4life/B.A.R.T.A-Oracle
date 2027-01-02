@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import LocalPaper
+from practice_orders import Practice
 from arena import Arena
 from asking import Asking
 from automatic import Automatic
@@ -279,10 +280,16 @@ class Handler(BaseHTTPRequestHandler):
                     if desk is None:
                         return self._error(403, "Real prices are only available in the Linux desktop app.")
                 result = desk.dispatch(action, payload)
+                if desk is self.server.market:
+                    result = self.server.practice.after(action, payload, result)
             elif action in ("evening", "eveningSwitch"):
                 if self.server.evening is None:
                     return self._error(403, "The evening switch is only available in the Linux desktop app.")
                 result = self.server.evening.dispatch(action, payload)
+            elif action in Practice.ACTIONS:
+                if self.server.practice is None:
+                    return self._error(403, "The connection to Alpaca is only available in the Linux desktop app.")
+                result = self.server.practice.dispatch(action, payload)
             elif action in ("needs", "needsSeen"):
                 if self.server.needs is None:
                     return self._error(403, "This list is only available in the Linux desktop app.")
@@ -422,6 +429,7 @@ class OracleServer(ThreadingHTTPServer):
             self.managed = StockPaper(self.fleet_home, public=public)
             self.market = StockPaper(self.fleet_home, Alpaca(helper_env), public=public,
                                      study=Eodhd(helper_env)) if kalshi_balance is True else None
+            self.practice = Practice(self.fleet_home, lambda: self.market.dispatch("managedStatus", {}), env=helper_env) if kalshi_balance is True else None
             self.arena = Arena(self.fleet_home, busy=lambda: self.market.live is not None) if kalshi_balance is True else None
             self.copies = Copies(self) if kalshi_balance is True else None
             self.evening = Evening(self) if kalshi_balance is True else None

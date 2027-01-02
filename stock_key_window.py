@@ -18,7 +18,7 @@ import key_store  # noqa: E402
 SERVICES = {
     "alpaca": {"module": alpaca, "title": "Alpaca paper key", "site": "https://app.alpaca.markets/", "open": "Open Alpaca",
                "about": "In Alpaca, switch to Paper Trading, then make a new key. Alpaca shows the secret once. "
-                        "Oracle uses it only to read prices. Never enter a live trading key.",
+                        "Oracle uses it to read prices, and to place practice orders you approved if you turn that on. Never enter a live trading key.",
                "fields": {"id": "Key ID, starts with PK", "key": "Secret key"}},
     "eodhd": {"module": eodhd, "title": "EODHD key", "site": "https://eodhd.com/", "open": "Open EODHD",
               "about": "Copy the API key from your EODHD settings. The free plan is enough. "

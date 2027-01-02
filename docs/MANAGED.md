@@ -46,6 +46,23 @@ These were picked because they are broad and a share costs under about $100, so 
 - **Requests.** Oracle asks when you press a button, and once a day if you turned on the [weekly work](#weekly-work). It contacts only `data.alpaca.markets`, which cannot take orders. Alpaca sees the three fund names and dates, never your account. The [News and prices](NEWS-AND-PRICES.md) page asks it separately, and only when you pick a stock there.
 - **What is saved.** Only the prices each check used, in `stock-real-prices.sqlite3` and any backups you make. Alpaca's [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf) and [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) limit prices to personal use. Do not publish or share them.
 
+### Alpaca's practice account
+
+With **Real prices**, Oracle can also place the orders you approve in Alpaca's practice account. It is pretend money on both sides. The connection is off until you choose **Connect**, and it has been tested with an invented Alpaca only.
+
+1. Write an order, or let a plan write it. Nothing is sent yet.
+2. Choose **Approve paper order**. Oracle fills it in its own record first.
+3. Oracle places the same order at Alpaca, for the shares its own record filled, with your limit price, for that day only.
+
+- **Practice only.** This is the one exception to the requests listed above. It contacts only `paper-api.alpaca.markets` and uses the practice key you already saved. Oracle has no address for real-money orders.
+- **Never twice.** Each order has its own name at Alpaca and is noted before it is sent. If a reply is lost, Oracle asks Alpaca about that name instead of sending again. If Alpaca never got the order, **Send it now** appears, until the market closes that day.
+- **Never short.** Oracle does not sell more than the practice account holds. Shares you held in Oracle before you connected are not at Alpaca, so selling those is refused there and stays in Oracle's record only.
+- **Differences stop it.** Once no order is open, Oracle compares Alpaca's shares with what Alpaca held when you connected, plus what it filled since. If they differ, for example after a trade you made on Alpaca's site or a share split, nothing more is sent until you choose **Start the connection again**.
+- **Stop and disconnect.** **Stop account** and **Disconnect** both ask Alpaca to cancel whatever is still open. An order can fill just before that. If Alpaca cannot be reached, Oracle says so and keeps the order on its list. It asks again on the next **Stop account**, and connects again only once nothing is left open.
+- **Oracle's record keeps the score.** Alpaca's practice service [leaves out dividends, fees and the number of shares on offer](https://docs.alpaca.markets/us/docs/paper-trading), and fills part of an order at random about 1 time in 10. The two results will not be equal.
+
+Notes about these orders are saved in `alpaca-practice.sqlite3`. They hold no key. They are not part of Oracle's backups, because Alpaca has its own list of the orders. The AI never sees any of this.
+
 ### Prices for the AI
 
 The AI never sees Alpaca's prices, and is not scored on them. Alpaca's [data agreement](https://files.alpaca.markets/disclosures/library/Alpaca+-+Market+Data+-+Master+Services+Agreement.pdf) of October 19, 2026 bars using its prices to train or evaluate an AI tool. It also says prices that come through a brokerage account on the Basic plan stay under the [customer agreement](https://files.alpaca.markets/disclosures/library/AcctAppMarginAndCustAgmt.pdf), which bars passing prices on or selling them and, in the part that could be read on January 1, 2027, does not mention AI. Whether a practice-only account counts as a brokerage account is not stated, so the AI stays off Alpaca's prices. The AI gets daily closing prices from [EODHD](https://eodhd.com) instead. EODHD's pages say you may [store its data for private use](https://eodhd.com/financial-apis/terms-conditions) and [use AI tools for your own analysis](https://eodhd.com/help/ai-tools). They do not mention scoring an AI.

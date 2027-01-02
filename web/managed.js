@@ -9,6 +9,18 @@ const yardsticks = { account: "This account", mix: "Plain mix", index: "S&P 500 
 
 let managedReal = false;  // Which of the two accounts is shown
 
+// What Alpaca's practice account did with an approved order, in a few words. `d.practice` is there only while it is connected.
+function practiceWords(d) {
+  const p = d.practice;
+  if (!p) return "";
+  if (p.problem) return " Alpaca: " + p.problem;
+  return { filled: " Alpaca’s practice account filled it too.", open: " Alpaca’s practice account has it and is still working on it.",
+    cancelled: " Alpaca cancelled it.", expired: " It expired at Alpaca.", rejected: " Alpaca rejected it." }[p.order] || "";
+}
+
+const practiceStates = { filled: ["Filled", "glow"], open: ["Working", "gold"], sending: ["Not sure", "gold"], unsure: ["Not sure", "gold"],
+  unsent: ["Not sent", "red"], cancelled: ["Cancelled", ""], expired: ["Expired", ""], rejected: ["Rejected", "red"] };
+
 // The managed account. The server keeps the limits, the prices and the records. This page only asks.
 function managed() {
   main.innerHTML = title("Managed account", "Pretend money · You approve every order", '<span id="maTop" class="row"></span>');
@@ -313,6 +325,64 @@ function managed() {
         <button type="button" data-do="reject">Reject</button></div></section>`;
   }
 
+  // The connection to Alpaca's practice account. It is read on its own, so a problem there never hides the account.
+  let practicing = false;
+  async function practice(s, action = "practice", payload = {}, done = "") {
+    const box = $("#maAlpaca");
+    if (!box || practicing) return;
+    practicing = true;
+    box.querySelectorAll("button").forEach(el => { el.disabled = true; });
+    let d = null, problem = "";
+    try {
+      d = await api(action, payload);
+      problem = d.problem || "";
+    } catch (err) {
+      problem = err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message;
+      try { d = await api("practice"); } catch { /* The problem above says it. */ }
+    }
+    practicing = false;
+    const now = $("#maAlpaca");  // The page may have been drawn again meanwhile.
+    if (!now || !view.isConnected) return;
+    now.innerHTML = d ? practiceCard(s, d, problem || done, Boolean(problem)) : `<h2>Alpaca practice account</h2><p class="red">${esc(problem)}</p>`;
+    now.querySelectorAll("[data-practice]").forEach(el => {
+      el.onclick = () => {
+        const [what, id] = el.dataset.practice.split(":");
+        const [name, sent, words] = { on: ["practiceSwitch", { on: true }, "Connected. Orders you approve from now on go to Alpaca too."],
+          off: ["practiceSwitch", { on: false }, "The connection is off."], check: ["practiceCheck", {}, "Checked with Alpaca."],
+          send: ["practiceSend", { id: Number(id) }, "Sent to Alpaca."], cancel: ["practiceCancel", { id: Number(id) }, "Alpaca was asked to cancel it."] }[what];
+        practice(shown, name, sent, words);
+      };
+    });
+    if (action === "practice" && d?.on && !d.paused && d.orders.some(o => ["open", "sending", "unsure"].includes(o.state))) practice(s, "practiceCheck");
+  }
+
+  function practiceCard(s, d, said, bad) {
+    const act = (what, words, css = "") => `<button type="button" data-practice="${what}" class="${css}">${words}</button>`;
+    const note = said ? `<p role="status" class="${bad ? "red" : ""}">${esc(said)}</p>` : "";
+    const steps = `<ol class="maFlow"><li><b>You approve</b><small>One order at a time</small></li><li><b>Oracle’s record</b><small>Keeps the score</small></li><li class="${d.on ? d.paused ? "bad" : "on" : ""}"><b>Alpaca</b><small>${d.on ? d.paused ? "On hold" : "Gets the same order" : "Not connected"}</small></li></ol>`;
+    if (!d.on) return `<div class="split"><h2>Alpaca practice account</h2>${tag("Off")}</div>${steps}
+      <p>Connect it, and each order you approve here is also placed at Alpaca with pretend money. Nothing is sent without your approval, and the connection cannot reach a real-money account.</p>${note}
+      ${d.left ? `<div class="note red">${d.left === 1 ? "One order" : d.left + " orders"} may still be open at Alpaca and could be filled. Oracle asks Alpaca to cancel before it connects again.</div>` : ""}
+      <div class="row">${act("on", "Connect", "primary")}${d.left ? act("off", "Cancel what is still open") : ""}</div>`;
+    const words = { buy: "Buy", sell: "Sell" }, count = n => num(Number(n), Number.isInteger(Number(n)) ? 0 : 3);
+    return `<div class="split"><h2>Alpaca practice account</h2>${d.paused ? tag("On hold", "red") : tag("Connected", "glow")}</div>${steps}
+      ${d.paused ? `<div class="note red">${esc(d.paused)}</div>` : ""}${note}
+      ${d.unsent.map(o => `<div class="note split"><span>Alpaca does not have order ${o.id} · ${words[o.side]} ${num(o.shares, 0)} ${esc(s.choices.funds[o.fund])}</span>
+        ${d.paused ? "" : `<button type="button" data-practice="send:${o.id}" ${d.open ? "" : "disabled data-off"}>Send it now</button>`}</div>`).join("")}
+      <h3>What both sides hold</h3>
+      <ul class="maRows">${d.holdings.map(h => { const same = Number(h.alpaca) === Number(h.expected); return `<li><span>${fund(s, h.fund)}</span>
+        <span>${count(h.alpaca)} at Alpaca <small>${same ? "" : `${count(h.expected)} expected · `}${num(h.oracle, 0)} in Oracle’s record</small></span>
+        ${same ? tag("As expected", "glow") : tag(d.paused ? "Different" : "Not final", d.paused ? "red" : "gold")}</li>`; }).join("")}</ul>
+      <p><small>“As expected” means Alpaca holds what it held when you connected, plus what it filled for Oracle since. Shares Oracle held before then are not at Alpaca.</small></p>
+      <h3>Orders sent</h3>
+      ${d.orders.length ? `<ul class="maRows">${d.orders.map(o => `<li><span>${words[o.side]} ${num(o.shares, 0)} ${fund(s, o.fund)} <small>· order ${o.id}</small></span>
+        <span><span class="maFill" aria-hidden="true"><i style="width:${100 * o.filled / o.shares}%"></i></span>${num(o.filled, 0)} of ${num(o.shares, 0)}${o.price ? ` <small>at ${usd(Number(o.price))}</small>` : ""}</span>
+        ${tag(...practiceStates[o.state])}${o.state === "open" ? `<button type="button" data-practice="cancel:${o.id}">Cancel it</button>` : ""}
+        ${o.note ? `<small class="maWide">${esc(o.note)}</small>` : ""}</li>`).join("")}</ul>` : "<p>No order sent yet.</p>"}
+      <div class="row">${act("check", "Check with Alpaca")}${d.paused ? act("on", "Start the connection again") : ""}${act("off", "Disconnect")}</div>
+      <p><small>Checked ${when(d.checked)} · Pretend cash at Alpaca ${cash(d.cash)}. Alpaca’s practice service ignores dividends, fees and how many shares are on offer, so Oracle’s own record keeps the score.</small></p>`;
+  }
+
   function write(s) {
     const off = s.stopped ? "disabled" : "";
     return `<section class="card stack"><h2>Write your own order</h2>
@@ -367,6 +437,7 @@ function managed() {
         ${metric("Result", cash(s.equity - s.setup.dollars * 100), "After costs, with dividends", tone(s.equity - s.setup.dollars * 100))}
         ${metric("Cash", cash(s.cash))}${metric("In funds", cash(s.equity - s.cash))}</div>
       ${s.waiting.map(o => order(s, o)).join("")}
+      ${s.real ? `<section class="card stack" id="maAlpaca"><h2>Alpaca practice account</h2><p>Reading…</p></section>` : ""}
       ${plan(s)}
       ${test(s)}
       ${forecasts(s)}
@@ -378,8 +449,9 @@ function managed() {
       ${past(s)}
       <section class="card stack"><div class="row"><button type="button" id="maBackup">Back up this account</button>
         <button type="button" id="maAgain">Start over</button></div>
-        <p>Saved only on this computer. Oracle cannot place a real order.</p></section>`;
+        <p>Saved on this computer. Oracle cannot place a real order.</p></section>`;
     connect(s);
+    if (s.real) practice(s);
     draw(s);
     redraw = () => { if (view.isConnected && $("#maChart")) draw(s); };
   }
@@ -401,7 +473,7 @@ function managed() {
 
   function connect(s) {
     $("#maStop").onclick = () => send("managedStop", { stopped: !s.stopped },
-      d => d.stopped ? "Account stopped." : "Account resumed.");
+      d => (d.stopped ? "Account stopped." : "Account resumed.") + practiceWords(d));
     $("#maPlan").onclick = () => send("managedPlan", {}, () => "Plan ready. Nothing is ordered.");
     if ($("#maPlanWrite")) $("#maPlanWrite").onclick = () => send("managedPlanOrders", { plan: proposal.id },
       () => "Orders written. Each one needs your approval.");
@@ -425,8 +497,8 @@ function managed() {
         say("Checking the current price…");
         send("managedApprove", { id, approved: true }, d => {
           const o = d.history.find(x => x.id === id);
-          return o.state !== "filled" ? "Not filled. " + o.note
-            : o.filled < o.shares ? `Filled ${o.filled} of ${o.shares}. No more were on offer.` : "Paper order filled.";
+          return (o.state !== "filled" ? "Not filled. " + o.note
+            : o.filled < o.shares ? `Filled ${o.filled} of ${o.shares}. No more were on offer.` : "Paper order filled.") + practiceWords(d);
         });
       };
       el.querySelector('[data-do="reject"]').onclick = () => send("managedReject", { id }, () => "Order rejected.");

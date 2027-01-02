@@ -40,7 +40,8 @@ Each stage works before the next one starts.
 4. **AI analyst.** Forecasts are saved before the outcome and scored against how often the event usually happens.
 5. **Proposed plan.** Code turns forecasts into orders that wait for approval.
 6. **Real prices, still pretend money.** The account can run on [Alpaca's prices](MANAGED.md#real-prices). The AI reads [EODHD's closing prices](MANAGED.md#prices-for-the-ai) instead. The count that matters starts with the first live forecast ([#90](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/90), [#92](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/92)).
-7. **Real orders.** Not approved.
+7. **Orders at a practice broker, still pretend money.** Each order you approve can also be placed in [Alpaca's practice account](MANAGED.md#alpacas-practice-account) ([#94](https://github.com/bartytime4life/B.A.R.T.A-Oracle/issues/94)). On January 2, 2027 the owner chose to build this before a strategy passes its test. It is off until you turn it on.
+8. **Real orders.** Not approved.
 
 ## How success is measured
 

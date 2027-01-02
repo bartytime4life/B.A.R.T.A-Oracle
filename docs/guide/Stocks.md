@@ -20,6 +20,7 @@ In the Linux desktop app, open **Managed account → Real prices → Add or chan
 | --- | --- | --- |
 | Invented fund series | Paper setup, plans, accounting and simulated forecasts | [Ledger](../../tests/test_stock_paper.py) and [plan tests](../../tests/test_stock_plan.py) |
 | Alpaca on Linux desktop | Separate account, displayed quotes and local simulated fills | [Fixture tests](../../tests/test_stock_alpaca.py). No live access verified here |
+| Alpaca's practice account, off by default | A second, pretend copy of the orders you approve | [Tests with an invented Alpaca](../../tests/test_practice_orders.py). No live access verified here |
 | EODHD on Linux desktop | Analyst evidence and close-based scoring, separate from order quotes | [Outcome logic](../../stock_evidence.py) and [forecast tests](../../tests/test_stock_forecasts.py). Live verification pending |
 
 The engine limits one buy to 25% of account value and checks the cash reserve and stress scenario. Loss limits can prevent a buy while allowing a sale. A manual stop is stronger. The spread, sale fees, thin depth and stale prices matter. A loss limit cannot guarantee a realized loss ceiling.
