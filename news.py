@@ -287,6 +287,12 @@ def _amends(row: dict, rows: list[dict], details: dict):
     return earlier[0]["accession"] if len(earlier) == 1 else None
 
 
+def _still(ticker: str, source: dict) -> bool:
+    """Whether the SEC still lists this ticker for the company."""
+    tickers = source.get("tickers")
+    return type(tickers) is list and ticker in [str(value).upper().replace(".", "-") for value in tickers]
+
+
 class NewsDesk:
     ACTIONS = {
         "news": set(), "newsAddCompany": {"ticker"}, "newsAddManager": {"cik"},
@@ -539,12 +545,14 @@ class NewsDesk:
         return [self._event(row) for row in self._turn(work)]
 
     def year(self, cik: str) -> list:
-        """The events a followed company reported in the last year, newest first."""
+        """The events a followed company reported in the last year, newest first. Refused if its ticker is no longer its own."""
         def work():
-            self._listed("companies", cik)
-            since = (_now() - timedelta(days=365)).date().isoformat()
-            return [row for row in self._submissions(cik, {"8-K"})[1] if row["filingDate"] >= since]
-        return [self._event(row) for row in self._turn(work)]
+            return self._listed("companies", cik)["ticker"], *self._submissions(cik, {"8-K"})
+        ticker, source, rows = self._turn(work)
+        if not _still(ticker, source):
+            raise ValueError(f"The SEC no longer lists {ticker} for this company, so the prices could be another company’s. Remove the company and add it again.")
+        since = (_now() - timedelta(days=365)).date().isoformat()
+        return [self._event(row) for row in rows if row["filingDate"] >= since]
 
     @staticmethod
     def _event(row: dict) -> dict:
@@ -627,9 +635,7 @@ class NewsDesk:
                     self._sec(row["primaryUrl"], FORM4_BYTES, "application/xml"), cik))
             except Unavailable as problem:
                 problems[key] = self._failed[cik, key] = str(problem)
-        tickers = source.get("tickers")
-        listed = type(tickers) is list and saved["ticker"] in [
-            str(value).upper().replace(".", "-") for value in tickers]
+        listed = _still(saved["ticker"], source)
         return {
             "cik": cik, "received": filings.stamp(_now()), "more": more, "unread": unread,
             "signals": signals,

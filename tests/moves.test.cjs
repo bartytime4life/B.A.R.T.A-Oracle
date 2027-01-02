@@ -62,6 +62,18 @@ test("A day missing from the market is left out of both", () => {
   a.equal(f.days.length, 100);
   a.equal(f.base.length, 100);
 });
+test("A change across a missing session is not one day's move", () => {
+  const d = world({ 20: 5, 27: 3, 60: 5 });
+  d.base.splice(19, 1);  // The day before the first news
+  d.base.splice(d.base.findIndex(([x]) => x === day(31)), 1);  // Five days after the second
+  const f = measureMoves(d);
+  a.deepEqual(f.rows.map(r => r.day), [day(27), day(60)]);
+  a.equal(f.missing, 1);
+  a.equal(f.rows[0].week, null);
+  a.equal(f.rows[0].late, false);
+  near(f.rows[1].week.own, 100 * (d.days[64][1] / d.days[59][1] - 1));
+  near(f.normal[1], 0.1);
+});
 test("The market by itself has nothing to compare with", () => {
   const f = measureMoves({ ...world({ 20: 5 }), base: null });
   near(f.rows[0].beyond, 5);

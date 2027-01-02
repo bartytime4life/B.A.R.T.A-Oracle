@@ -71,13 +71,25 @@ class Chart(unittest.TestCase):
         self.assertEqual([(e["title"], e["kind"], e["article"], e["day"]) for e in d["events"]],
                          [("Earnings results · Other event", "Earnings results", mine, "2027-01-06"), ("Widgets use less power", "Article", other, "2027-01-05")])
         self.assertEqual((d["name"], d["problem"], len(d["days"]), len(d["base"])), (COMPANY["name"], "", 2, 2))
-        self.assertEqual(self.asked, [("DEMO.B", "SPY"), COMPANY["cik"]])
+        self.assertEqual(self.asked, [COMPANY["cik"], ("DEMO.B", "SPY")])
         self.room.dispatch("readingHide", {"source": "eia", "hidden": True})
         self.assertEqual(len(self.load()["events"]), 1)
         self.assertEqual(len(self.asked), 2)  # A moment later nothing is asked again.
         self.now += moves.AGAIN
         self.load()
         self.assertEqual(len(self.asked), 4)
+
+    def test_every_news_day_is_kept(self):
+        self.desk.year = lambda cik: [{"indexUrl": FOLDER + "a-index.html", "folder": FOLDER, "accepted": NOW - 86400 - n, "items": []} for n in range(300)]
+        self.assertEqual(len(self.load()["events"]), 300)
+
+    def test_a_ticker_that_moved_on_asks_for_no_prices(self):
+        def moved(_cik):
+            raise ValueError("The SEC no longer lists DEMO-B for this company.")
+        self.desk.year = moved
+        with self.assertRaisesRegex(ValueError, "no longer lists"):
+            self.load()
+        self.assertEqual(self.asked, [])
 
     def test_the_whole_market_and_the_fed(self):
         link = sources.FED + "newsevents/pressreleases/monetary2026{}a.htm"
@@ -88,7 +100,7 @@ class Chart(unittest.TestCase):
         d = self.load("")
         self.assertEqual([(e["kind"], e["article"]) for e in d["events"]], [("Minutes", None), ("Decision", known), ("Decision", older)])
         self.assertIsNone(d["base"])
-        self.assertEqual(self.asked, [("SPY",), moves.FED_FEED])
+        self.assertEqual(self.asked, [moves.FED_FEED, ("SPY",)])
 
     def test_missing_news_still_shows_prices(self):
         for problem in (HTTPError(moves.FED_FEED, 403, "no", {}, None), URLError("down"), TimeoutError()):
@@ -126,6 +138,9 @@ class Year(DeskCase):
         self.assertTrue(found["indexUrl"].startswith(found["folder"]))
         with self.assertRaises(ValueError):
             self.desk.year("0000000999")
+        self.replies[news.filings.endpoint(CIK)] = submissions([row("8-K", 5)], tickers=("OTHER",))
+        with self.assertRaisesRegex(ValueError, "no longer lists DEMO"):
+            self.desk.year(CIK)
 
 
 class Prices(unittest.TestCase):

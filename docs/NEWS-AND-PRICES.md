@@ -22,6 +22,8 @@ Real prices need the Linux desktop app and your [Alpaca key](MANAGED.md#real-pri
 | A normal day | The middle 90% of the last year's days without news. With fewer than 60 such days, the page does not say what is normal. |
 | Chance | 1 in 10 ordinary days is outside that range too. The page says how many unusual days chance alone would give. |
 | Five trading days later | From the close before the news to the close of the fifth trading day, counting the day itself |
+| A missing price | News on that day, or on the day after it, is left out and the page says how much. |
+| A changed ticker | If the SEC no longer lists the ticker for the company, Oracle shows no chart, because the prices could be another company's. |
 
 ## What it cannot show
 

@@ -20,7 +20,7 @@ FED_FEED = sources.FED + "feeds/press_monetary.xml"
 DECISION = re.compile(r"issues FOMC statement|^Minutes of the Federal Open Market Committee", re.I)
 YEAR = 365 * 86400
 AGAIN = 600     # Seconds before the same news or prices are asked for again
-LONGEST = 200   # Events on one chart
+MOST = 5000     # Far more than a year holds. A news day that was left out would count as a day without news.
 NO_PRICES = "Real prices need the Linux desktop app and its Alpaca key."
 
 
@@ -70,16 +70,16 @@ class Moves:
             if company is None:
                 raise ValueError("Follow this company first.")
         symbols = ([company["ticker"].replace("-", ".")] if company else []) + [INDEX]
-        closes = self._once(("prices", *symbols), lambda: self.prices(symbols))
-        if not closes[symbols[0]]:
-            raise ValueError("Alpaca has no prices for this company.")
         problem = ""
         try:
             events = self._once(("news", cik), lambda: self._filings(cik) if cik else self._fed())
         except (self.desk.Unavailable, sources.Changed) as found:  # The prices are still worth seeing.
             events, problem = [], str(found)
+        closes = self._once(("prices", *symbols), lambda: self.prices(symbols))
+        if not closes[symbols[0]]:
+            raise ValueError("Alpaca has no prices for this company.")
         events = self._articles([dict(e) for e in events], cik, now)
-        rows = [{**e, "day": str(traded(e["at"]))} for e in sorted(events, key=lambda e: -e["at"]) if now - YEAR <= e["at"] <= now][:LONGEST]
+        rows = [{**e, "day": str(traded(e["at"]))} for e in sorted(events, key=lambda e: -e["at"]) if now - YEAR <= e["at"] <= now]
         return {"cik": cik, "name": company["name"] if company else INDEX_NAME, "days": closes[symbols[0]], "base": closes[INDEX] if company else None,
                 "events": rows, "problem": problem, "received": self._kept["prices", *symbols][0], "index": INDEX_NAME}
 
@@ -103,7 +103,7 @@ class Moves:
         """Join each event to its article in Reading, and add the other articles that name the company."""
         where, args = self.reading._visible()
         where += " AND a.published>?" + (" AND v.facts LIKE ?" if cik else " AND a.source='fed-news'")
-        found = self.reading.articles(where, (*args, now - YEAR, *([f'%"cik": "{cik}"%'] if cik else [])), LONGEST)
+        found = self.reading.articles(where, (*args, now - YEAR, *([f'%"cik": "{cik}"%'] if cik else [])), MOST)
         for event in events:
             event["article"] = next((a["id"] for a in found if a["link"] and a["link"].startswith(event["folder"])), None)
         known = tuple(e.pop("folder") for e in events)

@@ -8,6 +8,8 @@ const MOVES_ENOUGH = 60;   // Days without news needed to say what is normal
 // One row for each trading day with news: how far the price moved, and how far beyond the market.
 function measureMoves(d, from = "") {
   const base = d.base && new Map(d.base), days = d.days.filter(([day]) => !base || base.has(day));
+  // A session that one of the two has and the other lacks is a gap. A change across it is not the change of one day.
+  const sessions = new Map([...new Set([...d.days, ...(d.base || [])].map(([day]) => day))].sort().map((day, k) => [day, k])), order = days.map(([day]) => sessions.get(day));
   const place = new Map(days.map(([day], i) => [day, i]));
   const change = (i, j) => 100 * (days[j][1] / days[i][1] - 1);
   const market = (i, j) => base ? 100 * (base.get(days[j][0]) / base.get(days[i][0]) - 1) : 0;
@@ -17,25 +19,25 @@ function measureMoves(d, from = "") {
     news.get(e.day).push(e);
   }
   const quiet = [];
-  for (let i = 1; i < days.length; i++) if (!news.has(days[i][0])) quiet.push(change(i - 1, i) - market(i - 1, i));
+  for (let i = 1; i < days.length; i++) if (!news.has(days[i][0]) && order[i] - order[i - 1] === 1) quiet.push(change(i - 1, i) - market(i - 1, i));
   quiet.sort((a, b) => a - b);
   const edge = (1 - MOVES_NORMAL) / 2, at = q => quiet[Math.min(quiet.length - 1, Math.max(0, Math.round(q * (quiet.length - 1))))];
   const normal = quiet.length >= MOVES_ENOUGH ? [at(edge), at(1 - edge)] : null;
   const rows = [], last = days.at(-1)?.[0] || "";
-  let waiting = 0;
+  let waiting = 0, missing = 0;
   for (const [day, events] of [...news].sort(([a], [b]) => a < b ? -1 : 1)) {
     if (day < from) continue;
     if (day > last) { waiting += events.length; continue; }
     const i = place.get(day);
-    if (!i) continue;  // No price that day, or none the day before
-    const own = change(i - 1, i), all = market(i - 1, i), beyond = own - all, j = i + 4;
+    if (!i || order[i] - order[i - 1] !== 1) { missing += events.length; continue; }  // No price that day, or none the day before
+    const own = change(i - 1, i), all = market(i - 1, i), beyond = own - all, end = order[i] + 4, j = order.indexOf(end);
     rows.push({ day, i, events, own, all, beyond, big: normal ? beyond < normal[0] ? -1 : beyond > normal[1] ? 1 : 0 : 0,
-      week: j < days.length ? { own: change(i - 1, j), all: market(i - 1, j), beyond: change(i - 1, j) - market(i - 1, j) } : null });
+      late: end >= sessions.size, week: j > 0 ? { own: change(i - 1, j), all: market(i - 1, j), beyond: change(i - 1, j) - market(i - 1, j) } : null });
   }
   const kinds = new Map();
   for (const r of rows) for (const kind of new Set(r.events.map(e => e.kind))) kinds.set(kind, [...(kinds.get(kind) || []), r]);
   const middle = list => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  return { days, base: base && days.map(([day]) => base.get(day)), normal, rows, waiting, big: rows.filter(r => r.big).length, chance: rows.length * (1 - MOVES_NORMAL),
+  return { days, base: base && days.map(([day]) => base.get(day)), normal, rows, waiting, missing, big: rows.filter(r => r.big).length, chance: rows.length * (1 - MOVES_NORMAL),
     kinds: [...kinds].map(([kind, r]) => ({ kind, n: r.length, size: middle(r.map(x => Math.abs(x.beyond))), big: r.filter(x => x.big).length })).sort((a, b) => b.size - a.size) };
 }
 
@@ -116,7 +118,7 @@ function moves() {
       <section class="card stack"><h2>How to read this</h2>
         <p><b>After the news does not mean because of the news.</b> Other things happen on the same day, and a price often moves before the news is out. This page is for understanding the past. It does not say what to buy or sell, and the AI never sees it.</p>
         <details><summary>How it is measured</summary><p>News that came out after the market closed counts for the next trading day. ${whole ? "The move is" : `The move beyond the market is the stock’s change minus the change of ${esc(d.index)}. It is counted`} from one closing price to the next.
-          A normal day is the middle 90% of the days without news in the last year. Prices include dividends and splits.${f.waiting ? ` ${f.waiting} ${f.waiting === 1 ? "item has" : "items have"} no closing price yet.` : ""}</p>
+          A normal day is the middle 90% of the days without news in the last year. Prices include dividends and splits.${f.waiting ? ` ${f.waiting} ${f.waiting === 1 ? "item has" : "items have"} no closing price yet.` : ""}${f.missing ? ` ${f.missing} ${f.missing === 1 ? "item is" : "items are"} left out, because a price that day or the day before is missing.` : ""}</p>
           <p>${d.example ? "Everything in this example is invented." : whole ? "News: decisions and minutes of the Federal Reserve. Its own list reaches back about six months." : "News: the events the company reported to the SEC, and articles in Reading that name it. News that only other sites had is missing."}${d.received ? ` Prices: Alpaca, received ${clock(d.received)}. They are not saved.` : ""}</p></details></section>`;
     body.querySelectorAll("[data-months]").forEach(el => { el.onclick = () => { m.months = Number(el.dataset.months); draw(); body.querySelector(`[data-months="${m.months}"]`).focus(); }; });
     body.querySelectorAll("[data-row]").forEach(el => { el.onclick = () => { choose(Number(el.dataset.row)); $("#mvMain").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }; });
@@ -147,7 +149,7 @@ function moves() {
         <div class="row"><button type="button" id="mvBack" ${at ? "" : "disabled"}>Earlier</button><button type="button" id="mvNext" ${at < f.rows.length - 1 ? "" : "disabled"}>Later</button></div></div>
       ${r.events.map(e => `<div><h3>${esc(e.title)}</h3><p><small>${clock(e.at)}</small> ${e.article ? `<button type="button" class="link" data-read="${e.article}">Read it here</button>` : ""} ${e.link && /^https:\/\/www\.(sec|federalreserve|eia)\.gov\/[!-~]*$/.test(e.link) ? `<a href="${esc(e.link)}" target="_blank" rel="noopener noreferrer">Original ↗</a>` : ""}</p></div>`).join("")}
       <div class="mvFacts"><div><small>That day</small><strong>${signed(r.own)}</strong></div>${whole ? "" : `<div><small>The market</small><strong>${signed(r.all)}</strong></div><div><small>Beyond the market</small><strong>${signed(r.beyond)}</strong></div>`}
-        <div><small>After five trading days${whole ? "" : ", beyond the market"}</small><strong>${r.week ? whole ? signed(r.week.own) : signed(r.week.beyond) : "Not yet"}</strong></div></div>
+        <div><small>After five trading days${whole ? "" : ", beyond the market"}</small><strong>${r.week ? whole ? signed(r.week.own) : signed(r.week.beyond) : r.late ? "Not yet" : "No price"}</strong></div></div>
       ${f.normal ? `<p><small>A normal day is between ${signed(f.normal[0])} and ${signed(f.normal[1])}${whole ? "" : " beyond the market"}.</small></p>` : ""}</div>`;
     const go = step => { m.at = f.rows[at + step].i; body.querySelector(`[data-row="${m.at}"]`)?.click(); $(step < 0 ? "#mvBack" : "#mvNext")?.focus({ preventScroll: true }); };
     $("#mvBack").onclick = () => go(-1);
