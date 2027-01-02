@@ -56,7 +56,7 @@ function readingConnect(box, until = null) {
 }
 
 function reading() {
-  main.innerHTML = title("Reading", "Official articles as clean text, without ads", tag("Reading only", "glow"));
+  main.innerHTML = title("Reading", "Official articles as clean text, without ads", tag("Reading only", "glow") + button("go:moves", "See news beside prices"));
   main.insertAdjacentHTML("beforeend", `<div id="reading" class="stack">${connected ? "" : '<p class="note gold"><b>Invented sample.</b> This preview makes no requests. Start the local app to read real articles.</p>'}
     <p id="reSaid" class="note" role="status" hidden></p><div id="reBody" class="stack"><p role="status">Opening…</p></div></div>`);
   const view = $("#reading"), said = $("#reSaid"), box = $("#reBody");

@@ -1432,3 +1432,40 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 }
 #reProgress:empty, #auSaid:empty {position:absolute}
 #auto {margin-bottom:var(--space)}
+
+#moves, #mvBody, #moves .stack {grid-template-columns:minmax(0,1fr);min-width:0}
+#mvSaid:empty {position:absolute}
+.mvKey {gap:8px 18px;color:var(--muted);font-size:12.5px}
+.mvKey span {display:inline-flex;align-items:center;gap:7px}
+.mvKey i, .mvTip i {display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--soft);flex:none}
+.mvKey i.up {background:var(--blue);border-color:var(--blue)} .mvKey i.down {background:var(--red);border-color:var(--red)}
+.mvKey i.line, .mvTip i.line {width:16px;height:0;border:0;border-top:2px solid var(--accent);border-radius:0}
+.mvKey i.market, .mvTip i.market {border-color:var(--soft)}
+.mvPlot {position:relative;border-radius:8px;touch-action:pan-y}
+.mvPlot svg {display:block;max-width:100%;height:auto}
+.mvPlot path {fill:none}
+.mvPlot .grid {stroke:var(--grid)} .mvPlot .zero {stroke:var(--soft);opacity:.6}
+.mvPlot text {fill:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.mvPlot .own {stroke:var(--accent);stroke-width:2;stroke-linejoin:round} .mvPlot .market {stroke:var(--soft);stroke-width:1.6;stroke-linejoin:round}
+.mvPlot .cross {stroke:var(--soft)} .mvPlot .stem {stroke:var(--muted);stroke-dasharray:3 4}
+.mvPlot circle {stroke:var(--panel);stroke-width:2} .mvPlot circle.up {fill:var(--blue)} .mvPlot circle.down {fill:var(--red)}
+.mvPlot circle.calm {fill:var(--panel);stroke:var(--muted)} .mvPlot circle.on {stroke:var(--ink);stroke-width:2.5}
+.mvTip {position:absolute;top:6px;max-width:min(250px,70%);padding:9px 12px;background:var(--layer);border:1px solid var(--line);border-radius:9px;font-size:12.5px;line-height:1.55;pointer-events:none;overflow-wrap:anywhere;box-shadow:0 6px 20px #0003}
+.mvTip i {vertical-align:middle;margin-right:6px} .mvTip hr {margin:6px 0} .mvTip[hidden] {display:none}
+.mvOne {display:grid;gap:12px;padding:16px 18px;background:var(--layer);border-radius:11px;border-left:4px solid var(--soft)}
+.mvOne.up {border-color:var(--blue)} .mvOne.down {border-color:var(--red)}
+.mvFacts {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.mvFacts small {display:block} .mvFacts strong {font-size:21px;color:var(--ink)}
+.mvRows {display:grid}
+.mvRows button {display:grid;grid-template-columns:minmax(150px,1.1fr) 2fr 62px;gap:16px;align-items:center;width:100%;padding:9px 8px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-weight:400;white-space:normal}
+.mvRows button:hover, .mvRows button[aria-pressed="true"] {background:var(--layer)}
+.mvName b {display:block;overflow-wrap:anywhere} .mvName small {color:var(--muted)}
+.mvBar {position:relative;height:30px} .mvBar i {position:absolute;top:0;bottom:0}
+.mvBar .band {background:var(--grid);opacity:.55;border-radius:4px} .mvBar .zero {left:50%;width:1px;background:var(--soft)}
+.mvBar .bar {top:9px;bottom:9px;border-radius:4px;background:var(--soft)} .mvBar .bar.up {background:var(--blue)} .mvBar .bar.down {background:var(--red)}
+.mvValue {text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+@media (max-width:640px) {.mvRows button {grid-template-columns:minmax(0,1fr) 62px;gap:4px 10px} .mvBar {grid-column:1/-1;grid-row:2;height:22px} .mvBar .bar {top:6px;bottom:6px}}
+#moves .sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#moves .stack h2 {margin-bottom:0}
+#mvKinds td, #mvKinds th {white-space:normal}
+#mvKinds table {min-width:0}
