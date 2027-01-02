@@ -33,6 +33,7 @@
 - [Practice arena](../ARENA.md)
 - [Ask Oracle, the Sunday letter and looking back](../ASK-AND-LOOK-BACK.md)
 - [Later ideas](../IDEAS.md)
+- [Outside facts Oracle depends on](../OUTSIDE-FACTS.md)
 - [Kalshi paper orders](../KALSHI-PAPER.md)
 - [New York high contracts and the weather forecast](../KALSHI-WEATHER.md)
 - [Kalshi markets in Oracle](../KALSHI.md)

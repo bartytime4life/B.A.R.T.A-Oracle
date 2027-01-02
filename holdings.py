@@ -13,12 +13,26 @@ def whole(value, low=0) -> bool:
     return type(value) is int and value >= low
 
 
-def sale_fees(shares, amount) -> int:
-    """What a broker passes on for a sale, each rounded up to a cent. Buying is free here.
+# Each rate with the day it starts. A sale pays the rate of its own day, so saved sales keep passing their
+# check after a change. Add a line for a new rate. Never change or remove one.
+# SEC: cents per $1,000,000 sold. $20.60 since April 4, 2026, before this account existed. The rate lasts
+# until 60 days after the SEC's budget for fiscal year 2027 passes. The next one is announced at
+# https://www.sec.gov/rules-regulations/fee-rate-advisories
+SEC = (("", 2_060),)
+# FINRA: hundredths of a cent per share, and the most for one sale in cents. From its published table,
+# https://www.finra.org/rules-guidance/rule-filings/sr-finra-2024-019/fee-adjustment-schedule
+FINRA = (("", 195, 979), ("2029-01-01", 232, 1_161), ("2030-01-01", 240, 1_205), ("2031-01-01", 249, 1_250))
 
-    SEC: $20.60 per million dollars since April 4, 2026. FINRA: $0.000195 a share, at most $9.79.
-    """
-    return -(-amount * 2060 // 100_000_000) + min(979, -(-shares * 195 // 10_000))
+
+def _rate(rates, day):
+    _need(type(day) is str and date.fromisoformat(day).isoformat() == day)
+    return [line for line in rates if line[0] <= day][-1][1:]
+
+
+def sale_fees(shares, amount, day) -> int:
+    """What a broker passes on for a sale on that day, each rounded up to a cent. Buying is free here."""
+    (sec,), (each, most) = _rate(SEC, day), _rate(FINRA, day)
+    return -(-amount * sec // 100_000_000) + min(most, -(-shares * each // 10_000))
 
 
 def _pay(shares, micros) -> int:
@@ -49,7 +63,7 @@ class Holdings:
             self._move(fund, day, had + shares, cost + amount)
             return
         _need(0 < shares <= had)
-        fees, part = sale_fees(shares, amount), cost if shares == had else cost * shares // had
+        fees, part = sale_fees(shares, amount, day), cost if shares == had else cost * shares // had
         self.cash += amount - fees
         self.fees += fees
         self.realized += amount - fees - part

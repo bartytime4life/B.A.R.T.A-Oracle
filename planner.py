@@ -85,7 +85,7 @@ def propose(setup, policy, quotes, held, cash, rows, today, blocked="") -> dict:
             risk += shares * most * falls[fund]
         if not shares:
             continue
-        fees = 0 if buying else sale_fees(shares, shares * q["bid"])
+        fees = 0 if buying else sale_fees(shares, shares * q["bid"], today)
         orders.append({"fund": fund, "side": "buy" if buying else "sell", "shares": shares, "limit": most, "caps": caps,
                        "amount": shares * q["ask" if buying else "bid"],
                        # Shares count at the selling price, so a purchase loses the whole gap at once.

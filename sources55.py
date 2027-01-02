@@ -20,7 +20,7 @@ FED = "https://www.federalreserve.gov"
 BLS = "https://www.bls.gov/news.release/"
 YIELDS = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month="
 TERMS = dict(nws="https://www.weather.gov/disclaimer", bls="https://www.bls.gov/opub/copyright-information.htm",
-             fed=FED+"/disclaimer.htm", treasury="https://home.treasury.gov/resource-center/data-chart-center/interest-rates")
+             fed=FED+"/disclaimer.htm", treasury="https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics")
 BULLETINS = {"forecast": NWS.format("OKX","PFM"), "climate": NWS.format("NYC","CLI"),
              "hourly":"https://api.weather.gov/stations/KNYC/observations/latest"}
 ECON = {"CPI":"cpi", "PPI":"ppi", "Employment":"empsit", "Trade":"ximpim"}
