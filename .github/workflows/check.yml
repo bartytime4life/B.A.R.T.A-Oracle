@@ -40,6 +40,7 @@ jobs:
       - run: node --check web/letter.js
       - run: node --check web/connections.js
       - run: node --check web/news.js
+      - run: node --check web/reading.js
       - run: node --check web/research.js
       - run: node --check web/forward55.js
       - run: node --check web/event_desk.js

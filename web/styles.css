@@ -1287,6 +1287,20 @@ dialog::backdrop {
 }
 
 /* News and filings */
+/* Reading */
+#reading, #reBody, #reading .stack, #auto .stack {grid-template-columns:minmax(0,1fr);min-width:0}
+.reRow {display:grid;gap:3px;justify-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.reRow button.link {text-align:left;white-space:normal;font-weight:700;padding-left:0}
+.reText {max-width:780px;font-size:17px;line-height:1.65;overflow-wrap:anywhere}
+.reText[data-size="0"] {font-size:15px} .reText[data-size="2"] {font-size:20px} .reText[data-size="3"] {font-size:24px}
+.reText p, .reText li, .reText td, .reText blockquote {font-size:1em;line-height:inherit;color:var(--ink)}
+.reText p, .reText ul, .reText blockquote, .reText .scroll {margin:0 0 1em}
+.reText h2 {font-size:1.45em;line-height:1.3;margin:0 0 .4em} .reText h3 {font-size:1.12em;margin:1.4em 0 .5em}
+.reText p.small, .reText p.reImage {font-size:.82em;color:var(--muted)}
+.reText blockquote, #reSummary blockquote {margin-left:0;padding-left:14px;border-left:3px solid var(--line)}
+#reBack .sym {width:16px;height:16px}
+#allPages {display:grid;gap:8px} #menuSearch {width:100%;margin:8px 0}
+.auRow {padding-top:16px;border-top:1px solid var(--line)}
 #newsDesk, #newsDesk .stack {grid-template-columns:minmax(0,1fr);min-width:0}
 #newsDesk .card {min-width:0;overflow-wrap:anywhere}
 #newsDesk .split {flex-wrap:wrap;gap:12px}
@@ -1416,3 +1430,5 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .apSaid:empty {
   display: none;
 }
+#reProgress:empty, #auSaid:empty {position:absolute}
+#auto {margin-bottom:var(--space)}

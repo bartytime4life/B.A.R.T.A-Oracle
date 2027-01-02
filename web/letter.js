@@ -108,18 +108,21 @@ function lookBack(el) {
   function shown(d) {
     const orders = d.orders.map(o => [`${o.side === "buy" ? "Buy" : "Sell"} ${num(o.shares, 0)} of ${funds(o.fund)}`, managedStates[o.state][0]]);
     const a = d.arena;
+    const read = d.articles.length ? `<h3>Articles that had arrived that week</h3>${d.articles.map(r => readingLine(r)).join("")}<p><small>Articles you deleted are not listed.</small></p>` : "";
     return `<h2>The evening of ${date(d.day, true)}</h2><p>Nothing learned later is shown.</p>${accountThen(d.account)}
       ${d.forecasts.length ? `<h3>Forecasts</h3>${d.forecasts.map(forecastThen).join("")}` : ""}
       ${orders.length ? `<h3>Orders</h3>${lines(orders)}` : ""}
       ${a ? `<h3>Practice arena</h3><p>${num(a.settled, 0)} ${a.settled === 1 ? "question" : "questions"} settled${a.settled ? `, and the AI scored ${num(a.score.ai, 3)}` : ""}.</p>
-        ${a.open.length ? lines(a.open.map(q => [esc(q.text), q.ai ? `It said ${q.ai}%` : "No answer"])) : ""}` : ""}`;
+        ${a.open.length ? lines(a.open.map(q => [esc(q.text), q.ai ? `It said ${q.ai}%` : "No answer"])) : ""}` : ""}${read}`;
   }
 
   async function show() {
     out.innerHTML = "<p>Reading the record…</p>";
     try {
       const d = await api("lookBack", { day: form.elements.day.value });
-      if (el.isConnected) out.innerHTML = shown(d);
+      if (!el.isConnected) return;
+      out.innerHTML = shown(d);
+      readingConnect(out, d.day);
     } catch (err) {
       if (el.isConnected) out.innerHTML = `<p class="red">${esc(offline(err))}</p>`;
     }

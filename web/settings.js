@@ -81,13 +81,43 @@ function versionNote(box) {
   desk.run("appStatus");
 }
 
+// Everything Oracle does by itself, in one place. A switch here is the same as the one on the part's own page.
+const autoSwitch = {
+  week: on => ["managedJob", { on, prices: "real" }], reading: on => ["readingSwitch", { on }],
+  arena: on => ["arenaSwitch", { on }], evening: on => ["eveningSwitch", { on }],
+};
+function automaticDesk(box) {
+  const states = { on: ["On", "glow"], off: ["Off", ""], setup: ["Not set up", "gold"], always: ["On", "glow"] };
+  async function load(text = "", bad = false) {
+    let d;
+    try { d = await api("automatic"); } catch (err) { d = { rows: [], unknown: [], failed: err instanceof TypeError ? "Reopen Oracle from the launcher to reconnect." : err.message }; }
+    if (!box.isConnected) return;
+    box.innerHTML = `<section class="card stack" id="auCard"><h2>What Oracle does by itself</h2>
+      <p>None of this approves an order, locks a test or installs anything.</p>
+      <p id="auSaid" role="status" class="${bad ? "red" : ""}">${esc(text)}</p>${d.failed ? `<p class="red">${esc(d.failed)}</p>` : ""}
+      ${d.unknown.length ? `<p class="gold">Oracle could not read ${esc(d.unknown.join(", "))} just now.</p>` : ""}
+      ${d.rows.map(r => `<article class="stack auRow" data-auto="${r.key}"><div class="split"><h3>${esc(r.name)}</h3>${tag(...states[r.state])}</div><p>${esc(r.what)}</p>
+        ${(r.problems || []).map(p => `<p class="red">${esc(p)}</p>`).join("")}
+        <div>${lines([["Last", r.last ? clock(r.last) : esc(r.lastWords || "Not yet")], ["Next", r.next ? clock(r.next) : esc(r.nextWords || (r.state === "always" ? "When there is something to do" : "Nothing planned"))], ["Contacts", esc(r.contacts)]])}</div>
+        <div class="row">${r.switch ? `<button type="button" data-switch="${r.switch}" data-on="${r.state !== "on"}">${r.state === "on" ? "Turn off" : "Turn on"}</button>` : ""}
+          ${r.link ? `<button type="button" data-action="go:${r.link.page}">${r.state === "setup" ? "Set it up" : esc(r.link.label)}</button>` : ""}</div></article>`).join("")}</section>`;
+    box.querySelectorAll("[data-switch]").forEach(el => { el.onclick = async () => {
+      const on = el.dataset.on === "true", name = el.closest("[data-auto]").querySelector("h3").textContent;
+      el.disabled = true;
+      try { await api(...autoSwitch[el.dataset.switch](on)); load(`${name}: ${on ? "on" : "off"}.`); } catch (err) { load(err.message, true); }
+    }; });
+  }
+  load();
+}
+
 function settingsPage() {
-  main.innerHTML = title("Settings", "Version, updates and start at login");
+  main.innerHTML = title("Settings", "What runs by itself, version, updates and start at login");
   if (!connected || document.body.dataset.kalshiBalance !== "yes") {
     main.innerHTML += '<section class="card stack"><h2>Not available here</h2><p>These settings belong to the installed Linux desktop app.</p></section>';
     return;
   }
-  main.insertAdjacentHTML("beforeend", '<div id="settings" class="stack"><p class="note" role="status">Opening…</p></div>');
+  main.insertAdjacentHTML("beforeend", '<div id="auto" class="stack"></div><div id="settings" class="stack"><p class="note" role="status">Opening…</p></div>');
+  automaticDesk($("#auto"));
   const box = $("#settings");
   const desk = versionDesk(box, (s, text) => {
     if (!s) box.innerHTML = `<p class="note" role="status">${esc(text)}</p>`;

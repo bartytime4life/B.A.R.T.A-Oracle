@@ -12,6 +12,7 @@ from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
 from ui_dreams import check_arena, check_records
+from ui_reading import check_reading
 from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 
 
@@ -1133,8 +1134,6 @@ def check_news(browser, screenshots=None):
             patch("news.request.build_opener") as opener, \
             patch.dict(os.environ, {filings.AGENT: "Marker Project research@example.invalid"}), OracleServer(Path(tmp)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        reply = opener.return_value.open.return_value.__enter__.return_value
-        reply.status, reply.geturl.return_value, reply.read.return_value = 200, news.FED, feed(heading="<b>Statement</b>")
         p = browser.new_page(viewport={"width": 1360, "height": 950})
         p.set_default_timeout(8000)
         errors, outside = [], []
@@ -1143,18 +1142,19 @@ def check_news(browser, screenshots=None):
         try:
             p.goto(server.launch_url)
             p.click('nav [data-action="go:news"]')
-            expect(p.locator("#nwCompanies")).to_contain_text("Add a ticker")
+            expect(p.locator("#nwCompanies")).to_contain_text("Add a company")
             expect(p.locator('#top [data-action="export"]')).to_have_count(0)
             expect(p.locator("#nwRefresh")).to_be_disabled()
             opener.assert_not_called()
             assert not sent
             p.fill("#nwAdd input", "demo")
             p.click("#nwAdd button")
-            expect(p.locator("#nwStatus")).to_contain_text("Added")
+            expect(p.locator("#nwStatus")).to_contain_text("You now follow")  # Its filings load without another press.
+            expect(p.locator("#nwFilings")).to_contain_text("1.03 Bankruptcy or receivership")
             p.fill("#nwAdd input", "OTH-B")
             p.click("#nwAdd button")
             expect(p.locator('[data-company="0000000202"]')).to_have_attribute("aria-pressed", "true")
-            assert sent == [news.TICKERS]
+            expect(p.locator("#nwFilings")).to_contain_text("Could not reach the SEC")
             p.click("#nwRefresh")
             expect(p.locator("#nwStatus")).to_contain_text("1 of 2 could not be refreshed")
             expect(p.locator("#nwFilings")).to_contain_text("Could not reach the SEC")
@@ -1189,13 +1189,6 @@ def check_news(browser, screenshots=None):
                 expect(p.locator("#nwTrucks")).to_contain_text("Held for review")
                 expect(p.locator("#nwTrucks")).to_contain_text("truck count is missing")
             expect(p.locator("#nwTrucks")).to_contain_text("900")
-            p.click("#nwFedLoad")
-            expect(p.locator("#nwFed a")).to_contain_text("<b>Statement</b>")
-            reply.geturl.return_value = news.PRESS
-            reply.read.return_value = feed(news.PRESS_LINK + "a/", heading="<i>Story</i>")
-            p.click("#nwPressLoad")
-            expect(p.locator("#nwPress a")).to_contain_text("<i>Story</i>")
-            expect(p.locator("#nwPress")).to_contain_text("Supplied by TechCrunch")
             p.fill("#nwFollow input", "303")
             p.click("#nwFollow button")
             expect(p.locator(".nwManager h3")).to_have_text("Demo <i>Fund</i>")
@@ -1218,6 +1211,10 @@ def check_news(browser, screenshots=None):
             p.click("#nwDrop")
             expect(p.locator("#nwStatus")).to_contain_text("Removed")
             expect(p.locator('[data-company="0000000101"]')).to_have_count(0)
+            p.click("#nwUndo")
+            expect(p.locator("#nwStatus")).to_contain_text("It is back")
+            expect(p.locator('[data-company="0000000101"]')).to_have_count(1)
+            opener.assert_not_called()  # Articles and headlines moved to Reading. tests/ui_reading.py checks them.
             assert not errors and not outside, (errors, outside)
             print("PASS news, synthetic replies")
         finally:
@@ -1550,7 +1547,7 @@ def exercise(p, url, online, screenshots=None):
         expect(p.locator("#cpiExample")).to_contain_text(content)
     check_size()
     go("news")
-    expect(p.locator("#newsDesk")).to_contain_text("Add a ticker" if online else "Invented sample")
+    expect(p.locator("#newsDesk")).to_contain_text("Add a company" if online else "Invented sample")
     if not online:
         expect(p.locator("#nwFilings")).to_contain_text("5.02 Leadership change")
         expect(p.locator("#newsDesk form")).to_have_count(0)
@@ -2137,6 +2134,7 @@ def exercise(p, url, online, screenshots=None):
 
 if __name__=='__main__':
     os.environ.pop('ORACLE_LOCAL_QWEN',None)
+    patch("automatic.Automatic.full", return_value=True).start()  # Every page is one press away. ui_reading.py checks the short menu.
     with tempfile.TemporaryDirectory() as tmp, OracleServer(Path(tmp)) as s,sync_playwright() as pw:
         threading.Thread(target=s.serve_forever,daemon=True).start()
         try:
@@ -2151,6 +2149,7 @@ if __name__=='__main__':
             check_bad_day(b)
             check_arena(b)
             check_records(b)
+            check_reading(b)
             check_paper_orders(b)
             check_news(b, os.getenv('ORACLE_TEST_SCREENSHOTS'))
             preview=Path(tmp)/'offline.html'
