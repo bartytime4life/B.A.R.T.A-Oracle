@@ -1441,7 +1441,7 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .mvKey i.up {background:var(--blue);border-color:var(--blue)} .mvKey i.down {background:var(--red);border-color:var(--red)}
 .mvKey i.line, .mvTip i.line {width:16px;height:0;border:0;border-top:2px solid var(--accent);border-radius:0}
 .mvKey i.market, .mvTip i.market {border-color:var(--soft)}
-.mvPlot {position:relative;border-radius:8px;touch-action:pan-y}
+.mvPlot {position:relative;border-radius:8px;touch-action:pan-y;overflow-x:clip}
 .mvPlot svg {display:block;max-width:100%;height:auto}
 .mvPlot path {fill:none}
 .mvPlot .grid {stroke:var(--grid)} .mvPlot .zero {stroke:var(--soft);opacity:.6}
