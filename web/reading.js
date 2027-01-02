@@ -155,9 +155,17 @@ function reading() {
   }
 
   function draw() {
-    const open = [...box.querySelectorAll("details[id]")].filter(el => el.open).map(el => el.id);
+    const open = [...box.querySelectorAll("details[id]")].filter(el => el.open).map(el => el.id), at = document.activeElement;
+    // What the owner typed but has not sent yet stays, and so does the cursor.
+    const typed = [...box.querySelectorAll("form[id] :is(input:not([type=checkbox]), textarea)")].map(el => ({ form: el.form.id, name: el.name, value: el.value, changed: el.value !== el.defaultValue, here: el === at, from: el.selectionStart, to: el.selectionEnd }));
     box.innerHTML = connected ? desk() + list() + press() + keep() + settings() : list();
     open.forEach(id => { if ($("#" + id)) $("#" + id).open = true; });
+    typed.forEach(t => {
+      const el = $("#" + t.form)?.elements[t.name];
+      if (!el) return;
+      if (t.changed) el.value = t.value;
+      if (t.here) { el.focus({ preventScroll: true }); if (t.from !== null) el.setSelectionRange(t.from, t.to); }
+    });
     progress();
     box.querySelectorAll("[data-article] > button").forEach(el => { el.onclick = () => show(Number(el.closest("[data-article]").dataset.article)); });
     $("#reFind").onsubmit = e => {

@@ -123,10 +123,18 @@ def check_reading(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
             p.click("#reNo")
             assert not server.reading.saved()["on"]
 
-            # One press loads every source.
+            # One press loads every source. What was typed meanwhile stays.
+            p.click("#reKeep summary")
+            p.fill('#reAdd [name="title"]', "Half a title")
+            p.fill("#reFollow input", "half a name")
             p.click("#reRefresh")
             expect(p.locator("#reSaid")).to_contain_text("Some sources gave nothing")
             expect(p.locator("#reList .reRow")).to_have_count(4)
+            expect(p.locator('#reAdd [name="title"]')).to_have_value("Half a title")
+            expect(p.locator("#reFollow input")).to_have_value("half a name")
+            p.fill('#reAdd [name="title"]', "")
+            p.fill("#reFollow input", "")
+            p.click("#reKeep summary")
             expect(p.locator("#reList")).to_contain_text("only the headline could be read")
             expect(p.locator("#rePress")).to_contain_text("<i>Invented</i> headline")
             expect(p.locator("#rePress")).to_contain_text("Supplied by TechCrunch")

@@ -123,7 +123,7 @@ class AnswerTests(JobCase):
                 keep(source, f"https://example.com/{title[:3]}", at, title, "", "Public domain", None, [["p", ["Invented words"]]], {"companies": [], "topics": []})
         ask = lambda text: self.ask_it.dispatch("askOracle", {"question": text})
         for text, titles in (("What did I read about Demo Widgets?", ["Demo Widgets Inc. and gas"]), ("What did the Fed say in December?", ["December decision"]), ("what did the fed say last month", ["December decision"]),
-                             ("What did the Fed say about banks?", ["A speech on banks"]), ("Any articles in January?", ["A speech on banks"]), ("News about Walmart", []), ("Show my articles", ["A speech on banks", "Demo Widgets Inc. and gas", "December decision"])):
+                             ("What did the Fed say about banks?", ["A speech on banks"]), ("Any articles in January?", ["A speech on banks"]), ("What did the Fed say on January 4, 2027?", ["A speech on banks"]), ("What did the Fed say on January 3, 2027?", []), ("News about Walmart", []), ("Show my articles", ["A speech on banks", "Demo Widgets Inc. and gas", "December decision"])):
             with self.subTest(text):
                 found = ask(text)
                 self.assertEqual([a["title"] for a in found["articles"]], titles)

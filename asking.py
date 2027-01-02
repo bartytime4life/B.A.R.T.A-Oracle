@@ -288,9 +288,7 @@ class Asking:
 
     def _articles(self, now, found, fed):
         today, link = market.new_york_day(now), {"page": "reading", "label": "Reading"}
-        span = named_month(found["text"], today)
-        if span is None and found["day"]:
-            span = found["day"], date.fromordinal(found["day"].toordinal() + 1)
+        span = (found["day"], date.fromordinal(found["day"].toordinal() + 1)) if found["day"] else named_month(found["text"], today)
         words = re.sub(r"(['’]s|[^\w\s&-])", " ", re.sub(r"\b20\d\d-\d\d-\d\d\b", " ", found["text"])).split()
         about = [w for w in words if w.lower() not in COMMON and not w.isdigit() and not (span and re.fullmatch(rf"(?:{'|'.join(MONTHS)}|{'|'.join(m[:3] for m in MONTHS)})", w.lower()))]
         where, args = ["1=1"], []

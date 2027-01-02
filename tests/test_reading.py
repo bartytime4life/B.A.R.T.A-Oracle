@@ -66,7 +66,7 @@ class Desk:
         return LIST
 
     def known(self):
-        return LIST
+        return LIST if self.ready else []
 
     def releases(self, cik):
         self.asked.append(cik)
@@ -292,10 +292,48 @@ class Room(Case):
         self.assertEqual(self.room.state(company="0000000101")["rows"][0]["id"], row["id"])
         self.assertEqual(self.room.worth()[0]["why"], "About Demo Widgets Inc., which you follow")
 
+    def test_a_filing_cut_short_is_finished_later(self):
+        self.desk.companies = [{"cik": "0000000101", "name": "Demo Widgets Inc.", "ticker": "WDGT"}]
+        folder, body = "https://www.sec.gov/Archives/edgar/data/101/000000010127000001/", b"<html><body><p>" + b"Results in invented words. " * 6 + b"</p></body></html>"
+        self.desk.filings = [{"indexUrl": folder + "a-index.html", "folder": folder, "accepted": NOW - 60, "items": ["Earnings results"]}]
+        self.desk.papers = {folder + "a-index.html": b'<tr><td><a href="one.htm">x</a></td><td>EX-99.1</td></tr><tr><td><a href="two.htm">x</a></td><td>EX-99.2</td></tr>', folder + "one.htm": body}
+        self.assertEqual(len(self.load("sec")["rows"]), 1)
+        self.assertTrue(self.problem("sec"))
+        self.desk.papers[folder + "two.htm"] = body
+        self.room = self.new()
+        self.assertEqual(len(self.load("sec")["rows"]), 2)
+        self.assertEqual(self.desk.asked.count(folder + "one.htm"), 1)
+        self.room = self.new()
+        self.load("sec")
+        self.assertEqual(self.desk.asked.count(folder + "a-index.html"), 2)  # Not asked again after a restart
+
+    def test_a_hidden_sec_is_not_asked_for_its_list_either(self):
+        self.desk.companies = [{"cik": "0000000101", "name": "Demo Widgets Inc.", "ticker": "WDGT"}]
+        with patch.object(self.desk, "listed", return_value=LIST) as listed:
+            self.room.dispatch("readingHide", {"source": "sec", "hidden": True})
+            self.load()
+            listed.assert_not_called()
+            self.room.dispatch("readingHide", {"source": "sec", "hidden": False})
+            self.load()
+            listed.assert_called_once()
+            self.desk.companies = []
+            self.load()
+            listed.assert_called_once()
+
+    def test_an_owners_copy_of_an_official_article_stays(self):
+        mine = self.room.add("My copy of it. " * 20, "Mine", FED)
+        self.now += 3 * 86400
+        row, = self.load()["rows"]
+        self.assertEqual((row["id"], row["title"]), (mine, "Mine"))
+        self.room.store.keep("fed-news", FED, None, "Other words", "", "Public domain", None, [["p", ["Other"]]], {"companies": [], "topics": []})
+        self.room.close()
+        self.room = self.new()
+        self.assertEqual(self.room.state()["rows"][0]["title"], "Other words")  # It still opens
+
     def test_companies_are_matched_later_when_the_list_was_missing(self):
         self.desk.ready = False
         self.assertEqual(self.load()["rows"][0]["companies"], [])
-        self.desk.ready = True
+        self.desk.ready, self.desk.companies = True, [{"cik": "0000000101", "name": "Demo Widgets Inc.", "ticker": "WDGT"}]
         self.assertEqual(self.load()["rows"][0]["companies"], ["Demo Widgets Inc."])
 
     def test_headlines_are_never_saved(self):

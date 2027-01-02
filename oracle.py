@@ -450,7 +450,7 @@ class OracleServer(ThreadingHTTPServer):
             self.needs.start()
             self.evening.start()
             self.arena.start()
-            self.reading.start()
+        self.reading.start()
         if self.app is not None:
             self.app.start()
         super().serve_forever(poll_interval)

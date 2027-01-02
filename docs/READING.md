@@ -33,7 +33,7 @@ To keep an article you have open, copy its text and press **Add from clipboard**
 
 ## What Oracle finds in an article
 
-Fixed rules pick out companies, topics, dates and numbers, each with the words they came from. A company name that could mean two companies is left out. Mistakes remain possible: a name in passing counts as a mention.
+Fixed rules pick out companies, topics, dates and numbers, each with the words they came from. A company name that could mean two companies is left out. The names come from the SEC's list, which Oracle asks for only if you saved a contact, follow a company and have not hidden the SEC. Mistakes remain possible: a name in passing counts as a mention.
 
 **AI summaries** are off until you turn them on under **Sources, summaries and storage**. The model on this computer writes at most three sentences and three claims. A claim stays only if its quote is in the article, word for word. That proves the words are there, not that the AI understood them. No real model has written a summary yet, so nobody has checked how often they are wrong.
 

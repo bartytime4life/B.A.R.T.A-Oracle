@@ -40,6 +40,7 @@ AGAIN = (2 * 86400, 14 * 86400)  # When an article is read a second time, to not
 MORNING = (7, 0)                 # New York time
 TRIES, RETRY = 3, 1800           # A morning that did not work is tried again twice, half an hour apart.
 WEEK = 7 * 86400
+LOOKED = 500                     # Filings remembered as read, as fingerprints
 SHOWN = 40                       # Articles in one list
 WORTH = 3
 YEAR = 750                       # About how many articles the official feeds bring in a year, counted on January 2, 2027
@@ -199,8 +200,8 @@ class Store:
                 self.touch(old[0], now)
                 return 0
             if old:
-                article = old[0]
-                published = self.rows("SELECT published FROM articles WHERE id=?", (article,))[0][0]
+                article = old[0]  # Where it first came from stays, because every fingerprint holds it.
+                (source, published), = self.rows("SELECT source,published FROM articles WHERE id=?", (article,))
                 number = self.rows("SELECT MAX(number) FROM versions WHERE article=?", (article,))[0][0] + 1
             else:
                 self.db(make=True)
@@ -265,7 +266,7 @@ class Reading:
         """`desk` is the news desk, which talks to the SEC and TechCrunch. `busy` says whether more important work runs."""
         self.store, self.setting, self.desk, self.busy, self.get, self.ai = Store(home), Path(home) / SETTING, desk, busy, get, ai
         self._stop, self._halt, self._working = threading.Event(), threading.Event(), threading.Lock()
-        self._file, self._sent, self.progress, self.headlines, self._looked = threading.Lock(), float("-inf"), None, None, set()
+        self._file, self._sent, self.progress, self.headlines = threading.Lock(), float("-inf"), None, None
 
     def start(self):
         threading.Thread(target=self._loop, name="oracle-reading", daemon=True).start()
@@ -283,7 +284,7 @@ class Reading:
 
     # What the owner chose, and how the last mornings went
 
-    EMPTY = {"on": False, "ai": False, "hidden": [], "size": 1, "morning": 0, "tries": 0, "tried": 0, "sources": {}}
+    EMPTY = {"on": False, "ai": False, "hidden": [], "size": 1, "morning": 0, "tries": 0, "tried": 0, "sources": {}, "looked": []}
 
     def saved(self) -> dict:
         try:
@@ -390,10 +391,12 @@ class Reading:
             self._working.release()
 
     def _companies(self, alone):
-        """The SEC's list of names, asked for once while Oracle runs. Without it, no company is matched."""
+        """The SEC's list of names, asked for once while Oracle runs. Without it, no company is matched.
+
+        The SEC is asked only if it is one of the sources. Otherwise a list that is already here will do."""
         if self._may(alone):
             try:
-                rows = self.desk.listed()
+                rows = self.desk.listed() if sources.FILED in self._asked() else self.desk.known()
             except (self.desk.Unavailable, ValueError):
                 return None
             if rows:
@@ -413,6 +416,8 @@ class Reading:
         old = self.store.find(link)
         if old is None:
             return True
+        if self.store.rows("SELECT 1 FROM articles WHERE id=? AND source=?", (old[0], sources.OWN)):
+            return False  # The owner's own copy stays as they made it.
         first = self.store.rows("SELECT MIN(received) FROM versions WHERE article=?", (old[0],))[0][0]
         now = _now()
         return now - first < AGAIN[1] and (old[4] == "[]" and now - old[1] > RETRY or now - first >= AGAIN[0] and old[1] - first < AGAIN[0])
@@ -454,14 +459,14 @@ class Reading:
             for filing in filings:
                 if not self._may(alone):
                     return False
-                known = self.store.rows("SELECT 1 FROM articles WHERE link LIKE ? ESCAPE '\\' LIMIT 1", (_like(filing["folder"])[1:],))
-                if known or filing["folder"] in self._looked:
+                mark, looked = _mark(filing["folder"]), self.saved()["looked"]
+                if mark in looked:
                     continue
                 papers = sources.attachments(self.desk.paper(filing["indexUrl"]), filing["folder"])
                 for paper in papers[:3]:
                     if not self._may(alone):
                         return False
-                    if self.store.dropped(paper["url"]):
+                    if self.store.dropped(paper["url"]) or self.store.find(paper["url"]):
                         continue
                     try:
                         blocks = sources.exhibit(self.desk.paper(paper["url"]), paper["url"])
@@ -471,7 +476,7 @@ class Reading:
                     extra = f" ({paper['kind'].replace('EX-', 'exhibit ')})" if len(papers) > 1 else ""
                     self._keep(sources.FILED, paper["url"], filing["accepted"], {"title": f"{company['name']}: {what}{extra}", "author": company["name"], "blocks": blocks, "changed": None},
                                FILED_TERMS, companies, [{"cik": company["cik"], "name": company["name"], "words": "It filed this"}])
-                self._looked.add(filing["folder"])
+                self._save(looked=(looked + [mark])[-LOOKED:])  # Only when every part is in, so a stop in between is made up for.
         return True
 
     def _press(self) -> bool:
