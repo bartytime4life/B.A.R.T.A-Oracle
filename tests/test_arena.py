@@ -35,6 +35,10 @@ class World:
                 self.highs[code, day] = 40 + (3 if self.rng.random() < p else -3)
         self.yields = [(start + timedelta(days=i), 4 + round(self.rng.random(), 2)) for i in range(700) if (start + timedelta(days=i)).weekday() < 5]
 
+        prices, self.prices = Random(seed + 1), []
+        for i in range(100):  # Every Monday
+            self.prices.append({"date": str(start + timedelta(days=7 * i)), "price": round(3 + prices.random(), 3)})
+
     def load(self, source, now, ahead=False):
         self.reads.append(source)
         if source.split(":")[0] in self.down:
@@ -44,6 +48,8 @@ class World:
             days = [str(today - timedelta(days=i)) for i in range(7, 0, -1)]
             return {"reports": [{"day": d, "high": self.highs[source[-3:], d], "normal": 40} for d in days], "hash": "0" * 64,
                     "forecast": {str(today + timedelta(days=1)): self.highs[source[-3:], str(today + timedelta(days=1))]} if ahead else {}}
+        if source == "fuel":
+            return {"rows": [r for r in self.prices if r["date"] < str(today)][-10:], "hash": "0" * 64}
         return {"rows": [{"date": str(d), **dict.fromkeys(aq.TENORS, v)} for d, v in self.yields if d <= today][-60:], "hash": "0" * 64}
 
 
@@ -153,7 +159,7 @@ class SwitchTests(ArenaCase):
 
     def test_the_rules_are_pinned(self):
         """Any change here starts a new count for every owner. Change the number only on purpose."""
-        self.assertEqual(arena.fingerprint()[:16], "d19bcce945f70bd2")
+        self.assertEqual(arena.fingerprint()[:16], "82474fcd37db5723")
 
 
 class QuestionTests(ArenaCase):
@@ -164,7 +170,7 @@ class QuestionTests(ArenaCase):
     def test_a_week_of_questions(self):
         self.live(7)
         kinds = [q["family"] for q in self.rows().values()]
-        self.assertEqual({k: kinds.count(k) for k in aq.FAMILIES}, {"weather": 56, "rates": 3})
+        self.assertEqual({k: kinds.count(k) for k in aq.FAMILIES}, {"weather": 56, "rates": 3, "fuel": 1})
         for q in self.rows().values():
             self.assertLess(q["asked"], q["closes"])
             self.assertTrue(all(d < q["day"] for d, _ in q["facts"]), q)
@@ -218,6 +224,24 @@ class QuestionTests(ArenaCase):
         friday = rows[:2] + [{"date": "2027-12-31", **dict.fromkeys(aq.TENORS, 4.5)}]
         self.assertEqual(aq.result(q, {"rows": friday}), 4.5)
         self.assertEqual(aq.settles(q), market.stamp(date(2028, 1, 3), (12, 0)))
+
+
+    def test_the_fuel_question(self):
+        friday, rows = date(2027, 1, 8), [{"date": d, "price": p} for d, p in (("2026-12-21", 3.324), ("2026-12-28", 3.318), ("2027-01-04", 3.35))]
+        now = market.stamp(friday, (18, 0))
+        q, = aq.write("fuel", {"rows": rows}, now)
+        self.assertEqual([q["id"]], aq.names("fuel", now))
+        self.assertEqual(q["text"], "Will the average US price of regular gasoline be above $3.350 a gallon on Monday, January 11, 2027?")
+        self.assertEqual((q["usual"], q["simple"], q["closes"]), (49, 67, market.stamp(date(2027, 1, 11), (0, 0))))
+        self.assertEqual(q["facts"][-1], ["2027-01-04", "The average US price of regular gasoline was $3.350 a gallon."])
+        for price in (3.318, 3.3):  # No change is not a rise.
+            rows[-1]["price"] = price
+            self.assertEqual(aq.write("fuel", {"rows": rows}, now)[0]["simple"], 31)
+        self.assertEqual(aq.write("fuel", {"rows": rows[:2]}, now), [])  # Monday's price is not out yet.
+        self.assertEqual(aq.write("fuel", {"rows": rows}, market.stamp(friday - timedelta(days=1), (18, 0))), [])
+        self.assertEqual(aq.settles(q), market.stamp(date(2027, 1, 12), (18, 0)))
+        self.assertIsNone(aq.result(q, {"rows": rows}))
+        self.assertEqual(aq.result(q, {"rows": [*rows, {"date": "2027-01-11", "price": 3.36}]}), 3.36)
 
 
 class AnswerTests(ArenaCase):
@@ -330,7 +354,7 @@ class StalledTests(ArenaCase):
 
     def test_no_questions_for_two_evenings(self):
         self.begin()
-        self.world.down = {"weather", "rates"}
+        self.world.down = {"weather", "rates", "fuel"}
         self.evening(TUESDAY)
         self.assertIsNone(self.stalled(self.later(1)))
         self.evening(self.later(1))
@@ -362,7 +386,7 @@ class StalledTests(ArenaCase):
     def test_evenings_that_do_not_count(self):
         self.assertIsNone(self.stalled(TUESDAY))  # Never locked
         self.begin()
-        self.world.down = {"weather", "rates"}
+        self.world.down = {"weather", "rates", "fuel"}
         self.evening(TUESDAY, 30)  # Too short to tell
         self.evening(self.later(1))
         self.busy = True
@@ -377,7 +401,7 @@ class StalledTests(ArenaCase):
     def test_only_time_at_work_counts(self):
         """Opened for a moment at 6:00 and again at 7:30 PM is not an hour and a half."""
         self.begin()
-        self.world.down = {"weather", "rates"}
+        self.world.down = {"weather", "rates", "fuel"}
         for n in (0, 1):
             self.tick(self.later(n), (18, 0))
             self.arena.close()

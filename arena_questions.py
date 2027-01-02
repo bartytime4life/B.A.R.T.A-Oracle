@@ -15,7 +15,7 @@ import stock_prices as market
 
 DAY = 86400
 PATIENCE = 5 * DAY       # Seconds after a question could settle until it is void
-FAMILIES = {"weather": "Weather", "rates": "Interest rates"}
+FAMILIES = {"weather": "Weather", "rates": "Interest rates", "fuel": "Fuel prices"}
 # Name, hours behind UTC in standard time, latitude and longitude of the airport, and how often in percent its high was above
 # the normal one from 2018 to 2025, from NOAA's daily records and its 1991 to 2020 normals. New York is left out: the
 # weather study and the New York high test have it. A report's day runs on standard time all year.
@@ -23,12 +23,14 @@ CITIES = {"ORD": ("Chicago", 6, 41.98, -87.90, 54), "LAX": ("Los Angeles", 8, 33
           "MIA": ("Miami", 5, 25.79, -80.32, 63), "DEN": ("Denver", 7, 39.85, -104.66, 58), "SEA": ("Seattle", 8, 47.44, -122.31, 43),
           "ATL": ("Atlanta", 5, 33.63, -84.44, 57), "BOS": ("Boston", 5, 42.36, -71.01, 52)}
 TENORS = {"2Y": "2-year", "10Y": "10-year", "30Y": "30-year"}
-SOURCES = (*(f"weather:{c}" for c in CITIES), "rates")
+SOURCES = (*(f"weather:{c}" for c in CITIES), "rates", "fuel")
 WARM = 1.5               # Weather's simple rule: points for each degree the last full report was above normal. It fits the same eight years.
 NARROW = (20, 80)        # It never says less or more than this.
+FUEL = (49, 67, 31)      # Percent of weeks from 2018 to 2025 in which US regular gasoline rose: all, after a rise, and after no rise.
 MISSES = 3.5             # Degrees. The assumed typical error of the Weather Service's forecast for the next day.
 ABOUT = ("Every day, for eight cities: will tomorrow’s high be above the normal high? Every week: will the 2, 10 and 30-year "
-         "Treasury yields end the next week higher? No change counts as No.")
+         "Treasury yields end the next week higher, and will the US average price of regular gasoline be higher on Monday? "
+         "No change counts as No.")
 
 SYSTEM = ("You are a careful forecaster. Estimate the chance asked for, using only the dated facts you are given and general knowledge. "
           "The usual rate is how often this happens. Start from it and move away only for a reason, and only as far as that reason supports. ")
@@ -41,8 +43,8 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reason"
           "properties": {"reason": {"type": "string"}, "chance": {"type": "integer", "minimum": 1, "maximum": 99}}}
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 300}
 WAIT = 120
-VERSION = 1              # Raise it when code below changes what is asked, when, or how it settles.
-SPEC = [VERSION, CITIES, TENORS, WARM, NARROW, MISSES, PATIENCE, SYSTEM, END, WAYS, SCHEMA, OPTIONS]
+VERSION = 2              # Raise it when code below changes what is asked, when, or how it settles.
+SPEC = [VERSION, CITIES, TENORS, WARM, NARROW, FUEL, MISSES, PATIENCE, SYSTEM, END, WAYS, SCHEMA, OPTIONS]
 FIELDS = {"id", "family", "source", "text", "day", "closes", "level", "unit", "facts", "usual", "simple", "agency"}
 
 
@@ -70,6 +72,8 @@ def names(source, now) -> list:
         return [f"{source.replace(':', '-')}-{today + timedelta(days=1)}"]
     if today.weekday() < 4:
         return []  # Friday's yields decide what is asked about the week after.
+    if source == "fuel":
+        return [f"fuel-US-{_monday(today)}"]
     return [f"rates-{tenor}-{_monday(today) + timedelta(days=4)}" for tenor in TENORS]
 
 
@@ -83,7 +87,7 @@ def write(source, data, now) -> list:
     today = market.new_york_day(now)
     if source.startswith("weather:"):
         return _weather(source, data, today)
-    return _rates(data, today)
+    return _fuel(data, today) if source == "fuel" else _rates(data, today)
 
 
 def _weather(source, data, today):
@@ -120,11 +124,27 @@ def _rates(data, today):
     return rows
 
 
+def _fuel(data, today):
+    """The agency asks the stations on Monday, so the question closes before that day begins."""
+    if today.weekday() < 4:
+        return []
+    monday = _monday(today)
+    known = [r for r in data["rows"] if r["date"] < str(monday)][-6:]
+    if len(known) < 2 or known[-1]["date"] != str(monday - timedelta(days=7)):
+        return []
+    level = known[-1]["price"]
+    facts = [(r["date"], f"The average US price of regular gasoline was ${r['price']:.3f} a gallon.") for r in known]
+    return [_q(f"fuel-US-{monday}", "fuel", "fuel", f"Will the average US price of regular gasoline be above ${level:.3f} a gallon on {_long(monday)}?", monday,
+               market.stamp(monday, (0, 0)), level, "$", facts, FUEL[0], FUEL[1] if level > known[-2]["price"] else FUEL[2])]
+
+
 def settles(q) -> int:
     """The first moment worth looking for the answer."""
     day = date.fromisoformat(q["day"])
     if q["family"] == "weather":
         return q["closes"] + 32 * 3600   # 8 AM the next morning, standard time there
+    if q["family"] == "fuel":
+        return market.stamp(day + timedelta(days=1), (18, 0))  # Published on Tuesday, or a day later after a holiday
     return market.stamp(day + timedelta(days=3), (12, 0))  # Friday can be a holiday, so wait until Monday.
 
 
@@ -132,6 +152,8 @@ def result(q, data):
     """The measured value, or None if it is not out."""
     if q["family"] == "weather":
         return next((r["high"] for r in data["reports"] if r["day"] == q["day"]), None)
+    if q["family"] == "fuel":
+        return next((r["price"] for r in data["rows"] if r["date"] == q["day"]), None)
     if not data["rows"] or data["rows"][-1]["date"] < q["day"]:
         return None  # A late Friday looks like a holiday until the next day is out.
     first = str(date.fromisoformat(q["day"]) - timedelta(days=4))

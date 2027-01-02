@@ -3,7 +3,7 @@
 // The practice arena: quick public questions, the AI's record on them, and the owner's own guesses.
 // The server keeps the AI's chance back until the owner has guessed or the question has closed.
 const arenaNames = { ai: "The AI", ways: "The AI, three ways", usual: "Usual rate", simple: "Simple rule", agency: "Weather Service" };
-const arenaFamilies = { weather: "Weather", rates: "Interest rates" };
+const arenaFamilies = { weather: "Weather", rates: "Interest rates", fuel: "Fuel prices" };
 
 // One plain sentence. It says "ahead" only where the locked rules allow it.
 function arenaSentence(c) {
@@ -87,7 +87,7 @@ function arena() {
         <details data-key="mine"><summary>Your last guesses</summary>${table(["Question", "You", "The AI", "Answer"], y.rows.map(q => [esc(q.text), q.guess + "%", q.said + "%", q.won ? "Yes" : "No"]))}</details>` : ""}</section>`;
   }
 
-  const measured = q => num(q.value, q.unit === "%" ? 2 : 0) + esc(q.unit);
+  const measured = q => q.unit === "$" ? "$" + num(q.value, 3) : num(q.value, q.unit === "%" ? 2 : 0) + esc(q.unit);
   function call(name, q) {
     return q ? `<div><h3>${name}</h3><p>${esc(q.text)} It said <b>${q.said}%</b>, and the answer was <b>${q.won ? "Yes" : "No"}</b> (${measured(q)}).</p>
       ${q.reason ? `<p><small>The AI’s reason · ${esc(q.reason)}</small></p>` : ""}</div>` : "";

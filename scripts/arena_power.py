@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from arena_score import LOOKS, MISS, PASS, verdict  # noqa: E402
 
-DAYS, CITIES, WEEKLY = 7, 8, 3
+DAYS, CITIES, WEEKLY = 7, 8, 4
 SHARED = 0.7      # How much of what the simple rule misses is common to one day. A guess, on the high side.
 LEVELS = {"none": 0.0, "small": 0.0025, "medium": 0.0075, "large": 0.015}  # Brier points gained. Always saying 50% scores 0.25.
 WRONG = -0.005    # A forecaster that is worse than the rule
