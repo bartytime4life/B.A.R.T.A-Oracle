@@ -536,10 +536,21 @@ class NewsDesk:
             self._listed("companies", cik)
             since = (_now() - timedelta(days=RELEASE_DAYS)).date().isoformat()
             return [row for row in self._submissions(cik, {"8-K"})[1] if row["filingDate"] >= since and "9.01" in row["items"]][:MAX_RELEASES]
-        return [{"indexUrl": row["indexUrl"], "folder": row["indexUrl"].rpartition("/")[0] + "/",
-                 "accepted": int(filings.instant(row["acceptedUTC"]).timestamp()),
-                 "items": [ITEMS[code] for code in re.findall(r"[0-9]\.[0-9]{2}", row["items"]) if code in ITEMS and code != "9.01"]}
-                for row in self._turn(work)]
+        return [self._event(row) for row in self._turn(work)]
+
+    def year(self, cik: str) -> list:
+        """The events a followed company reported in the last year, newest first."""
+        def work():
+            self._listed("companies", cik)
+            since = (_now() - timedelta(days=365)).date().isoformat()
+            return [row for row in self._submissions(cik, {"8-K"})[1] if row["filingDate"] >= since]
+        return [self._event(row) for row in self._turn(work)]
+
+    @staticmethod
+    def _event(row: dict) -> dict:
+        return {"indexUrl": row["indexUrl"], "folder": row["indexUrl"].rpartition("/")[0] + "/",
+                "accepted": int(filings.instant(row["acceptedUTC"]).timestamp()),
+                "items": [ITEMS[code] for code in re.findall(r"[0-9]\.[0-9]{2}", row["items"]) if code in ITEMS and code != "9.01"]}
 
     def paper(self, url: str) -> bytes:
         """One page inside a filing's own folder."""

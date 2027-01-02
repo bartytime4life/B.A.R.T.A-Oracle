@@ -29,13 +29,14 @@ from kalshi import BalanceReader, KalshiReader, Unavailable as KalshiUnavailable
 from kalshi_links import Forecasts
 from kalshi_paper import PaperOrders
 from looking_back import LookingBack
+from moves import Moves
 from news import NewsDesk, Unavailable as NewsUnavailable
 from evening import Evening
 from needs import NAMES, Needs
 from reading import Reading
 from reading_ai import read as read_article
 from record_copies import Copies
-from stock_feed import Alpaca, Eodhd
+from stock_feed import Alpaca, Eodhd, history
 from stock_job import Job
 from stock_paper import StockPaper
 from stock_public import Public
@@ -62,6 +63,7 @@ STATIC = {
     "/settings.js": "settings.js",
     "/news.js": "news.js",
     "/reading.js": "reading.js",
+    "/moves.js": "moves.js",
     "/physical.js": "physical.js",
     "/quarterly.js": "quarterly.js",
     "/surveillance.js": "surveillance.js",
@@ -296,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.server.automatic is None:
                     return self._error(403, "This page is only available in the Linux desktop app.")
                 result = self.server.automatic.dispatch(action, payload)
+            elif action in Moves.ACTIONS:
+                result = self.server.moves.dispatch(action, payload)
             elif action in Reading.ACTIONS:
                 result = self.server.reading.dispatch(action, payload)
             elif action in NewsDesk.ACTIONS:
@@ -416,6 +420,7 @@ class OracleServer(ThreadingHTTPServer):
             self.automatic = Automatic(self) if kalshi_balance is True else None
             # For reading only. Nothing below hands it to the accounts, the arena or their AI.
             self.reading = Reading(self.fleet_home, self.news, self._occupied, ai=read_article)
+            self.moves = Moves(self.news, self.reading, (lambda symbols: history(symbols, helper_env)) if kalshi_balance is True else None)
             self.asking, self.back = Asking(self), LookingBack(self)
             self.job = None  # Set by serve_forever, so a server that never runs starts no work.
             self.balance = BalanceReader() if kalshi_balance is True else None

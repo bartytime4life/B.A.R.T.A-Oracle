@@ -595,7 +595,7 @@ class Summaries(Case):
 
 class Apart(Case):
     """Articles are for reading. Nothing that forecasts, plans or orders can reach them."""
-    MAY = {"oracle.py", "record_files.py", "reading.py", "reading_ai.py", "reading_facts.py", "reading_sources.py"}
+    MAY = {"oracle.py", "record_files.py", "reading.py", "reading_ai.py", "reading_facts.py", "reading_sources.py", "moves.py"}  # moves.py draws news beside prices for the owner only.
 
     def imports(self, path):
         tree = ast.parse(path.read_text("utf-8"))
@@ -617,7 +617,7 @@ class Apart(Case):
             if name in seen or not path.is_file():
                 continue
             seen.add(name)
-            self.assertFalse(name.startswith("reading"), name)
+            self.assertFalse(name.startswith("reading") or name == "moves", name)
             self.assertNotRegex(path.read_text("utf-8"), r"\.reading\b", name)
             todo += self.imports(path)
 
