@@ -27,9 +27,9 @@ from record_files import LEDGERS, inspect
 from stock_job import quiet
 from stock_second import AWAY, EMPTY, Second
 
-MAIN, PRACTICE, REAL, PAPER, WEATHER, ARENA = LEDGERS
-LABELS = {MAIN: "Oracle-auto", PRACTICE: "Managed-practice-auto", REAL: "Managed-real-auto", PAPER: "Kalshi-paper-auto", WEATHER: "Weather-auto", ARENA: "Arena-auto"}
-WORDS = {MAIN: "main ledger", PRACTICE: "practice account", REAL: "real price account", PAPER: "Kalshi paper orders", WEATHER: "weather journal", ARENA: "practice arena"}
+MAIN, PRACTICE, REAL, PAPER, WEATHER, ARENA, READING = LEDGERS
+LABELS = {MAIN: "Oracle-auto", PRACTICE: "Managed-practice-auto", REAL: "Managed-real-auto", PAPER: "Kalshi-paper-auto", WEATHER: "Weather-auto", ARENA: "Arena-auto", READING: "Reading-auto"}
+WORDS = {MAIN: "main ledger", PRACTICE: "practice account", REAL: "real price account", PAPER: "Kalshi paper orders", WEATHER: "weather journal", ARENA: "practice arena", READING: "kept articles"}
 KEEP = 4                # In the second folder. Each copy holds everything since the first day, so older ones add nothing.
 HERE = 2                # On this computer, to send from
 COPY_AFTER = 6 * 3600   # Seconds between two copies of one record, as for the real price account
