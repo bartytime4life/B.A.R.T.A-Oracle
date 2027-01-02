@@ -1487,3 +1487,17 @@ nav details > summary.eyebrow { cursor:pointer; font-size:inherit; }
 .piRight {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center} .piSquare {width:100%;max-width:430px;height:auto;display:block;margin:auto}
 @media (max-width:800px) {.piRight {grid-template-columns:minmax(0,1fr)}}
 #mvInside :is(th, td):nth-child(2) {text-align:left}
+
+#strategies, #strategies .stack {grid-template-columns:minmax(0,1fr);min-width:0} #strategies .stack h2 {margin-bottom:0}
+.stControls output {font-weight:700;color:var(--ink);margin-left:6px} .stControls input[type=range] {width:100%;accent-color:var(--accent);padding:0;margin:10px 0 6px}
+.mvPlot rect.stOver {fill:var(--red);opacity:.07} .mvPlot .stEdge {stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4} .mvPlot .stEdgeName {fill:var(--ink)}
+.mvPlot .stLine {stroke:var(--soft);stroke-width:1.5;opacity:.7} .mvPlot .stLine.on {stroke:var(--accent);stroke-width:2.6;opacity:1}
+.mvPlot circle.stEnd {fill:var(--soft);stroke:none} .mvPlot circle.stEnd.on {fill:var(--accent)} .mvPlot .stName {paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round} .mvPlot .stName.on {fill:var(--ink);font-weight:700}
+.mvPlot circle.stDot {fill:var(--panel);stroke:var(--muted)} .mvPlot circle.stDot.on, .mvKey i.stPick {fill:var(--accent);background:var(--accent);stroke:var(--panel);border-color:var(--accent)}
+#stCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+#stCards button {display:flex;flex-direction:column;align-items:stretch;gap:9px;text-align:left;white-space:normal;font-weight:400;font-size:13px;color:var(--muted);padding:16px 18px;min-width:0} #stCards b {font-size:15px;color:var(--ink)} #stCards strong {color:var(--ink);font-size:17px}
+#stCards button[aria-pressed="true"] {border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)} #stCards .stDoes {flex:1}
+.stShare {display:block;height:8px;border-radius:4px;background:var(--grid);overflow:hidden} .stShare i {display:block;height:100%;background:var(--accent);border-radius:4px}
+.stSteps {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;list-style:none;counter-reset:st;margin:0;padding:0} .stSteps li {counter-increment:st;background:var(--layer);border-radius:11px;padding:13px 15px} .stSteps li::before {content:counter(st);display:block;color:var(--accent);font-weight:700;margin-bottom:3px}
+.stHeld {display:grid;gap:4px} .stHeld>div {display:grid;grid-template-columns:minmax(130px,1fr) 2.4fr 92px;gap:16px;align-items:center} .stHeld b {text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:640px) {.stSteps {grid-template-columns:1fr} .stHeld>div {grid-template-columns:minmax(0,1fr) 92px;gap:2px 10px} .stHeld>div>:nth-child(2) {grid-column:1/-1;grid-row:2;margin-bottom:8px}}

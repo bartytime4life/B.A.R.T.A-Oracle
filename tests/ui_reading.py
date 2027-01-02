@@ -80,11 +80,11 @@ def check_reading(browser, shots=os.environ.get("ORACLE_TEST_SHOTS")):
         try:
             p.goto(server.launch_url)
             # The short menu, the search in it, and the choice that stays.
-            expect(p.locator("nav button:visible")).to_have_text(["Decisions", "Big picture", "Managed account", "Reading", "News and prices", "Ask Oracle", "Practice arena", "Settings"])
+            expect(p.locator("nav button:visible")).to_have_text(["Decisions", "Big picture", "Strategies", "Managed account", "Reading", "News and prices", "Ask Oracle", "Practice arena", "Settings"])
             expect(p.locator("#deWorth")).to_be_empty()
             fits("menu-short")
             p.click("#allPages summary")
-            expect(p.locator("#allPages button:visible")).to_have_count(p.evaluate("Object.keys(pages).length") - 7 + 1)
+            expect(p.locator("#allPages button:visible")).to_have_count(p.evaluate("Object.keys(pages).length") - 8 + 1)
             p.fill("#menuSearch", "sunday")
             expect(p.locator("#allPages [data-action]:visible")).to_have_text(["Sunday letter"])
             p.fill("#menuSearch", "no such page")

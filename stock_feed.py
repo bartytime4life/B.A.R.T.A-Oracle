@@ -40,9 +40,9 @@ def ask(service, *command, env) -> dict:
     return result
 
 
-def history(symbols, env) -> dict:
-    """Closing prices for the owner's chart of news and prices. The AI never sees these either."""
-    return ask("alpaca", "history", *symbols, env=env())
+def history(symbols, env, longer=False) -> dict:
+    """Closing prices for the owner's charts. The AI never sees these either."""
+    return ask("alpaca", "longer" if longer else "history", *symbols, env=env())
 
 
 class Alpaca:

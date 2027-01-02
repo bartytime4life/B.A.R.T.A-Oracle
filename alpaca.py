@@ -160,13 +160,13 @@ def look(get, first, now) -> dict:
         raise Failure("response") from None
 
 
-def history(get, symbols, now) -> dict:
-    """A year of closing prices for the owner's chart, with splits and dividends already worked in. Only finished sessions."""
+def history(get, symbols, now, days=372) -> dict:
+    """A year or so of closing prices for the owner's charts, with splits and dividends already worked in. Only finished sessions."""
     if not 1 <= len(symbols) <= 2 or not all(re.fullmatch(r"[A-Z][A-Z0-9]{0,5}(\.[A-Z]{1,2})?", s) for s in symbols):
         raise Failure("response")
     until = datetime.fromtimestamp(now - 16 * 60, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
-        data = get("/v2/stocks/bars", symbols=",".join(symbols), timeframe="1Day", start=str(market.new_york_day(now) - timedelta(days=372)), end=until,
+        data = get("/v2/stocks/bars", symbols=",".join(symbols), timeframe="1Day", start=str(market.new_york_day(now) - timedelta(days=days)), end=until,
                    adjustment="all", feed="sip", currency="USD", limit=1000)
         if data.get("next_page_token"):
             raise Failure("response")
@@ -192,5 +192,6 @@ if __name__ == "__main__":
     raise SystemExit(run({
         "status": KEY.status, "remove": KEY.remove, "verify": verify,
         "history": lambda *symbols: history(getter(KEY.read()), symbols, int(time.time())),
+        "longer": lambda *symbols: history(getter(KEY.read()), symbols, int(time.time()), 480),
         "look": lambda first: look(getter(KEY.read()), None if first == "new" else date.fromisoformat(first),
                                    int(time.time()))}, ERRORS))

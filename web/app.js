@@ -65,6 +65,7 @@ paths.paperOrders = paths.desk;
 paths.managed = paths.allocation;
 paths.decisions = paths.shield;
 paths.arena = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8";
+paths.strategies = "M4 20V4M4 20h16M4 20C9 18 12 8 20 6M14 4v16";
 paths.picture = "M3 4h8v9H3zM14 4h7v5h-7zM14 12h7v8h-7zM3 16h8v4H3z";
 paths.moves = "M3 17l5-6 4 3 8-9M3 21h18M8 11a1.6 1.6 0 1 0 0-.1M12 14a1.6 1.6 0 1 0 0-.1";
 paths.connections = "M8 11a4 4 0 1 0 0 .1M12 11h9v4M17 11v3";
@@ -76,6 +77,7 @@ const pages = {
   decisions: "Decisions",
   managed: "Managed account",
   picture: "Big picture",
+  strategies: "Strategies",
   letter: "Sunday letter",
   arena: "Practice arena",
   overview: "Overview",
@@ -284,7 +286,7 @@ function download(data, name) {
 // The menu lists pages by purpose. A test checks that every page appears once.
 const ARCHIVE = "Research archive";
 const groups = {
-  "Your money": ["decisions", "picture", "managed", "letter"],
+  "Your money": ["decisions", "picture", "strategies", "managed", "letter"],
   "Markets": ["reading", "moves", "overview", "news", "kalshi", "paperOrders"],
   "Forecasts": ["arena", "forward55", "forward", "eventDesk", "cpi"],
   "Your records": ["journal", "data", "health", "connections", "settings"],
@@ -298,7 +300,7 @@ const groups = {
 };
 const groupOf = (key) => Object.keys(groups).find((name) => groups[name].includes(key));
 // The pages most people need. "ask" opens the question box. Oracle remembers if the owner prefers the full menu.
-const SHORT = ["decisions", "picture", "managed", "reading", "moves", "ask", "arena", "settings"];
+const SHORT = ["decisions", "picture", "strategies", "managed", "reading", "moves", "ask", "arena", "settings"];
 let fullMenu = document.body.dataset.menu !== "short", menuSearch = "";
 function frame() {
   const list = (keys) =>
@@ -2198,6 +2200,7 @@ async function navigate(key, top = true) {
     reading,
     moves,
     picture,
+    strategies: strategyPage,
     forward: forwardLab,
     health: systemHealth,
     connections: connectionsPage,
