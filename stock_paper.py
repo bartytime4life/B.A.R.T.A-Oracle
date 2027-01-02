@@ -196,7 +196,7 @@ class _Book(Holdings):
         _need(_whole(shares, 1) and shares <= min(order["shares"], quote["askSize" if buying else "bidSize"]))
         self.room(fund, side, shares, price)
         amount = shares * price
-        _need(d["fees"] == (0 if buying else sale_fees(shares, amount)))
+        _need(d["fees"] == (0 if buying else sale_fees(shares, amount, self.marks[-1]["day"])))
         self.trade(fund, side, shares, price, self.marks[-1]["day"])
         self.marks[-1]["equity"] = self.equity()  # So comparisons and loss limits include the cost of this trade.
         order.update(state="filled", filled=shares, price=price, fees=d["fees"], approved=now)
@@ -805,7 +805,7 @@ class StockPaper:
                 yield "miss", {"order": p["id"], "why": "size"}
                 return
             yield "fill", {"order": p["id"], "approved": True, "shares": shares, "price": price,
-                           "fees": 0 if buying else sale_fees(shares, shares * price)}
+                           "fees": 0 if buying else sale_fees(shares, shares * price, book.marks[-1]["day"])}
         return self._write(make)
 
     def _managedSetup(self, p):

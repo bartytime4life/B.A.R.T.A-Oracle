@@ -6,6 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+import holdings
 import stock_paper as sp
 import stock_prices as sm
 
@@ -148,8 +149,32 @@ class OrderTests(Case):
 
     def test_fees_match_a_hand_calculation(self):
         # $1,000,000 sold in 100,000 shares: $20.60, plus $19.50 capped at $9.79.
-        self.assertEqual(sp.sale_fees(100_000, 100_000_000), 2_060 + 979)
-        self.assertEqual(sp.sale_fees(1_000, 5_000_000), 103 + 20)
+        self.assertEqual(sp.sale_fees(100_000, 100_000_000, "2027-01-04"), 2_060 + 979)
+        self.assertEqual(sp.sale_fees(1_000, 5_000_000, "2027-01-04"), 103 + 20)
+
+    def test_a_sale_pays_the_rates_of_its_own_day(self):
+        # FINRA's published table: $0.000232 a share, at most $11.61, from January 1, 2029.
+        self.assertEqual(sp.sale_fees(100_000, 100_000_000, "2028-12-31"), 2_060 + 979)
+        self.assertEqual(sp.sale_fees(100_000, 100_000_000, "2029-01-01"), 2_060 + 1_161)
+        self.assertEqual(sp.sale_fees(1_000, 5_000_000, "2029-01-01"), 103 + 24)
+        self.assertEqual(sp.sale_fees(1_000, 5_000_000, "2031-06-01"), 103 + 25)
+        for rates in (holdings.SEC, holdings.FINRA):
+            starts = [line[0] for line in rates]
+            self.assertEqual(starts[0], "")  # The first line has no start, so no earlier sale is left without a rate.
+            self.assertEqual(starts, sorted(set(starts)))
+
+    def test_a_record_with_sales_before_and_after_a_rate_change_still_passes(self):
+        self.trade()
+        first = self.trade(side="sell", shares=4)  # Monday: $399.60 sold, 1 cent to each
+        self.assertEqual(first["fees"], 2)
+        # An invented SEC rate of 1% from Wednesday on.
+        with patch("holdings.SEC", (*holdings.SEC, ("2027-01-06", 1_000_000))):
+            self.later(2)
+            second = self.trade(side="sell", shares=4)
+            self.assertEqual(second["fees"], 2 + 400 + 1)
+            self.desk.close()
+            self.desk = self.open()  # Opening replays every sale and works its fee out again.
+            self.assertEqual(self.status()["fees"], 403)
 
     def test_a_worse_price_fills_nothing_and_a_better_one_is_used(self):
         order = self.order()

@@ -218,6 +218,15 @@ class Collection(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.observation("forecast","",PFM.encode(),f.stamp(AT-s.DAY))
 
+    def test_terms_address_is_a_label_outside_the_fingerprint(self):
+        # The old Treasury address gave 404 on January 1, 2027.
+        self.assertEqual(s.TERMS["treasury"],"https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics")
+        item=s.observation("forecast",s.BULLETINS["forecast"],PFM.encode(),f.stamp(AT))
+        with patch.dict(s.TERMS,nws="https://example.invalid/moved"):
+            moved=s.observation("forecast",s.BULLETINS["forecast"],PFM.encode(),f.stamp(AT))
+        self.assertEqual(moved["terms"],"https://example.invalid/moved")
+        self.assertEqual((moved["fingerprint"],moved["hash"]),(item["fingerprint"],item["hash"]))
+
     def test_declined_fallback_and_interruption(self):
         with patch("field55.collect") as run, patch("field55.scheduler",return_value="unavailable"):
             with self.assertRaises(ValueError):
