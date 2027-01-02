@@ -232,7 +232,7 @@ function decisions() {
         <a href="${stockKeys[name].site}" target="_blank" rel="noopener noreferrer">${stockKeys[name].open}</a></div>`;
     };
     const parts = {
-      alpaca: ["Add the Alpaca paper key", key("alpaca", "Oracle uses it only to read prices. The key goes into a separate window, never on this page.")],
+      alpaca: ["Add the Alpaca paper key", key("alpaca", "Oracle uses it to read prices, and for practice orders if you connect that later. The key goes into a separate window, never on this page.")],
       eodhd: ["Add the EODHD key", key("eodhd", "The AI reads and is scored on these prices. The free plan is enough.")],
       amount: ["Choose a pretend amount and your limits", `<form id="deForm" class="stack"><div class="fields">
           ${input("Pretend amount ($)", "dollars", v.dollars, 1000, 1000000)}
@@ -477,8 +477,8 @@ function decisions() {
         say("Checking the current price…");
         send("managedApprove", { id, approved: true }, d => {
           const o = d.history.find(x => x.id === id);
-          return d.waiting.some(x => x.plan?.after === id) ? "The price moved, so nothing was traded. A fresh card shows the new price."
-            : o.state !== "filled" ? "Nothing was traded. " + o.note : o.filled < o.shares ? `Traded ${o.filled} of ${o.shares}. No more were on offer.` : "Done. The pretend order was filled.";
+          return (d.waiting.some(x => x.plan?.after === id) ? "The price moved, so nothing was traded. A fresh card shows the new price."
+            : o.state !== "filled" ? "Nothing was traded. " + o.note : o.filled < o.shares ? `Traded ${o.filled} of ${o.shares}. No more were on offer.` : "Done. The pretend order was filled.") + practiceWords(d);
         });
       };
       el.querySelector('[data-do="reject"]').onclick = () => send("managedReject", { id }, () => "Rejected. Nothing was traded.");

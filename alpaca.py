@@ -1,7 +1,7 @@
 """Alpaca paper key and stock prices. Runs as a short-lived helper, apart from the server and the page.
 
-It reads one address, data.alpaca.markets, and has no order route. It prints fixed codes, or prices
-and fund events reduced to the fields Oracle uses. It never prints a key.
+It reads one address, data.alpaca.markets, and has no order route. Practice orders are in alpaca_orders.py.
+It prints fixed codes, or prices and fund events reduced to the fields Oracle uses. It never prints a key.
 """
 from __future__ import annotations
 

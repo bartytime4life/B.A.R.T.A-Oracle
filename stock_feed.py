@@ -8,11 +8,12 @@ import sys
 import threading
 
 import alpaca
+import alpaca_orders
 import eodhd
 from stock_evidence import LONG_RUN
 
 ROOT = Path(__file__).resolve().parent
-HELPERS = {"alpaca": alpaca.ERRORS, "eodhd": eodhd.ERRORS}
+HELPERS = {"alpaca": alpaca.ERRORS, "alpaca_orders": alpaca_orders.ERRORS, "eodhd": eodhd.ERRORS}
 
 
 def heard(service, problem=""):
@@ -28,7 +29,7 @@ def ask(service, *command, env) -> dict:
         if done.returncode:
             said = errors.get(done.stderr.decode("ascii", "replace").strip(), errors["failed"])
             if said == errors["auth"]:
-                heard(service, said)
+                heard(service.split("_")[0], said)
             raise ValueError(said)
         result = json.loads(done.stdout)
     except (subprocess.SubprocessError, OSError, json.JSONDecodeError, UnicodeDecodeError):
@@ -36,7 +37,7 @@ def ask(service, *command, env) -> dict:
     if type(result) is not dict:
         raise ValueError(errors["failed"])
     if command[0] != "status":  # That only looks whether a key is saved.
-        heard(service)
+        heard(service.split("_")[0])
     return result
 
 

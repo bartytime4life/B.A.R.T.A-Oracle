@@ -10,6 +10,7 @@ In a normal week the managed account asks for one thing: **Approve** or **Reject
 | Choose an amount and limits | These are your decisions. Starting values are filled in. |
 | Lock the AI's test | It cannot be undone, so it has its own confirmation. |
 | Turn on the weekly work | Oracle may not start this by itself. |
+| [Connect Alpaca's practice account](MANAGED.md#alpacas-practice-account) | Optional. It lets the orders you approve leave this computer, so only you turn it on. |
 | [Start Oracle at login](MANAGED.md#keep-it-running) | Optional. It changes what your computer starts. In the installed app it is a switch in **Settings**. |
 
 ## Now and then

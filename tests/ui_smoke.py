@@ -12,6 +12,7 @@ from oracle import OracleServer
 from build_preview import build
 from test_kalshi import book, listing, market
 from ui_dreams import check_arena, check_records
+from ui_practice import check_practice
 from ui_reading import check_reading
 from test_news import accession, feed, form4, report, row, submissions, trade, TICKER_FILE
 
@@ -2143,6 +2144,7 @@ if __name__=='__main__':
             check_settings(b)
             check_connections(b)
             check_real_prices(b)
+            check_practice(b)
             check_cpi_lock(b)
             check_managed(b)
             check_decisions(b)
